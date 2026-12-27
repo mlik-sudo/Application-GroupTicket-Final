@@ -1,6 +1,6 @@
 // node --test   (données inventées seulement)
 import { test } from "node:test"; import assert from "node:assert/strict"; import { readFileSync } from "node:fs";
-import { calculer, deviner, AGES } from "../risonatore/noyau/regles.mjs"; import { comprendre } from "../risonatore/noyau/dictee.mjs"; import * as J from "../risonatore/noyau/journee.mjs";
+import { calculer, deviner, AGES, PAR_AGE } from "../risonatore/noyau/regles.mjs"; import { comprendre } from "../risonatore/noyau/dictee.mjs"; import * as J from "../risonatore/noyau/journee.mjs";
 const N = o => ({ ad: 0, ai: 0, et: 0, en: 0, bb: 0, ...o }), c = (type, n, plus = {}) => calculer({ type, n: N(n), ...plus });
 
 test("21e personne", () => { for (const [n, g] of [[14, 0], [15, 0], [20, 0], [21, 1], [41, 1], [42, 2], [62, 2], [63, 3], [273, 13]]) { const r = c("st", { ad: n }); assert.equal(r.gratuits, g, n); assert.equal(r.payants, n - g); assert.equal(r.tarif, n >= 15); } });
@@ -79,3 +79,10 @@ test("heure et numéro corrigés survivent à un réimport", () => {
   const n = J.tous(S).length; J.installer(S, J.groupesDuMaster(R)); const h = J.tous(S).find(x => x.no === "1000009"); assert.equal(J.tous(S).length, n); assert.equal(h.m, 785); assert.equal(J.fiche(S, h).done.n, 40);
 });
 test("dictée : « étudiants » dans une école, on demande l'âge", () => { const r = dit("25 étudiants, 3 professeurs, 2 classes", "sc"); assert.deepEqual(r.q, { prof: 3, cl: 2 }); assert.deepEqual(r.choix[0].cles, ["en", "et"]); assert.deepEqual(dit("25 étudiants").q, { et: 25 }); });
+test("mots de la caisse", () => {
+  assert.deepEqual(dit("2 aînés, 3 adultes, 4 étudiants, 12 enfants de 5 ans et plus, 6 enfants de moins de 5 ans"), { q: { ai: 2, ad: 3, et: 4, en: 12, bb: 6 }, choix: [], alertes: [] });
+  assert.deepEqual(dit("12 enfants de plus de 5 ans, 3 enfants de moins de 5 ans").q, { en: 12, bb: 3 }); assert.deepEqual(dit("3 enfants de 5 ans et moins").q, { bb: 3 });
+  assert.deepEqual(dit("10 adultes, 1 accompagnateur d'une personne handicapée"), { q: { ad: 10, acc: 1 }, choix: [], alertes: [] }); assert.deepEqual(dit("2 accompagnateurs de personnes à mobilité réduite", "bp").q, { hote: 2 });
+  assert.deepEqual(PAR_AGE.map(a => a[0]), ["ai", "ad", "et", "en", "bb"]); assert.deepEqual(AGES.map(a => a[0]), ["ad", "ai", "et", "en", "bb"]); // l'écran change, pas l'ordre des gratuités
+});
+test("étudiants d'une école : total annoncé et classes", () => { assert.ok(dit("25 étudiants, 3 professeurs, 30 en tout", "sc").alertes.some(a => /30 en tout/.test(a))); assert.deepEqual(dit("2 classes de 25 étudiants", "sc").q, {}); });
