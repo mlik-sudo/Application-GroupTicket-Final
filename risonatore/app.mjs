@@ -16,7 +16,7 @@ const maintenant = () => { const d = new Date(); return d.getHours() * 60 + d.ge
 const nu = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 const { S: depart, abimee } = J.charger(localStorage);
-let S = depart, filtre = "at", cherche = "", pave = null, premier = true, coches = {}, ecart = false, retour = null, ouverte = null, feuille = null, dit = "", choisis = {};
+let S = depart, filtre = "at", cherche = "", pave = null, premier = true, coches = {}, ecart = false, retour = null, ouverte = null, feuille = null, dit = "", choisis = {}, zero = null;
 let avis = abimee ? "La journée enregistrée était illisible : l’app repart à neuf." : "", file = [], pdfEtat = null, hors = null, nouvelleVersion = null, echec = false; // échec d'un import pendant qu'on est à la calculatrice
 const garder = () => { if (!J.garder(localStorage, S)) avis = "Le téléphone refuse d’enregistrer : la journée sera perdue si tu fermes l’app."; };
 
@@ -154,7 +154,7 @@ function ecranGroupe() {
     return `<div class="row" id="r-${k}"><div><h2>${l}</h2>${aide ? `<p>${aide}</p>` : ""}</div>${pas(k, boite(r, k)[k], l, 1)}</div>` + (k === "bb" && r.n.bb ? `<div class="row"><div><h2>Dîner en salle ou spectacle</h2><p>${r.frais ? "Frais de service : ils comptent comme payants" : "Sans frais : ils ne comptent pas"}</p></div><button class="sw" data-a="frais" role="switch" aria-checked="${r.frais}" aria-label="Dîner en salle ou spectacle"></button></div>` : ""); };
   $("vue").innerHTML = tete + `<div class="ctx">${b("f", `<span>Catégorie</span><b>${c.T.nom}</b>`, "", "types")}${b("f", `<span>Autres musées du jour</span><b>${mus.length > 1 ? mus.length + " musées" : mus.length ? `${mus[0]}, ${r.vis[mus[0]] === "?" ? "ordre à préciser" : r.vis[mus[0]]}` : "Aucun"}</b>`, "", "musees")}</div>`
     + (av.length ? `<p class="xt"><b>XTRA</b> Prévu avant ici : ${av.join(", ")}</p>` : "")
-    + `<div class="sum"><strong>${pl(t, "personne")}</strong>${t || r.cl ? b("effacer", "Effacer", "txt") : ""}${b("f", MICRO + "Dictée", "sec", "dictee")}</div>`
+    + `<div class="sum"><strong>${pl(t, "personne")}</strong>${b("f", MICRO + "Dictée", "sec", "dictee")}</div>${zeroHtml()}`
     + lignes(r).map(rang).join("")
     + `<p class="cap">Toujours gratuits, à ne pas compter plus haut</p><div class="row" id="r-aut"><div><h2>Autochtones</h2><p>de tout âge</p></div>${pas("aut", r.aut, "Autochtones", 1)}</div>` + (c.T.hote ? `<div class="row"><div><h2>${c.T.hote[0]}</h2><p>${c.T.hote[1]}</p></div>${pas("hote", r.hote, c.T.hote[0])}</div>` : "")
     + `<div class="row"><div><h2>Chauffeur d’autobus</h2><p>seulement s’il entre</p></div>${pas("ch", r.ch, "Chauffeur d’autobus")}</div>` + (r.type === "bp" ? "" : `<div class="row"><div><h2>Accompagnateur</h2><p>d’une personne handicapée, 1 pour 1</p></div>${pas("acc", r.acc, "Accompagnateur d’une personne handicapée")}</div>`) + notes.map(n => `<p class="note">${n}</p>`).join("");
@@ -166,7 +166,7 @@ function ecranGroupe() {
 }
 
 /* ---- Feuilles (panneaux du bas) ---- */
-const titre = t => `<div class="hd"><h2>${t}</h2>${b("fermer", "Fermer")}</div>`;
+const titre = (t, plus = "") => `<div class="hd"><h2>${t}</h2>${plus}${b("fermer", "Fermer")}</div>`;
 const FEUILLES = {
   musee: () => titre("Ton musée") + MUSEES.map(m => b("musee", `<b>${m}</b>`, "opt", m, m === S.musee ? 'aria-current="true"' : "")).join("") + '<p class="petit">Chaque musée garde sa propre liste de passages.</p>',
   types: () => titre("Catégorie du groupe") + typesHtml(cur()),
@@ -198,19 +198,27 @@ const FEUILLES = {
     return titre("Bilan du jour") + [["Venus à l’heure", f("heure").filter(g => g.m !== null)], ["Imprévus ou sans heure", f("heure").filter(g => g.m === null)], ["Venus en retard", f("tard")], ["Passés à une autre caisse", f("autre")], ["Non présentés", f("np")], ["Annulés", f("an")], ["Encore attendus", f("attendu", "retard", "fact")]].map(([l, x]) => `<div class="bl"><b>${x.length}</b><div><h3>${l}</h3><p>${x.map(g => esc(nom(g))).join(", ") || "Aucun"}</p></div></div>`).join("")
       + `<div class="tot"><span>À ta caisse</span><b>${pl(entres(L), "personne")}</b></div>` + (T.length ? `<div class="tot"><span>Facturation, en moyenne</span><b>${duree(Math.round(T.reduce((s, g) => s + F(g).done.d, 0) / T.length))}</b></div>${T.map((g, i) => `<div class="du"><span><b>${esc(nom(g))}</b>${pl(F(g).done.n, "personne")}${!i && T.length > 1 ? ", le plus long" : ""}</span><b>${duree(F(g).done.d)}</b></div>`).join("")}<p class="why">Un repère pour toi, sans objectif ni score.</p>` : "")
       + `<p class="why">Retard : plus de ${RETARD} min après l’heure du Master, au début de la facturation. À confirmer.</p>` + (reste.length ? b("cloturer", reste.length > 1 ? `Marquer ces ${reste.length} groupes non présentés` : "Marquer ce groupe non présenté", "sec plein") : "") + b("f", "Effacer la journée", "txt plein", "neuf"); },
-  dictee: () => titre("Dictée") + `<div style="padding:0 16px"><textarea id="dit" data-i="dit" enterkeyhint="done" aria-label="Ce que tu dictes" placeholder="${cur().type === "sc" ? "50 élèves, 3 professeurs, 2 classes" : "2 aînés, 10 adultes, 15 enfants"}">${esc(dit)}</textarea></div><p class="petit">Touche le micro du clavier et parle, ou écris.</p><div id="compris" aria-live="polite">${comprisHtml()}</div><div class="act">${b("fermer", "Annuler", "sec")}${b("remplir", "Remplir les cases", "go", "", 'id="remplir"')}</div>`
+  // l'iPhone ouvre son clavier sur le bas de l'écran : les boutons utiles sont donc en haut
+  dictee: () => `<div class="hd dhd"><h2 class="vh">Dictée</h2>${b("fermer", "‹ Retour")}${b("remplir", "Remplir les cases", "go", "", 'id="remplir"')}</div><div style="padding:0 16px"><textarea id="dit" data-i="dit" enterkeyhint="done" aria-label="Ce que tu dictes" placeholder="${cur().type === "sc" ? "50 élèves, 3 professeurs, 2 classes" : "2 aînés, 10 adultes, 15 enfants"}">${esc(dit)}</textarea></div><div class="aide"><p id="aide" aria-live="polite">${aideDit()}</p><span id="zero">${zeroCourt()}</span></div><div id="compris" aria-live="polite">${comprisHtml()}</div>`
 };
 const nomCase = k => k === "hote" ? TYPES[cur().type].hote[0] : k === "ch" ? "Chauffeur" : k === "aut" ? "Autochtones" : k === "acc" ? "Accompagnateur, personne handicapée" : lignes(cur()).find(l => l[0] === k)?.[1];
-function lireDit() { const r = comprendre(dit, cur().type), q = { ...r.q }, reste = []; for (const c of r.choix) { const v = choisis[c.texte]; if (v === undefined) reste.push(c); else if (c.cles) { delete q[c.cles[1 - c.cles.indexOf(v)]]; q[v] = c.n; } else q[c.cle] = v; } return { ...r, q, reste }; }
+function lireDit() { const f = cur(), r = comprendre(dit, f.type, Object.fromEntries([...lignes(f).map(l => l[0]), "aut", "hote", "ch", "acc"].map(k => [k, boite(f, k)[k]]))), q = { ...r.q }, reste = []; for (const c of r.choix) { const v = choisis[c.texte]; if (v === undefined) reste.push(c); else if (c.cles) { delete q[c.cles[1 - c.cles.indexOf(v)]]; q[v] = c.n; } else q[c.cle] = v; } for (const x of r.inconnus) if (choisis[x.texte]) q[choisis[x.texte]] = (q[choisis[x.texte]] || 0) + x.n; return { ...r, q, reste }; }
 function comprisHtml() {
-  const { q, choix, alertes: al, entendus } = lireDit(), alertes = [...entendus, ...al], E = Object.entries(q);
-  return (alertes.length ? `<div class="note"><ul>${alertes.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : "") + `<div class="dit">${E.map(([k, n]) => `<span><b>${n}</b>${nomCase(k)}</span>`).join("")}</div>` + choix.map(c => `<div class="note"><b>${c.texte}.</b> ${c.question || "Combien en tout ?"}<div class="bt">${c.options.map((o, i) => b("choix", c.noms?.[i] ?? o, "", `${c.texte}|${o}`, `aria-pressed="${choisis[c.texte] === o}"`)).join("")}</div></div>`).join("");
+  const { q, choix, alertes: al, entendus, inconnus } = lireDit(), alertes = [...entendus, ...al.filter(a => !inconnus.some(x => x.alerte === a))], f = cur(), qui = [...lignes(f).map(l => [l[0], l[1]]), ["aut", "Autochtones"]];
+  return (alertes.length ? `<div class="note"><ul>${alertes.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : "")
+    + inconnus.map(x => `<div class="note"><b>${esc(x.texte)} : pas compris.</b> C’est qui ? Sans réponse, ce n’est pas compté.<div class="bt">${qui.map(([k, l]) => b("choix", l, "", `${x.texte}|${k}`, `aria-pressed="${choisis[x.texte] === k}"`)).join("")}</div></div>`).join("")
+    + choix.map(c => `<div class="note${choisis[c.texte] === undefined ? " question" : ""}"><b>${c.texte}.</b> ${c.question || "Combien en tout ?"}<div class="bt">${c.options.map((o, i) => b("choix", c.noms?.[i] ?? o, "", `${c.texte}|${o}`, `aria-pressed="${choisis[c.texte] === o}"`)).join("")}</div></div>`).join("")
+    + `<div class="dit">${Object.entries(q).map(([k, n]) => { const la = boite(f, k)[k]; return `<span><b>${n}</b>${nomCase(k)}${la && la !== n ? ` <small>au lieu de ${la}</small>` : ""}</span>`; }).join("")}</div>`;
 }
-function etatRemplir() { const r = lireDit(); $("remplir").disabled = !Object.keys(r.q).length || r.reste.length > 0; }
+// Une seule touche pour tout recommencer, et une pour revenir
+const zeroHtml = () => { const r = cur(); return zero?.id === S.cur ? `<div class="fait zero"><span>Tout est à 0.</span>${b("dezero", "Annuler")}</div>` : J.total(r) || r.cl || r.ch || r.acc ? b("effacer", "Tout remettre à 0", "sec zero") : ""; };
+const zeroCourt = () => { const r = cur(); return zero?.id === S.cur ? b("dezero", "Remettre les nombres", "txt") : J.total(r) || r.cl || r.ch || r.acc ? b("effacer", "Tout remettre à 0", "txt") : ""; }; // en haut : le clavier cache le bas
+function etatRemplir() { const r = lireDit(), n = r.reste.length, x = $("remplir"); x.disabled = !Object.keys(r.q).length && !n; x.textContent = n ? n > 1 ? `Répondre à ${n} questions` : "Répondre à la question" : "Remplir les cases"; }
+const aideDit = () => dit.trim() ? "Vérifie, puis touche le bouton orange." : "Touche le micro du clavier et parle, ou écris.";
 function dessinerFeuille() {
   if (!feuille) return;
   const d = $("feuille"), [n, v] = feuille, y = d.scrollTop; d.classList.toggle("en-haut", n === "dictee");
-  if (d.open && n === "dictee" && $("dit")) { $("compris").innerHTML = comprisHtml(); return etatRemplir(); } // ne jamais redessiner le champ : iOS couperait la dictée
+  if (d.open && n === "dictee" && $("dit")) { $("compris").innerHTML = comprisHtml(); $("zero").innerHTML = zeroCourt(); $("aide").textContent = aideDit(); return etatRemplir(); } // ne jamais redessiner le champ : iOS couperait la dictée
   d.innerHTML = FEUILLES[n](v); if (!d.open) d.showModal(); d.scrollTop = y;
   if (n === "dictee") { etatRemplir(); $("dit").focus(); }
 }
@@ -220,7 +228,8 @@ $("feuille").addEventListener("close", () => { if (!$("feuille").open) feuille =
 
 /* ---- Gestes ---- */
 function demarrer() { const r = cur(); for (const x of Object.values(S.g)) if (x !== r && x.tm?.run) J.arreter(x.tm); r.abs = ""; r.tm ??= { acc: 0, run: null, s: maintenant() }; r.tm.run ??= Date.now(); }
-const change = () => { coches = {}; ecart = false; cur().ok = false; if (!cur().done) demarrer(); };
+const QTES = ["n", "prof", "cl", "aut", "ch", "acc", "hote", "frais"];
+const change = () => { zero = null; coches = {}; ecart = false; cur().ok = false; if (!cur().done) demarrer(); };
 const pavePour = k => { pave = k; premier = true; dessiner(); $("r-" + k)?.scrollIntoView({ block: "nearest" }); };
 function marquer(id, done, abs, txt) { const g = J.tous(S).find(g => g.id === id), r = F(g); retour = { txt: `${nom(g)} : ${txt}`, l: [[`${S.musee}|${id}`, { ...r }]] }; Object.assign(r, { done, abs, tm: null, ok: false }); }
 const faits = () => Object.values(S.g).filter(J.trace).length;
@@ -260,7 +269,8 @@ const A = {
       r.prof = r.cl = 0; r.type = k; r.hote = k === "to" ? 1 : 0; if (r.tm || J.total(r)) change(); } fermer(); const vierge = r.tm && !J.total(r); dessiner(); if (vierge) pavePour(premiere(r)); },
   vis: v => { const [m, x] = v.split("|"), r = cur(); if (x) r.vis[m] = x; else delete r.vis[m]; r.ok = false; r.main = true; dessiner(); }, divise: () => { const r = cur(); r.divise = !r.divise; r.ok = false; r.main = true; dessiner(); },
   moins: k => { const o = boite(cur(), k); if (!o[k]) return; o[k]--; change(); premier = true; dessiner(); }, plus: k => { const o = boite(cur(), k); o[k] = Math.min(999, o[k] + 1); change(); premier = true; dessiner(); },
-  frais: () => { cur().frais = !cur().frais; change(); dessiner(); }, effacer: () => { Object.assign(cur(), { n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0 }, prof: 0, cl: 0, aut: 0, frais: false }); change(); dessiner(); },
+  frais: () => { cur().frais = !cur().frais; change(); dessiner(); }, effacer: () => { const r = cur(), garde = JSON.stringify(Object.fromEntries(QTES.map(k => [k, r[k]]))); Object.assign(r, { n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0 }, prof: 0, cl: 0, aut: 0, ch: 0, acc: 0, hote: r.type === "to" ? 1 : 0, frais: false }); pave = null; change(); zero = { id: S.cur, garde }; dessiner(); dessinerFeuille(); },
+  dezero: () => { const { garde } = zero; Object.assign(cur(), JSON.parse(garde)); change(); dessiner(); dessinerFeuille(); },
   pave: k => { if (pave === k) { pave = null; dessiner(); } else pavePour(k); },
   touche: x => { const r = cur(), o = boite(r, pave), Q = lignes(r).map(l => l[0]);
     if (x === "Fermer") pave = null; else if (x === "Suivant") { const s = Q[Q.indexOf(pave) + 1]; if (s && Q.includes(pave)) return pavePour(s); pave = null; }
@@ -273,7 +283,7 @@ const A = {
   vers: v => { const [k, id] = v.split("|"); fermer(); if (k === "enlever") { const x = S.x.find(x => x.id === id), cle = `${S.musee}|${id}`; retour = { txt: `${nom(x)} : enlevé de la liste`, x, l: [[cle, S.g[cle]]] }; S.x = S.x.filter(y => y !== x); delete S.g[cle]; } else if (k === "dur") delete F(J.tous(S).find(g => g.id === id)).done.d; else marquer(id, k === "autre" ? { s: maintenant(), m: maintenant(), n: null } : null, k === "np" || k === "an" ? k : "", { at: "de nouveau attendu", autre: "passé à une autre caisse", np: "non présenté", an: "annulé" }[k]); dessiner(); },
   cloturer: () => { const L = J.tous(S).filter(g => ["attendu", "retard"].includes(etat(g))); retour = { txt: `${pl(L.length, "groupe")} : non présenté${L.length > 1 ? "s" : ""}`, l: L.map(g => [`${S.musee}|${g.id}`, { ...F(g) }]) }; for (const g of L) F(g).abs = "np"; fermer(); dessiner(); $("vue").scrollTop = 0; },
   choix: v => { const i = v.lastIndexOf("|"); const x = v.slice(i + 1); choisis[v.slice(0, i)] = /^\d+$/.test(x) ? +x : x; dessinerFeuille(); },
-  remplir: () => { const { q, reste, choix } = lireDit(), r = cur(); if (reste.length) return; for (const c of choix) if (c.cles) for (const k of c.cles) boite(r, k)[k] = 0; for (const [k, n] of Object.entries(q)) boite(r, k)[k] = Math.min(999, n); change(); fermer(); dessiner(); $("vue").scrollTop = 0; },
+  remplir: () => { const { q, reste, choix } = lireDit(), r = cur(); if (reste.length) { $("dit").blur(); $("compris").querySelector(".question")?.scrollIntoView({ block: "center" }); return; } for (const c of choix) if (c.cles) for (const k of c.cles) boite(r, k)[k] = 0; for (const [k, n] of Object.entries(q)) boite(r, k)[k] = Math.min(999, n); change(); fermer(); dessiner(); $("vue").scrollTop = 0; },
   preparer: () => preparerHorsLigne(), maj: () => nouvelleVersion?.postMessage("prendre-la-suite")
 };
 document.addEventListener("click", e => {
@@ -295,7 +305,8 @@ document.addEventListener("input", e => { const { i, v } = e.target.dataset, val
 
 // La feuille de dictée tient au-dessus du clavier
 const placer = () => document.documentElement.style.setProperty("--vv", `${Math.round(visualViewport.height)}px`);
-if (window.visualViewport) { visualViewport.addEventListener("resize", placer); placer(); }
+if (window.visualViewport) { for (const e of ["resize", "scroll"]) visualViewport.addEventListener(e, placer); document.addEventListener("focusin", () => { for (const d of [100, 400, 900]) setTimeout(placer, d); }); placer(); }
+document.addEventListener("keydown", e => { if (e.target.id === "dit" && e.key === "Enter") { e.preventDefault(); e.target.blur(); } }); // ✓ ferme le clavier au lieu d'aller à la ligne
 
 /* ---- Import ---- */
 let importNo = 0, photoNo = 0;

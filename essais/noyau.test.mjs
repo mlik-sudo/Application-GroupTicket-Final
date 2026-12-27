@@ -80,15 +80,15 @@ test("heure et numéro corrigés survivent à un réimport", () => {
 });
 test("dictée : « étudiants » dans une école, on demande l'âge", () => { const r = dit("25 étudiants, 3 professeurs, 2 classes", "sc"); assert.deepEqual(r.q, { prof: 3, cl: 2 }); assert.deepEqual(r.choix[0].cles, ["en", "et"]); assert.deepEqual(dit("25 étudiants").q, { et: 25 }); });
 test("mots de la caisse", () => {
-  assert.deepEqual(dit("2 aînés, 3 adultes, 4 étudiants, 12 enfants de 5 ans et plus, 6 enfants de moins de 5 ans"), { q: { ai: 2, ad: 3, et: 4, en: 12, bb: 6 }, choix: [], alertes: [], entendus: [] });
+  assert.deepEqual(dit("2 aînés, 3 adultes, 4 étudiants, 12 enfants de 5 ans et plus, 6 enfants de moins de 5 ans"), { q: { ai: 2, ad: 3, et: 4, en: 12, bb: 6 }, choix: [], alertes: [], entendus: [], inconnus: [] });
   assert.deepEqual(dit("12 enfants de plus de 5 ans, 3 enfants de moins de 5 ans").q, { en: 12, bb: 3 }); assert.deepEqual(dit("3 enfants de 5 ans et moins").q, { bb: 3 });
-  assert.deepEqual(dit("10 adultes, 1 accompagnateur d'une personne handicapée"), { q: { ad: 10, acc: 1 }, choix: [], alertes: [], entendus: [] }); assert.deepEqual(dit("2 accompagnateurs de personnes à mobilité réduite", "bp").q, { hote: 2 });
+  assert.deepEqual(dit("10 adultes, 1 accompagnateur d'une personne handicapée"), { q: { ad: 10, acc: 1 }, choix: [], alertes: [], entendus: [], inconnus: [] }); assert.deepEqual(dit("2 accompagnateurs de personnes à mobilité réduite", "bp").q, { hote: 2 });
   assert.deepEqual(PAR_AGE.map(a => a[0]), ["ai", "ad", "et", "en", "bb"]); assert.deepEqual(AGES.map(a => a[0]), ["ad", "ai", "et", "en", "bb"]); // l'écran change, pas l'ordre des gratuités
 });
 test("étudiants d'une école : total annoncé et classes", () => { assert.ok(dit("25 étudiants, 3 professeurs, 30 en tout", "sc").alertes.some(a => /30 en tout/.test(a))); assert.deepEqual(dit("2 classes de 25 étudiants", "sc").q, {}); });
 test("autochtones : gratuits, comptés à part", () => {
   const r = c("st", { ad: 20 }, { aut: 5 }); assert.equal(r.gratuits, 0); assert.equal(r.base, 20); assert.ok(r.doutes.some(d => /Autochtones/.test(d))); assert.equal(c("st", { ad: 14 }, { aut: 5 }).tarif, false);
-  assert.deepEqual(dit("2 aînés, 10 adultes, 3 autochtones, 15 en tout"), { q: { ai: 2, ad: 10, aut: 3 }, choix: [], alertes: [], entendus: [] }); assert.deepEqual(dit("20 adultes, 3 enfants autochtones").q, { ad: 20, aut: 3 }); assert.deepEqual(dit("20 adultes dont 3 autochtones").q, {});
+  assert.deepEqual(dit("2 aînés, 10 adultes, 3 autochtones, 15 en tout"), { q: { ai: 2, ad: 10, aut: 3 }, choix: [], alertes: [], entendus: [], inconnus: [] }); assert.deepEqual(dit("20 adultes, 3 enfants autochtones").q, { ad: 20, aut: 3 }); assert.deepEqual(dit("20 adultes dont 3 autochtones").q, {});
 });
 test("dictée : mots mal entendus, corrigés et montrés", () => {
   for (const t of ["16 ans nés", "16 est né", "16 et nés", "16 années", "16 Énée", "16 ennés", "16 nez", "seize ans nés"]) { const r = dit(t); assert.deepEqual(r.q, { ai: 16 }, t); assert.equal(r.entendus.length, 1, t); assert.ok(r.entendus[0].includes(t), t); assert.match(r.entendus[0], /aînés/); }
@@ -101,3 +101,16 @@ test("dictée : tranches d'âge écrites de travers (essai de Saheb)", () => {
   for (const x of ["5 à 17 ans", "5-17 ans", "10-17 ans", "5 à 17", "6 à 12 ans"]) { const r = dit(`12 enfants de ${x}`); assert.deepEqual([r.q, r.alertes, r.entendus], [{ en: 12 }, [], []], x); }
   for (const x of ["54 ans", "54", "50 ans", "cinq"]) { const r = dit(`4 enfants de moins de ${x}`); assert.deepEqual([r.q, r.alertes, r.entendus.length], [{ bb: 4 }, [], 1], x); }
   assert.deepEqual(dit("enfants 5 et 17 adultes").q, { ad: 17 }); assert.deepEqual(dit("adultes 5, enfants 17").q, { ad: 5, en: 17 }); });
+test("dictée : « innés », « -5 ans », et un mot inconnu se range à la main", () => {
+  for (const t of ["16 innés", "16 inné", "16 aidés"]) assert.deepEqual(dit(t).q, { ai: 16 }, t);
+  for (const t of ["4 enfants de -5 ans", "4 enfants de moins 5 ans", "4 enfants de mois de 5 ans", "4 enfants de moins de 500", "quatre enfants en moins de 5 ans"]) { const r = dit(t); assert.deepEqual([r.q, r.alertes, r.entendus.length], [{ bb: 4 }, [], 1], t); }
+  const r = dit("10 adultes, 16 machins"); assert.deepEqual(r.q, { ad: 10 }); assert.equal(r.inconnus.length, 1); assert.equal(r.inconnus[0].n, 16); assert.ok(r.alertes.includes(r.inconnus[0].alerte)); assert.deepEqual(dit("16 personnes").inconnus, []); assert.deepEqual(dit("10 enfants - 5 adultes").q, { en: 10, ad: 5 }); });
+test("dictée : ajouter ou enlever propose le total, sans l'appliquer", () => {
+  const deja = { ai: 16, ad: 10, et: 0, en: 0, bb: 0 }, plus = t => comprendre(t, "st", deja);
+  for (const t of ["ajoute 5 aînés", "encore cinq ans nés", "5 aînés de plus", "non, rajoute 5 aînés", "10 adultes, ajoute 5 aînés"]) { const r = plus(t); assert.equal(r.q.ai, undefined, t); assert.deepEqual(r.choix.map(c => [c.cle, c.options]), [["ai", [21, 5]]], t); }
+  assert.deepEqual(plus("ajoute 4 enfants").q, { en: 4 }); assert.deepEqual(plus("enlève 2 adultes").choix[0].options, [8, 10]); assert.deepEqual(plus("enlève 20 adultes").q, {}); assert.match(plus("enlève 20 adultes").alertes[0], /seulement 10/);
+  for (const t of ["ajoute 2, enlève 3", "3 adultes, 5 aînés de plus", "2 enfants en moins", "ajoute 3 classes de 20 élèves"]) assert.deepEqual([plus(t).q, plus(t).choix], [{}, []], t); assert.deepEqual(plus("5 aînés").q, { ai: 5 }); });
+test("dictée : la ponctuation de l'iPhone ne change rien (phrase exacte de Saheb)", () => {
+  const q = { ai: 9, ad: 31, et: 6, en: 14, bb: 3 };
+  for (const type of ["st", "sc", "to", "cj", "cv", "bp"]) for (const t of ["Neuf. Aînés 31 adultes, six étudiants 14 enfants, trois enfants, de moins de cinq ans.", "Neuf aînés. 31, adultes. Six. Étudiants 14 enfants. Trois enfants de moins de. Cinq ans.", "9, aînés, 31 adultes 6 étudiants, 14 enfants, de 5. À 17 ans, 3 enfants de moins de 5, ans", "Neuf. Années 31 adultes, six étudiants, 14 enfants trois. Enfants de moins de 5 ans"]) { const r = dit(t, type); assert.deepEqual([r.q, r.choix, r.alertes, r.inconnus], [q, [], [], []], type + " : " + t); }
+  assert.deepEqual(dit("Adultes 10. Enfants 15. Aînés 2.").q, { ad: 10, en: 15, ai: 2 }); assert.deepEqual(dit("14 enfants, 3 de moins de 5 ans").choix[0].options, [14, 11]); assert.deepEqual(dit("28 en tout, adultes 10, enfants 18").q, { ad: 10, en: 18 }); });

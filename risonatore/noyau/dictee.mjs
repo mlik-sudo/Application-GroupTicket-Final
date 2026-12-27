@@ -13,18 +13,18 @@ const PIEGE = /\b(chacune?s?|chaque|par (classe|groupe|autobus|bus)|(de|en) plus
 const NEUTRE = /^(d|de|des|du|les|le|la|l|et|avec|puis|plus|il|ils|elles?|y|a|au|aux|j|ai|on|nous|vous|avons|avez|ont|est|sont|sommes|c|ce|ca|fait|cela|euh|hum|bon|bonjour|merci|alors|donc|voila|voici|ok|oui|ans|autres|n|en|tout|total|pis|seule?s?|aussi|ensuite|qui|visitent|visite|entrent|pour|dans|ici|groupes?|personnes?)$/;
 
 // Ce que le micro écrit à la place du bon mot. Corrigé seulement juste après un nombre, et toujours montré à l'écran.
-const OREILLE = [["aînés", "ans nee?s?|est nee?s?|et nee?s?|en nee?s?|(?:est|et|en) nez|nee?s?|nez|annees?|annes|enn?ees?|ennes|enes|hain?es?|hann?ee?s?|aisnes?|aimee?s?|zaines?|zenes?|seigneurs?|signors?"],
+const OREILLE = [["aînés", "ans nee?s?|est nee?s?|et nee?s?|en nee?s?|(?:est|et|en) nez|nee?s?|nez|annees?|annes|enn?ees?|ennes|enes|hain?es?|hann?ee?s?|aisnes?|innee?s?|inn?es?|aimee?s?|aidee?s?|ainsi|zaines?|zenes?|seigneurs?|signors?"],
   ["enfants", "enfin|enfances?|en fants?|infants?"], ["élèves", "(?:et |elle |les |e )?leves?|elevent"], ["adultes", "a dultes?|ah dultes?|adulteres?|adultees?|adulent"], ["étudiants", "etudient|et udiants?|etudiantes? et"],
   ["bébés", "babys?|babies|bb"], ["professeurs", "proff?s?|profess(?:er|eures?|e)|enseignent"], ["classes", "class|classent|clase?s?"], ["guides", "guids?|guident"], ["accompagnateurs", "accompagnent|accompagneurs?"], ["chauffeurs", "chauffent|chauffer?s?|chauffeure?s"],
   ["autochtones", "(?:auto|au|oto|octo|aux to)[ -]?(?:ch?)?ton+e?s?|automnes?|octogones?"]];
-const SONNE = new RegExp(`\\b(\\d+|cents?|quatre[- ]vingts?|${[...Object.keys(U), ...Object.keys(D)].join("|")})([ -]+)(${OREILLE.map(([, m]) => m).join("|")})(?![a-z0-9])`, "g");
+const SONNE = new RegExp(`\\b(\\d+|cents?|quatre[- ]vingts?|${[...Object.keys(U), ...Object.keys(D)].join("|")})([ -]+|[.,;] )(${OREILLE.map(([, m]) => m).join("|")})(?![a-z0-9])`, "g");
 const NOMBRE_SUIT = new RegExp(`^[ ,]*(\\d|(${[...Object.keys(U), ...Object.keys(D), "cent"].join("|")})\\b)`);
 const sansAccent = c => { const x = c.toLowerCase().normalize("NFD")[0]; return x === "’" || x === "'" ? " " : x; };
 
-// Tranches d'âge écrites de travers : « 1017 ans », « 10-17 », « 5 17 ans » pour « 5 à 17 ans » ; « moins de 54 ans » pour « moins de 5 ans ».
-const AGE_COLLE = /\b(5017|51017|1017|517|(?:510|10|5)\s?[-/:h]\s?17)( ans)\b/g;
-const AGE_ENFANT = /\b((?:enfants?|jeunes?|eleves?|ados?) (?:ages?e?s? )?(?:de |entre ))((?:51017|5017|1017|517|(?:510|10|5|cinq|dix)(?: ?[-/:h] ?| (?:a |et )?)(?:17|dix[- ]sept))(?: ans)?)(?![a-z0-9])/g;
-const AGE_PETIT = /\b((?:enfants?|petits?|jeunes?|bebes?) (?:ages?e?s? )?(?:de )?moins de )(5\d(?: ans)?|(?:5|cinq) (?:en|an|temps)|cinq(?! ans))(?![a-z0-9])/g;
+// Tranches d'âge écrites de travers : « 1017 ans », « 10-17 », « 5 17 ans » pour « 5 à 17 ans » ; « moins de 54 ans » ou « -5 ans » pour « moins de 5 ans ».
+const AGE_COLLE = /\b(5017|51017|1017|517|(?:510|10|5)\s?[-/:h.,]\s?17)( ans)\b/g;
+const AGE_ENFANT = /\b((?:enfants?|jeunes?|eleves?|ados?) (?:ages?e?s? )?(?:de |entre ))((?:51017|5017|1017|517|(?:510|10|5|cinq|dix)(?: ?[-/:h.,] ?| (?:a |et )?)(?:17|dix[- ]sept))(?: ans)?)(?![a-z0-9])/g;
+const AGE_PETIT = /\b((?:(?:enfants?|petits?|jeunes?|bebes?)(?: ages?e?s?)?|\d+|deux|trois|quatre|cinq|six|sept|huit|neuf|dix) (?:de )?)((?:en )?(?:(?:moins|mois) de (?:5\d{0,2}|cinq|cinquante)(?: (?:ans|en|an|temps|annees?))?|(?:moins|mois|- ?de|-|<) ?(?:5|cinq) (?:ans|en|an|annees?)))(?![a-z0-9])/g;
 
 // Remplace ce que « juger » accepte, en citant les mots tels qu'écrits
 function corriger(texte, motif, entendus, juger) {
@@ -39,11 +39,16 @@ function corriger(texte, motif, entendus, juger) {
   return sortie + texte.slice(fin);
 }
 
+// L'iPhone met des points et des virgules où l'on respire : « trois enfants, de moins de cinq ans », « de 5. À 17 ans »
+const ponctuation = t => t.replace(/(^|[^\p{L}])(de|moins|entre|à|âgée?s?)[.,;]+ ?(?=[\p{L}\d])/giu, "$1$2 ")
+  .replace(/(\d|\p{L})[.,;]+ ?(?=(?:ans|à (?:\d+|\p{L}+(?:-\p{L}+)?) ans)(?![\p{L}]))/giu, "$1 ")
+  .replace(/(\p{L}|\d)[.,;]+ ?(?=(?:âgée?s? )?(?:de |entre )(?:moins|plus de \d|(?:\d+|\p{L}+) (?:à|et) (?:\d+|\p{L}+(?:-\p{L}+)?) ans))/giu, "$1 ");
+
 function ecouter(texte, entendus) {
-  let t = texte.normalize("NFC").replace(/\s/g, " ");
+  let t = ponctuation(texte.normalize("NFC").replace(/\s+/g, " "));
   t = corriger(t, AGE_ENFANT, entendus, m => /^(5|cinq) ?(a|-) ?(17|dix[- ]sept)( ans)?$/.test(m[2]) || /^(10|dix) ?(a|-) ?(17|dix[- ]sept) ans$/.test(m[2]) ? null : { mot: m[2], bon: "5 à 17 ans" });
   t = corriger(t, AGE_COLLE, entendus, m => /^(5|10) ?- ?17$/.test(m[1]) ? null : { mot: m[0], bon: "5 à 17 ans" }); // « 10-17 ans » est déjà compris
-  t = corriger(t, AGE_PETIT, entendus, m => ({ mot: m[2], bon: "5 ans" }));
+  t = corriger(t, AGE_PETIT, entendus, m => /^moins de (5|cinq ans|5 ans)$/.test(m[2]) || (/5\d|cinquante/.test(m[2]) && !/^[a-z]+s? /.test(m[1])) ? null : { mot: m[2], bon: "moins de 5 ans" });
   return corriger(t, SONNE, entendus, (m, avant, apres) => {
     const [, nombre, , mot] = m;
     if (MOTS.some(([r]) => r.test(mot))) return null; // déjà un mot connu
@@ -112,10 +117,28 @@ function lexemes(prepare) {
   return out;
 }
 
-/* type : catégorie du groupe. Renvoie { q: {clé: nombre}, choix: [{ cle, texte, options }], alertes: [texte], entendus: [mots corrigés] } */
-export function comprendre(texte, type) {
-  const entendus = [];
-  return { ...analyser(ecouter(texte, entendus), type), entendus };
+/* type : catégorie du groupe ; deja : quantités déjà entrées, pour « ajoute 5 aînés ».
+   Renvoie { q: {clé: nombre}, choix: [{ cle, texte, options }], alertes: [texte], entendus: [mots corrigés], inconnus: [{ n, texte, alerte }] } */
+export function comprendre(texte, type, deja = null) {
+  const entendus = [], t = ecouter(texte, entendus);
+  return { inconnus: [], ...((deja && ajuster(t, type, deja)) || analyser(t, type)), entendus };
+}
+
+/* « ajoute 5 aînés », « enlève 2 adultes », « 5 aînés de plus » : le nouveau total est proposé, jamais appliqué seul. */
+function ajuster(texte, type, deja) {
+  const plat = [...texte].map(c => c.length > 1 ? "  " : sansAccent(c)).join(""), verbes = [...plat.matchAll(/\b(?:(r?ajoute[rsz]?|encore)|enleve[rsz]?|retire[rsz]?)\b(?: (?:moi|encore|aussi)\b)*/g)], fin = plat.match(/ (?:de|en) plus[ .]*$/);
+  if (verbes.length + (fin ? 1 : 0) !== 1) return null;
+  const v = verbes[0], signe = !v || v[1] ? 1 : -1, avant = v ? texte.slice(0, v.index) : "", apres = v ? texte.slice(v.index + v[0].length) : texte.slice(0, fin.index);
+  const vide = !lexemes(preparer(avant, [], new Set())).some(x => x.c || x.n !== undefined), A = analyser(apres, type), B = vide ? { q: {}, choix: [], alertes: [], inconnus: [] } : analyser(avant, type), cles = Object.keys(A.q);
+  if (!cles.length || A.choix.length || B.choix.length || (!vide && !Object.keys(B.q).length) || (fin && cles.length > 1)) return null;
+  const q = { ...B.q }, choix = [], alertes = [...B.alertes, ...A.alertes];
+  for (const k of cles) {
+    const la = q[k] ?? deja[k] ?? 0, n = A.q[k];
+    if (signe < 0 && n > la) alertes.push(`Enlever ${n} : il y en a seulement ${la} (${NOMS[k]}).`);
+    else if (!la) q[k] = n;
+    else { delete q[k]; choix.push({ cle: k, texte: `${NOMS[k][0].toUpperCase()}${NOMS[k].slice(1)} : ${la} ${signe > 0 ? "+" : "−"} ${n}`, options: [la + signe * n, signe > 0 ? n : la] }); }
+  }
+  return { q, choix, alertes: [...new Set(alertes)], inconnus: [...(B.inconnus || []), ...(A.inconnus || [])] };
 }
 
 function analyser(texte, type) {
@@ -123,10 +146,11 @@ function analyser(texte, type) {
   let annonce = null; // « 25 en tout » sert à vérifier, pas à compter
   const net = preparer(texte, notes, sans).replace(/\b(\d+)\s+(personnes?\s+)?(en tout|au total)\b/g, (_, n) => { annonce = +n; return " "; }), piege = net.match(PIEGE);
   if (piege) return refus(`« ${piege[0].trim()} » : je pourrais me tromper. ${TOTAUX}`);
-  // « 16, aînés » : une pause du micro entre le nombre et son mot. Pas « adultes 10, enfants 15 ».
-  const tout = lexemes(net).filter((x, i, l) => !(x.p === "," && l[i - 1]?.n !== undefined && l[i + 1]?.c && (i < 2 || l[i - 2].p === "," || l[i - 2].p === "." || /^(et|avec|puis)$/.test(l[i - 2].w || "")) && l[i + 2]?.n === undefined && !(l[i + 2]?.p === ":")));
+  // « Neuf. Aînés 31 adultes » : un point ou une virgule entre le nombre et son mot est une pause, sauf dans « adultes 10, enfants 15 ».
+  const brut = lexemes(net), ordre = brut.filter(x => x.c || x.n !== undefined), direct = ordre.length > 1 && ordre.length % 2 === 0 && ordre.every((x, i) => i % 2 ? x.c : x.n !== undefined);
+  const tout = brut.filter((x, i, l) => !(/^[,.;]$/.test(x.p || "") && l[i - 1]?.n !== undefined && l[i + 1]?.c && (direct || ((i < 2 || /^[,.;]$/.test(l[i - 2].p || "") || /^(et|avec|puis)$/.test(l[i - 2].w || "")) && l[i + 2]?.n === undefined && l[i + 2]?.p !== ":"))));
   if (tout.some((x, i) => x.n !== undefined && /^(ont|sont|est|a|etaient|avaient|viennent)$/.test(tout[i + 1]?.w || ""))) return refus(`Une phrase comme « 5 ont plus de 65 ans » peut compter les gens deux fois. ${TOTAUX}`); // « 18 adultes, 5 ont plus de 65 ans »
-  const L = tout.filter(x => !NEUTRE.test(x.w || "") || /^(de|avec|et|groupes?|personnes?)$/.test(x.w)), q = {}, choix = [], alertes = [], vus = {};
+  const L = tout.filter(x => !NEUTRE.test(x.w || "") || /^(de|avec|et|groupes?|personnes?)$/.test(x.w)), q = {}, choix = [], alertes = [], inconnus = [], vus = {};
   // « adultes 10, enfants 15 » : seulement si toute la phrase suit cet ordre
   const suite = L.filter(x => x.c || x.n !== undefined), inverse = suite.length > 1 && suite.length % 2 === 0 && suite.every((x, i) => i % 2 ? x.n !== undefined : x.c);
   if (inverse && L.some((x, i) => x.c && (x.dit === "classe" || L[i + 1]?.p === "," || L[i + 1]?.w))) return refus("Dis le nombre avant le mot, par exemple « 25 élèves, 2 professeurs, 1 classe »."); // « classe 201, élèves 25 »
@@ -158,11 +182,12 @@ function analyser(texte, type) {
     if (av > 1 && v.n) { choix.push({ cle: x.c, texte: `${av} classes de ${v.n} ${x.c === "et" ? "étudiants" : "élèves"}`, options: [av * v.n, v.n] }); return; }
     poser(v.n, x.c, x.dit);
   });
-  L.forEach((x, i) => { if (x.n !== undefined && !pris.has(i) && !(x.n === 0 && x.dit === "pas")) { const s = L[i + 1]; alertes.push(`« ${x.dit}${s?.w ? " " + s.w : ""} » : pas compris, donc pas compté.`); } });
+  L.forEach((x, i) => { if (x.n !== undefined && !pris.has(i) && !(x.n === 0 && x.dit === "pas")) { const s = L[i + 1]; const alerte = `« ${x.dit}${s?.w ? " " + s.w : ""} » : pas compris, donc pas compté.`; alertes.push(alerte);
+    if (x.n && x.n < 1000 && s?.w && !/^(de|avec|et|groupes?|personnes?)$/.test(s.w)) inconnus.push({ n: x.n, texte: `« ${x.dit} ${s.w} »`, alerte }); } });
   if (choix.length && (choix.length > 1 || choix.some(c => vus[c.cle]) || (vus.cl || []).length > 1 || L.some((x, i) => x.n !== undefined && !pris.has(i)))) return refus(TOTAUX); // « 2 classes de 25 et 1 classe de 22 »
   if ((vus.cl || []).some(x => x.n > 40)) { alertes.push(`${vus.cl[0].n} classes : est-ce bien le nombre de classes ?`); delete vus.cl; }
-  const inconnus = L.filter((x, i) => x.w && !NEUTRE.test(x.w) && (inverse || L[i - 1]?.n === undefined)).map(x => `« ${x.w} »`);
-  if (inconnus.length) alertes.push(`${[...new Set(inconnus)].join(", ")} : pas compris. Vérifie bien les nombres.`);
+  const etranges = L.filter((x, i) => x.w && !NEUTRE.test(x.w) && (inverse || L[i - 1]?.n === undefined)).map(x => `« ${x.w} »`);
+  if (etranges.length) alertes.push(`${[...new Set(etranges)].join(", ")} : pas compris. Vérifie bien les nombres.`);
   if (L.some((x, i) => x.w && x.w !== "de" && L[i - 1]?.n > 1 && L[i + 1]?.w === "de" && L[i + 2]?.n !== undefined)) return refus(TOTAUX); // « 2 groupes de 20 élèves »
   for (const [k, l] of Object.entries(vus)) {
     const meme = l.every(x => x.c === l[0].c), somme = l.reduce((s, x) => s + x.n, 0);
@@ -178,5 +203,5 @@ function analyser(texte, type) {
   for (const c of choix) delete q[c.cle];
   const compte = ["ad", "ai", "et", "en", "bb", "prof", "aut"].reduce((s, k) => s + (q[k] || 0), 0) + choix.reduce((s, c) => s + (c.cles ? c.n : 0), 0);
   if (annonce !== null && choix.every(c => c.cles) && annonce !== compte) alertes.push(`Tu dis ${annonce} en tout, et j’en compte ${compte}.`);
-  return { q, choix, alertes: [...new Set([...alertes, ...notes])] };
+  return { q, choix, alertes: [...new Set([...alertes, ...notes])], inconnus };
 }
