@@ -1,0 +1,835 @@
+{
+ "jour": "14-01-2027",
+ "pages": 7,
+ "totaux": {
+  "Jardin botanique": 4,
+  "Biodôme": 20,
+  "Insectarium": 6,
+  "Planétarium": 6,
+  "Biosphère": 0
+ },
+ "groupes": [
+  {
+   "no": "3028196",
+   "nom": "CPE Les Quatre-Vents d'Érable",
+   "page": 1,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "11:40",
+     "nb": 52,
+     "nom": "Accueil et enregistrement obligatoire | Biodôme | 15 min.",
+     "duree": 15,
+     "ressource": "accueil Biodôme|Groupes",
+     "site": "Biodôme",
+     "page": 1
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "11:55",
+     "nb": 52,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 1
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "13:30",
+     "nb": 52,
+     "nom": "Dîner au Biodôme | Salle Repas B2 | 30 min.",
+     "duree": 30,
+     "ressource": "Bio_Salle_Repas B2",
+     "site": "Biodôme",
+     "page": 1
+    }
+   ]
+  },
+  {
+   "no": "5072500",
+   "nom": "École primaire du Renard-Bleu",
+   "page": 1,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "12:20",
+     "nb": 104,
+     "nom": "Accueil et enregistrement obligatoire | Biodôme | 15 min.",
+     "duree": 15,
+     "ressource": "accueil Biodôme|Groupes",
+     "site": "Biodôme",
+     "page": 1
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "12:35",
+     "nb": 104,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 1
+    }
+   ]
+  },
+  {
+   "no": "9739896",
+   "nom": "École La Clé des Bois",
+   "page": 1,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "11:20",
+     "nb": 8,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 1
+    }
+   ]
+  },
+  {
+   "no": "4347329",
+   "nom": "Association des aînés de Sainte-Brume",
+   "page": 2,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "10:20",
+     "nb": 52,
+     "nom": "À la découverte des serres | 3e, 4e année + 1 accomp. | groupe 2 | 60 min.",
+     "duree": 60,
+     "ressource": "Jardin botanique | Salle 4",
+     "site": "Jardin botanique",
+     "page": 2
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "11:35",
+     "nb": 52,
+     "nom": "Départ de la visite / Start of visit | 60 min.",
+     "duree": 30,
+     "ressource": "(Public) Insectarium Plage horaire",
+     "site": "Insectarium",
+     "page": 2
+    }
+   ]
+  },
+  {
+   "no": "4447470",
+   "nom": "Camp de jour Émile-Garancière",
+   "page": 2,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "9:20",
+     "nb": 38,
+     "nom": "À la découverte des serres | 3e, 4e année + 1 accomp. | groupe 2 | 60 min.",
+     "duree": 60,
+     "ressource": "Jardin botanique | Salle 4",
+     "site": "Jardin botanique",
+     "page": 2
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "10:35",
+     "nb": 38,
+     "nom": "Départ de la visite / Start of visit | 60 min.",
+     "duree": 30,
+     "ressource": "(Public) Insectarium Plage horaire",
+     "site": "Insectarium",
+     "page": 2
+    }
+   ]
+  },
+  {
+   "no": "1469342",
+   "nom": "École primaire du Vieux-Moulin-Vert",
+   "page": 2,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "10:30",
+     "nb": 60,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 2
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "12:30",
+     "nb": 60,
+     "nom": "Dîner au Biodôme | Salle Repas B2 | 30 min.",
+     "duree": 30,
+     "ressource": "Bio_Salle_Repas B2",
+     "site": "Biodôme",
+     "page": 2
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "13:10",
+     "nb": 60,
+     "nom": "Départ de la visite / Start of visit | 60 min.",
+     "duree": 30,
+     "ressource": "(Public) Insectarium Plage horaire",
+     "site": "Insectarium",
+     "page": 2
+    }
+   ]
+  },
+  {
+   "no": "8600058",
+   "nom": "École primaire du Vieux-Moulin-Vert",
+   "page": 2,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "10:10",
+     "nb": 28,
+     "nom": "Aurores imaginaires + Le ciel d'hiver (FRANÇAIS) | 12 ans et plus | 60 min.",
+     "duree": 60,
+     "ressource": "(Public) Théâtre de la Voie lactée",
+     "site": "Planétarium",
+     "page": 2
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "11:25",
+     "nb": 28,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 2
+    }
+   ]
+  },
+  {
+   "no": "6402293",
+   "nom": "Centre de la petite enfance J.-A.-Mirandeau",
+   "page": 3,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "9:00",
+     "nb": 30,
+     "nom": "Accueil et enregistrement obligatoire | Biodôme | 15 min.",
+     "duree": 15,
+     "ressource": "accueil Biodôme|Groupes",
+     "site": "Biodôme",
+     "page": 3
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "9:15",
+     "nb": 30,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 3
+    }
+   ]
+  },
+  {
+   "no": "4781148",
+   "nom": "Centre de la petite enfance J.-A.-Mirandeau",
+   "page": 3,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "10:00",
+     "nb": 24,
+     "nom": "Starry Voyage + Winter Sky (ENGLISH) | 9 years and up | 60 min.",
+     "duree": 60,
+     "ressource": "(Public) Théâtre de la Voie lactée",
+     "site": "Planétarium",
+     "page": 3
+    }
+   ]
+  },
+  {
+   "no": "9789506",
+   "nom": "Centre de la petite enfance de l'Île-aux-Hérons",
+   "page": 3,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "12:40",
+     "nb": 60,
+     "nom": "Starry Voyage + Winter Sky (ENGLISH) | 9 years and up | 60 min.",
+     "duree": 60,
+     "ressource": "(Public) Théâtre de la Voie lactée",
+     "site": "Planétarium",
+     "page": 3
+    }
+   ]
+  },
+  {
+   "no": "2282553",
+   "nom": "Maplewind Student Tours ltd.*",
+   "page": 3,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "10:40",
+     "nb": 24,
+     "nom": "Accueil et enregistrement obligatoire | Biodôme | 15 min.",
+     "duree": 15,
+     "ressource": "accueil Biodôme|Groupes",
+     "site": "Biodôme",
+     "page": 3
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "10:55",
+     "nb": 24,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 3
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "12:30",
+     "nb": 24,
+     "nom": "Dîner au Biodôme | Salle Repas B2 | 30 min.",
+     "duree": 30,
+     "ressource": "Bio_Salle_Repas B2",
+     "site": "Biodôme",
+     "page": 3
+    }
+   ]
+  },
+  {
+   "no": "9537484",
+   "nom": "Maplewind Student Tours ltd.*",
+   "page": 3,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "10:15",
+     "nb": 20,
+     "nom": "Départ de la visite / Start of visit | 60 min.",
+     "duree": 30,
+     "ressource": "(Public) Insectarium Plage horaire",
+     "site": "Insectarium",
+     "page": 3
+    }
+   ]
+  },
+  {
+   "no": "6458394",
+   "nom": "École primaire Aurélie-Fontbrune",
+   "page": 4,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "12:15",
+     "nb": 8,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 4
+    }
+   ]
+  },
+  {
+   "no": "9128539",
+   "nom": "Collège Marguerite-Valcourbe",
+   "page": 4,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "10:00",
+     "nb": 12,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 4
+    }
+   ]
+  },
+  {
+   "no": "6709038",
+   "nom": "TOURS NORDFJORD INC. / Division jeunesse",
+   "page": 4,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "10:45",
+     "nb": 68,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 4
+    },
+    {
+     "date": "15-01-2027",
+     "heure": "10:45",
+     "nb": 68,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 4
+    }
+   ]
+  },
+  {
+   "no": "7342452",
+   "nom": "TOURS NORDFJORD INC. / Division jeunesse",
+   "page": 4,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "10:30",
+     "nb": 17,
+     "nom": "Accueil et enregistrement obligatoire | Biodôme | 15 min.",
+     "duree": 15,
+     "ressource": "accueil Biodôme|Groupes",
+     "site": "Biodôme",
+     "page": 4
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "10:45",
+     "nb": 17,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 4
+    }
+   ]
+  },
+  {
+   "no": "1244077",
+   "nom": "TOURS NORDFJORD INC. / Division jeunesse",
+   "page": 5,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "9:45",
+     "nb": 12,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 5
+    }
+   ]
+  },
+  {
+   "no": "5932897",
+   "nom": "CPE Les Mésanges II",
+   "page": 5,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "13:15",
+     "nb": 20,
+     "nom": "Aurores imaginaires + Le ciel d'hiver (FRANÇAIS) | 12 ans et plus | 60 min.",
+     "duree": 60,
+     "ressource": "(Public) Théâtre de la Voie lactée",
+     "site": "Planétarium",
+     "page": 5
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "13:35",
+     "nb": 20,
+     "nom": "À la découverte des serres | 3e, 4e année + 1 accomp. | groupe 2 | 60 min.",
+     "duree": 60,
+     "ressource": "Jardin botanique | Salle 4",
+     "site": "Jardin botanique",
+     "page": 5
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "13:55",
+     "nb": 20,
+     "nom": "Dîner au Biodôme | Salle Repas B2 | 30 min.",
+     "duree": 30,
+     "ressource": "Bio_Salle_Repas B2",
+     "site": "Biodôme",
+     "page": 5
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "14:15",
+     "nb": 20,
+     "nom": "Départ de la visite / Start of visit | 60 min.",
+     "duree": 30,
+     "ressource": "(Public) Insectarium Plage horaire",
+     "site": "Insectarium",
+     "page": 5
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "14:35",
+     "nb": 20,
+     "nom": "À la découverte des serres | 3e, 4e année + 1 accomp. | groupe 2 | 60 min.",
+     "duree": 60,
+     "ressource": "Jardin botanique | Salle 4",
+     "site": "Jardin botanique",
+     "page": 5
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "14:55",
+     "nb": 20,
+     "nom": "Dîner au Biodôme | Salle Repas B2 | 30 min.",
+     "duree": 30,
+     "ressource": "Bio_Salle_Repas B2",
+     "site": "Biodôme",
+     "page": 5
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "15:15",
+     "nb": 20,
+     "nom": "Départ de la visite / Start of visit | 60 min.",
+     "duree": 30,
+     "ressource": "(Public) Insectarium Plage horaire",
+     "site": "Insectarium",
+     "page": 5
+    }
+   ]
+  },
+  {
+   "no": "7686646",
+   "nom": "CPE Les Mésanges II",
+   "page": 5,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "11:30",
+     "nb": 47,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 5
+    }
+   ]
+  },
+  {
+   "no": "4486924",
+   "nom": "Académie Hector-Bellarive",
+   "page": 5,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "10:15",
+     "nb": 17,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 5
+    },
+    {
+     "date": "15-01-2027",
+     "heure": "10:15",
+     "nb": 17,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 5
+    }
+   ]
+  },
+  {
+   "no": "6490199",
+   "nom": "Centre de la petite enfance Saint-Éloi-des-Brumes",
+   "page": 6,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "10:10",
+     "nb": 33,
+     "nom": "Accueil et enregistrement obligatoire | Biodôme | 15 min.",
+     "duree": 15,
+     "ressource": "accueil Biodôme|Groupes",
+     "site": "Biodôme",
+     "page": 6
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "10:25",
+     "nb": 33,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 6
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "12:00",
+     "nb": 33,
+     "nom": "Dîner au Biodôme | Salle Repas B2 | 30 min.",
+     "duree": 30,
+     "ressource": "Bio_Salle_Repas B2",
+     "site": "Biodôme",
+     "page": 6
+    }
+   ]
+  },
+  {
+   "no": "5497364",
+   "nom": "Académie Coeur-d'Épinette",
+   "page": 6,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "9:40",
+     "nb": 17,
+     "nom": "Aurores imaginaires + Le ciel d'hiver (FRANÇAIS) | 12 ans et plus | 60 min.",
+     "duree": 60,
+     "ressource": "(Public) Théâtre de la Voie lactée",
+     "site": "Planétarium",
+     "page": 6
+    }
+   ]
+  },
+  {
+   "no": "9544133",
+   "nom": "Northlake Middle School",
+   "page": 6,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "10:10",
+     "nb": 22,
+     "nom": "Aurores imaginaires + Le ciel d'hiver (FRANÇAIS) | 12 ans et plus | 60 min.",
+     "duree": 60,
+     "ressource": "(Public) Théâtre de la Voie lactée",
+     "site": "Planétarium",
+     "page": 6
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "11:25",
+     "nb": 22,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 6
+    },
+    {
+     "date": "15-01-2027",
+     "heure": "10:10",
+     "nb": 22,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 6
+    }
+   ]
+  },
+  {
+   "no": "3377006",
+   "nom": "Collège Zéphyr",
+   "page": 6,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "9:45",
+     "nb": 33,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 6
+    }
+   ]
+  },
+  {
+   "no": "8371888",
+   "nom": "Voyages Boréalis inc. ; GROUPES SCOLAIRES*",
+   "page": 7,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "13:00",
+     "nb": 41,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 7
+    }
+   ]
+  },
+  {
+   "no": "3099316",
+   "nom": "Programme Plein Air 12-17",
+   "page": 7,
+   "activites": [
+    {
+     "date": "14-01-2027",
+     "heure": "10:20",
+     "nb": 60,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 7
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "10:40",
+     "nb": 60,
+     "nom": "À la découverte des serres | 3e, 4e année + 1 accomp. | groupe 2 | 60 min.",
+     "duree": 60,
+     "ressource": "Jardin botanique | Salle 4",
+     "site": "Jardin botanique",
+     "page": 7
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "11:00",
+     "nb": 60,
+     "nom": "Dîner au Biodôme | Salle Repas B2 | 30 min.",
+     "duree": 30,
+     "ressource": "Bio_Salle_Repas B2",
+     "site": "Biodôme",
+     "page": 7
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "11:20",
+     "nb": 60,
+     "nom": "Départ de la visite / Start of visit | 60 min.",
+     "duree": 30,
+     "ressource": "(Public) Insectarium Plage horaire",
+     "site": "Insectarium",
+     "page": 7
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "11:40",
+     "nb": 60,
+     "nom": "À la découverte des serres | 3e, 4e année + 1 accomp. | groupe 2 | 60 min.",
+     "duree": 60,
+     "ressource": "Jardin botanique | Salle 4",
+     "site": "Jardin botanique",
+     "page": 7
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "12:00",
+     "nb": 60,
+     "nom": "Dîner au Biodôme | Salle Repas B2 | 30 min.",
+     "duree": 30,
+     "ressource": "Bio_Salle_Repas B2",
+     "site": "Biodôme",
+     "page": 7
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "12:20",
+     "nb": 60,
+     "nom": "Départ de la visite / Start of visit | 60 min.",
+     "duree": 30,
+     "ressource": "(Public) Insectarium Plage horaire",
+     "site": "Insectarium",
+     "page": 7
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "12:40",
+     "nb": 60,
+     "nom": "À la découverte des serres | 3e, 4e année + 1 accomp. | groupe 2 | 60 min.",
+     "duree": 60,
+     "ressource": "Jardin botanique | Salle 4",
+     "site": "Jardin botanique",
+     "page": 7
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "13:00",
+     "nb": 60,
+     "nom": "Dîner au Biodôme | Salle Repas B2 | 30 min.",
+     "duree": 30,
+     "ressource": "Bio_Salle_Repas B2",
+     "site": "Biodôme",
+     "page": 7
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "13:20",
+     "nb": 60,
+     "nom": "Départ de la visite / Start of visit | 60 min.",
+     "duree": 30,
+     "ressource": "(Public) Insectarium Plage horaire",
+     "site": "Insectarium",
+     "page": 7
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "13:40",
+     "nb": 60,
+     "nom": "À la découverte des serres | 3e, 4e année + 1 accomp. | groupe 2 | 60 min.",
+     "duree": 60,
+     "ressource": "Jardin botanique | Salle 4",
+     "site": "Jardin botanique",
+     "page": 7
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "14:00",
+     "nb": 60,
+     "nom": "Dîner au Biodôme | Salle Repas B2 | 30 min.",
+     "duree": 30,
+     "ressource": "Bio_Salle_Repas B2",
+     "site": "Biodôme",
+     "page": 7
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "14:20",
+     "nb": 60,
+     "nom": "Départ de la visite / Start of visit | 60 min.",
+     "duree": 30,
+     "ressource": "(Public) Insectarium Plage horaire",
+     "site": "Insectarium",
+     "page": 7
+    },
+    {
+     "date": "14-01-2027",
+     "heure": "14:40",
+     "nb": 60,
+     "nom": "À la découverte des serres | 3e, 4e année + 1 accomp. | groupe 2 | 60 min.",
+     "duree": 60,
+     "ressource": "Jardin botanique | Salle 4",
+     "site": "Jardin botanique",
+     "page": 7
+    },
+    {
+     "date": "15-01-2027",
+     "heure": "10:20",
+     "nb": 60,
+     "nom": "Départ de la visite / Start of visit | 90 min.",
+     "duree": 30,
+     "ressource": "(Public) Biodôme Plage horaire",
+     "site": "Biodôme",
+     "page": 7
+    }
+   ]
+  }
+ ]
+}

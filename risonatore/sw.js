@@ -1,0 +1,12 @@
+/* Garde l'app sur le téléphone. Tout vient de la copie ; une nouvelle version s'installe à côté et attend l'accord de la personne.
+   Liste et numéro écrits par outils/version.mjs. */
+const COPIE = "risonatore-app-523a322c36", FICHIERS = ["app.mjs","icone-180.png","icone-192.png","icone-512.png","./","lecture/lecteur.mjs","lecture/lire-master.mjs","lecture/lire-photo-complet.mjs","lecture/lire-photo.mjs","lecture/moteur/ort.wasm.bundle.min.mjs","lecture/moteur/pdf.min.mjs","lecture/moteur/pdf.worker.min.mjs","lecture/ouvrier.mjs","lecture/pdf.mjs","lecture/vision.mjs","manifest.webmanifest","noyau/dictee.mjs","noyau/journee.mjs","noyau/regles.mjs","police/instrument-sans-latin-wght-normal.woff2","style.css"];
+self.addEventListener("install", e => e.waitUntil(caches.open(COPIE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: "reload" }))))));
+self.addEventListener("activate", e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith("risonatore-app-") && k !== COPIE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener("message", e => { if (e.data === "prendre-la-suite") self.skipWaiting(); });
+self.addEventListener("fetch", e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== "GET" || u.origin !== location.origin) return;
+  const cle = e.request.mode === "navigate" ? "./" : u.origin + u.pathname;
+  e.respondWith(caches.open(COPIE).then(c => c.match(cle)).then(r => r || fetch(e.request)));
+});
