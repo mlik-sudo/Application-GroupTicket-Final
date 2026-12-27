@@ -60,6 +60,7 @@ function ecouter(texte, entendus) {
   });
 }
 
+const ORDRE = ["ai", "ad", "et", "en", "bb"]; // l'ordre dans lequel Saheb dicte
 const NOMS_AGE = { ai: "aînés", bb: "enfants de moins de 5 ans" };
 /* sans : catégories tirées d'un âge seul (« 3 de plus de 65 ans »), donc peut-être déjà comptées ailleurs */
 function preparer(texte, notes, sans) {
@@ -118,7 +119,7 @@ function lexemes(prepare) {
 }
 
 /* type : catégorie du groupe ; deja : quantités déjà entrées, pour « ajoute 5 aînés ».
-   Renvoie { q: {clé: nombre}, choix: [{ cle, texte, options }], alertes: [texte], entendus: [mots corrigés], inconnus: [{ n, texte, alerte }] } */
+   Renvoie { q: {clé: nombre}, choix: [{ cle, texte, options }], alertes: [texte], entendus: [mots corrigés], inconnus: [{ n, texte, alerte, probables: [clés] }] } */
 export function comprendre(texte, type, deja = null) {
   const entendus = [], t = ecouter(texte, entendus);
   return { inconnus: [], ...((deja && ajuster(t, type, deja)) || analyser(t, type)), entendus };
@@ -205,7 +206,11 @@ function analyser(texte, type) {
     poser(v.n, x.c, x.dit);
   });
   L.forEach((x, i) => { if (x.n !== undefined && !pris.has(i) && !(x.n === 0 && x.dit === "pas")) { const s = L[i + 1]; const alerte = `« ${x.dit}${s?.w ? " " + s.w : ""} » : pas compris, donc pas compté.`; alertes.push(alerte);
-    if (x.n && x.n < 1000 && s?.w && !/^(de|avec|et|groupes?|personnes?)$/.test(s.w)) inconnus.push({ n: x.n, texte: `« ${x.dit} ${s.w} »`, alerte }); } });
+    if (!x.n || x.n > 999 || /^(de|avec|et|groupes?|personnes?)$/.test(s?.w || "")) return;
+    // L'ordre fixe sert d'indice : les catégories possibles entre les deux voisines comprises. La personne confirme toujours.
+    const rang = l => { const v = l.find(y => ORDRE.includes(cle(y.c))); return v && ORDRE.indexOf(cle(v.c)); }, avant = rang(L.slice(0, i).reverse()), apres = rang(L.slice(i + 1));
+    const probables = avant === undefined && apres === undefined ? [] : ORDRE.filter((k, o) => o > (avant ?? -1) && o < (apres ?? ORDRE.length) && !vus[k]);
+    const nom = `« ${x.dit}${s?.w ? " " + s.w : ""} »`, fois = inconnus.filter(y => y.nom === nom).length; inconnus.push({ n: x.n, nom, texte: nom + (fois ? ` (${fois + 1})` : ""), alerte, probables }); } });
   if (choix.length && (choix.length > 1 || choix.some(c => vus[c.cle]) || (vus.cl || []).length > 1 || L.some((x, i) => x.n !== undefined && !pris.has(i)))) return refus(TOTAUX); // « 2 classes de 25 et 1 classe de 22 »
   if ((vus.cl || []).some(x => x.n > 40)) { alertes.push(`${vus.cl[0].n} classes : est-ce bien le nombre de classes ?`); delete vus.cl; }
   const etranges = L.filter((x, i) => x.w && !NEUTRE.test(x.w) && (inverse || L[i - 1]?.n === undefined)).map(x => `« ${x.w} »`);

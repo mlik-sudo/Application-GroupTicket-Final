@@ -119,3 +119,8 @@ test("dictée : moins de 5 ans, nombre après, avec ou sans service", () => {
     for (const type of ["st", "sc"]) { const r = dit(t, type); assert.deepEqual([r.q, r.frais, r.alertes, r.choix], [q, frais, [], []], type + " : " + t); }
   const r = dit("moins de 5 ans avec service 10, moins de 5 ans sans service 4"); assert.deepEqual([r.q, r.choix, r.frais], [{}, [], undefined]); assert.match(r.alertes[0], /l’un ou l’autre/);
   assert.deepEqual(dit("10 adultes, 3 enfants de moins de 5 ans 12").q, { ad: 10, bb: 3 }); assert.deepEqual(dit("moins de 5 ans, 4 adultes").q, { ad: 4 }); });
+test("dictée : l'ordre fixe propose, sans décider", () => {
+  const p = (t, type) => dit(t, type).inconnus.map(x => [x.n, x.probables]);
+  assert.deepEqual(p("9 zut, 31 adultes, 6 étudiants"), [[9, ["ai"]]]); assert.deepEqual(p("9 aînés, 31 adultes, 14 enfants, 3 zut"), [[3, ["bb"]]]); assert.deepEqual(p("31 adultes, 6 zut, 3 enfants de moins de 5 ans"), [[6, ["et", "en"]]]);
+  assert.deepEqual(p("9, 31 adultes"), [[9, ["ai"]]]); assert.deepEqual(p("9 zut"), [[9, []]]); assert.deepEqual(p("14 enfants, 3 zut, 31 adultes"), [[3, []]]); assert.deepEqual(dit("9 zut, 31 adultes").q, { ad: 31 });
+  assert.deepEqual(dit("9 adultes, 31 aînés").q, { ad: 9, ai: 31 }); assert.deepEqual(dit("9 aînés, 14 enfants").inconnus, []); });
