@@ -12,6 +12,30 @@ const PIEGE = /\b(chacune?s?|chaque|par (classe|groupe|autobus|bus)|(de|en) plus
 // Mots sans effet sur les quantités ; tout autre mot inconnu est signalé
 const NEUTRE = /^(d|de|des|du|les|le|la|l|et|avec|puis|plus|il|ils|elles?|y|a|au|aux|j|ai|on|nous|vous|avons|avez|ont|est|sont|sommes|c|ce|ca|fait|cela|euh|hum|bon|bonjour|merci|alors|donc|voila|voici|ok|oui|ans|autres|n|en|tout|total|pis|seule?s?|aussi|ensuite|qui|visitent|visite|entrent|pour|dans|ici|groupes?|personnes?)$/;
 
+// Ce que le micro écrit à la place du bon mot. Corrigé seulement juste après un nombre, et toujours montré à l'écran.
+const OREILLE = [["aînés", "ans nee?s?|est nee?s?|et nee?s?|en nee?s?|(?:est|et|en) nez|nee?s?|nez|annees?|annes|enn?ees?|ennes|enes|hain?es?|hann?ee?s?|aisnes?|aimee?s?|zaines?|zenes?|seigneurs?|signors?"],
+  ["enfants", "enfin|enfances?|en fants?|infants?"], ["élèves", "(?:et |elle |les |e )?leves?|elevent"], ["adultes", "a dultes?|ah dultes?|adulteres?|adultees?|adulent"], ["étudiants", "etudient|et udiants?|etudiantes? et"],
+  ["bébés", "babys?|babies|bb"], ["professeurs", "proff?s?|profess(?:er|eures?|e)|enseignent"], ["classes", "class|classent|clase?s?"], ["guides", "guids?|guident"], ["accompagnateurs", "accompagnent|accompagneurs?"], ["chauffeurs", "chauffent|chauffer?s?|chauffeure?s"],
+  ["autochtones", "(?:auto|au|oto|octo|aux to)[ -]?(?:ch?)?ton+e?s?|automnes?|octogones?"]];
+const SONNE = new RegExp(`\\b(\\d+|cents?|quatre[- ]vingts?|${[...Object.keys(U), ...Object.keys(D)].join("|")})([ -]+)(${OREILLE.map(([, m]) => m).join("|")})(?![a-z0-9])`, "g");
+const sansAccent = c => { const x = c.toLowerCase().normalize("NFD")[0]; return x === "’" || x === "'" ? " " : x; };
+
+function ecouter(texte, entendus) {
+  const t = texte.normalize("NFC").replace(/\s/g, " "), plat = [...t].map(c => c.length > 1 ? "  " : sansAccent(c)).join(""); // même longueur : on peut citer les mots tels qu'écrits
+  let sortie = "", fin = 0;
+  for (const m of plat.matchAll(SONNE)) {
+    const [tout, nb, , mot] = m, apres = plat.slice(m.index + tout.length), avant = plat.slice(0, m.index);
+    if (MOTS.some(([r]) => r.test(mot))) continue; // déjà un mot connu
+    if (/nee?s?$/.test(mot) && /^ (en|avant|apres|le|depuis)\b/.test(apres)) continue; // « 5 nés en 2020 »
+    if (/^ann/.test(mot) && /\b(en|de|du|la|le)\s+$/.test(avant)) continue; // « élèves de 6 année »
+    if (mot === "enfin" && /^[ ,]*(\d|[a-z]+)/.test(apres) && new RegExp(`^[ ,]*(\\d|(${[...Object.keys(U), ...Object.keys(D), "cent"].join("|")})\\b)`).test(apres)) continue; // « 10, enfin 12 adultes »
+    const bon = OREILLE.find(([, r]) => new RegExp(`^(?:${r})$`).test(mot))[0], debut = m.index + tout.length - mot.length;
+    entendus.push(`« ${t.slice(m.index, m.index + tout.length)} » : compris « ${t.slice(m.index, m.index + nb.length)} ${/^(1|une?)$/.test(nb) ? bon.slice(0, -1) : bon} ». Corrige si ce n’est pas ça.`);
+    sortie += t.slice(fin, debut) + bon; fin = debut + mot.length;
+  }
+  return sortie + t.slice(fin);
+}
+
 const NOMS_AGE = { ai: "aînés", bb: "enfants de moins de 5 ans" };
 /* sans : catégories tirées d'un âge seul (« 3 de plus de 65 ans »), donc peut-être déjà comptées ailleurs */
 function preparer(texte, notes, sans) {
@@ -69,13 +93,19 @@ function lexemes(prepare) {
   return out;
 }
 
-/* type : catégorie du groupe. Renvoie { q: {clé: nombre}, choix: [{ cle, texte, options }], alertes: [texte] } */
+/* type : catégorie du groupe. Renvoie { q: {clé: nombre}, choix: [{ cle, texte, options }], alertes: [texte], entendus: [mots corrigés] } */
 export function comprendre(texte, type) {
+  const entendus = [];
+  return { ...analyser(ecouter(texte, entendus), type), entendus };
+}
+
+function analyser(texte, type) {
   const notes = [], sans = new Set(), refus = t => ({ q: {}, choix: [], alertes: [t] }), TOTAUX = "Dis plutôt le nombre total de chaque catégorie, par exemple « 50 élèves, 3 professeurs, 2 classes ».";
   let annonce = null; // « 25 en tout » sert à vérifier, pas à compter
   const net = preparer(texte, notes, sans).replace(/\b(\d+)\s+(personnes?\s+)?(en tout|au total)\b/g, (_, n) => { annonce = +n; return " "; }), piege = net.match(PIEGE);
   if (piege) return refus(`« ${piege[0].trim()} » : je pourrais me tromper. ${TOTAUX}`);
-  const tout = lexemes(net);
+  // « 16, aînés » : une pause du micro entre le nombre et son mot. Pas « adultes 10, enfants 15 ».
+  const tout = lexemes(net).filter((x, i, l) => !(x.p === "," && l[i - 1]?.n !== undefined && l[i + 1]?.c && (i < 2 || l[i - 2].p === "," || l[i - 2].p === "." || /^(et|avec|puis)$/.test(l[i - 2].w || "")) && l[i + 2]?.n === undefined && !(l[i + 2]?.p === ":")));
   if (tout.some((x, i) => x.n !== undefined && /^(ont|sont|est|a|etaient|avaient|viennent)$/.test(tout[i + 1]?.w || ""))) return refus(`Une phrase comme « 5 ont plus de 65 ans » peut compter les gens deux fois. ${TOTAUX}`); // « 18 adultes, 5 ont plus de 65 ans »
   const L = tout.filter(x => !NEUTRE.test(x.w || "") || /^(de|avec|et|groupes?|personnes?)$/.test(x.w)), q = {}, choix = [], alertes = [], vus = {};
   // « adultes 10, enfants 15 » : seulement si toute la phrase suit cet ordre

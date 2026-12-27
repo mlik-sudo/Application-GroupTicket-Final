@@ -80,13 +80,19 @@ test("heure et numéro corrigés survivent à un réimport", () => {
 });
 test("dictée : « étudiants » dans une école, on demande l'âge", () => { const r = dit("25 étudiants, 3 professeurs, 2 classes", "sc"); assert.deepEqual(r.q, { prof: 3, cl: 2 }); assert.deepEqual(r.choix[0].cles, ["en", "et"]); assert.deepEqual(dit("25 étudiants").q, { et: 25 }); });
 test("mots de la caisse", () => {
-  assert.deepEqual(dit("2 aînés, 3 adultes, 4 étudiants, 12 enfants de 5 ans et plus, 6 enfants de moins de 5 ans"), { q: { ai: 2, ad: 3, et: 4, en: 12, bb: 6 }, choix: [], alertes: [] });
+  assert.deepEqual(dit("2 aînés, 3 adultes, 4 étudiants, 12 enfants de 5 ans et plus, 6 enfants de moins de 5 ans"), { q: { ai: 2, ad: 3, et: 4, en: 12, bb: 6 }, choix: [], alertes: [], entendus: [] });
   assert.deepEqual(dit("12 enfants de plus de 5 ans, 3 enfants de moins de 5 ans").q, { en: 12, bb: 3 }); assert.deepEqual(dit("3 enfants de 5 ans et moins").q, { bb: 3 });
-  assert.deepEqual(dit("10 adultes, 1 accompagnateur d'une personne handicapée"), { q: { ad: 10, acc: 1 }, choix: [], alertes: [] }); assert.deepEqual(dit("2 accompagnateurs de personnes à mobilité réduite", "bp").q, { hote: 2 });
+  assert.deepEqual(dit("10 adultes, 1 accompagnateur d'une personne handicapée"), { q: { ad: 10, acc: 1 }, choix: [], alertes: [], entendus: [] }); assert.deepEqual(dit("2 accompagnateurs de personnes à mobilité réduite", "bp").q, { hote: 2 });
   assert.deepEqual(PAR_AGE.map(a => a[0]), ["ai", "ad", "et", "en", "bb"]); assert.deepEqual(AGES.map(a => a[0]), ["ad", "ai", "et", "en", "bb"]); // l'écran change, pas l'ordre des gratuités
 });
 test("étudiants d'une école : total annoncé et classes", () => { assert.ok(dit("25 étudiants, 3 professeurs, 30 en tout", "sc").alertes.some(a => /30 en tout/.test(a))); assert.deepEqual(dit("2 classes de 25 étudiants", "sc").q, {}); });
 test("autochtones : gratuits, comptés à part", () => {
   const r = c("st", { ad: 20 }, { aut: 5 }); assert.equal(r.gratuits, 0); assert.equal(r.base, 20); assert.ok(r.doutes.some(d => /Autochtones/.test(d))); assert.equal(c("st", { ad: 14 }, { aut: 5 }).tarif, false);
-  assert.deepEqual(dit("2 aînés, 10 adultes, 3 autochtones, 15 en tout"), { q: { ai: 2, ad: 10, aut: 3 }, choix: [], alertes: [] }); assert.deepEqual(dit("20 adultes, 3 enfants autochtones").q, { ad: 20, aut: 3 }); assert.deepEqual(dit("20 adultes dont 3 autochtones").q, {});
+  assert.deepEqual(dit("2 aînés, 10 adultes, 3 autochtones, 15 en tout"), { q: { ai: 2, ad: 10, aut: 3 }, choix: [], alertes: [], entendus: [] }); assert.deepEqual(dit("20 adultes, 3 enfants autochtones").q, { ad: 20, aut: 3 }); assert.deepEqual(dit("20 adultes dont 3 autochtones").q, {});
 });
+test("dictée : mots mal entendus, corrigés et montrés", () => {
+  for (const t of ["16 ans nés", "16 est né", "16 et nés", "16 années", "16 Énée", "16 ennés", "16 nez", "seize ans nés"]) { const r = dit(t); assert.deepEqual(r.q, { ai: 16 }, t); assert.equal(r.entendus.length, 1, t); assert.ok(r.entendus[0].includes(t), t); assert.match(r.entendus[0], /aînés/); }
+  for (const t of ["16 aînés", "16, aînés", "seize, Aîné"]) { const r = dit(t); assert.deepEqual([r.q, r.alertes, r.entendus], [{ ai: 16 }, [], []], t); }
+  for (const [t, q, type] of [["10 adulent, 12 étudient", { ad: 10, et: 12 }], ["50 et lèves, 3 professer, 2 class", { en: 50, prof: 3, cl: 2 }, "sc"], ["3 babys et 2 auto chtones", { bb: 3, aut: 2 }], ["vingt-cinq enfin", { en: 25 }]]) { const r = dit(t, type); assert.deepEqual(r.q, q, t); assert.equal(r.entendus.length, Object.keys(q).length, t); }
+  for (const [t, q] of [["5 nés en 2020", {}], ["10, enfin 12 adultes", { ad: 12 }], ["10 enfin douze adultes", { ad: 12 }], ["adultes 10, enfants 15", { ad: 10, en: 15 }], ["25 accompagnés de 3 adultes", {}]]) { const r = dit(t); assert.deepEqual([r.q, r.entendus], [q, []], t); }
+  assert.deepEqual(dit("25 élèves de 6 année", "sc").q, { en: 25 }); });

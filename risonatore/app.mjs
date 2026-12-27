@@ -201,7 +201,7 @@ const FEUILLES = {
 const nomCase = k => k === "hote" ? TYPES[cur().type].hote[0] : k === "ch" ? "Chauffeur" : k === "aut" ? "Autochtones" : k === "acc" ? "Accompagnateur, personne handicapée" : lignes(cur()).find(l => l[0] === k)?.[1];
 function lireDit() { const r = comprendre(dit, cur().type), q = { ...r.q }, reste = []; for (const c of r.choix) { const v = choisis[c.texte]; if (v === undefined) reste.push(c); else if (c.cles) { delete q[c.cles[1 - c.cles.indexOf(v)]]; q[v] = c.n; } else q[c.cle] = v; } return { ...r, q, reste }; }
 function comprisHtml() {
-  const { q, choix, alertes } = lireDit(), E = Object.entries(q);
+  const { q, choix, alertes: al, entendus } = lireDit(), alertes = [...entendus, ...al], E = Object.entries(q);
   return (alertes.length ? `<div class="note"><ul>${alertes.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : "") + `<div class="dit">${E.map(([k, n]) => `<span><b>${n}</b>${nomCase(k)}</span>`).join("")}</div>` + choix.map(c => `<div class="note"><b>${c.texte}.</b> ${c.question || "Combien en tout ?"}<div class="bt">${c.options.map((o, i) => b("choix", c.noms?.[i] ?? o, "", `${c.texte}|${o}`, `aria-pressed="${choisis[c.texte] === o}"`)).join("")}</div></div>`).join("");
 }
 function etatRemplir() { const r = lireDit(); $("remplir").disabled = !Object.keys(r.q).length || r.reste.length > 0; }

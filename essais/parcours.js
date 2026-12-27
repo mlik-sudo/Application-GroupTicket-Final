@@ -33,7 +33,7 @@ const serveur = http.createServer((q, r) => { let f = decodeURIComponent(new URL
   await p.reload(); assert.match(await lit("#haut"), /53\s*personnes/); etape("rechargé, rien de perdu");
 
   // imprévu, à la voix
-  await tape("nouveau"); await p.fill('[data-i="xnom"]', "Club <b>& Cie"); await cap("imprevu"); await tape("type", "st"); await p.locator('[data-v="dictee"]').tap(); await p.fill("#dit", "10 adultes, 15 enfants, 2 seniors, 4 moniteurs"); await cap("dictee");
+  await tape("nouveau"); await p.fill('[data-i="xnom"]', "Club <b>& Cie"); await cap("imprevu"); await tape("type", "st"); await p.locator('[data-v="dictee"]').tap(); await p.fill("#dit", "10 adultes, 16 ans nés"); assert.match(await lit("#compris"), /« 16 ans nés » : compris « 16 aînés »/); assert.ok(await p.locator("#remplir").isEnabled()); await cap("dictee-mal-entendue"); await p.fill("#dit", "10 adultes, 15 enfants, 2 seniors, 4 moniteurs"); await cap("dictee");
   await tape("remplir"); assert.match(await lit(".res"), /1\s*gratuité[\s\S]*26\s*payants/); await cap("dictee-remplie"); assert.match(await lit("#haut h1"), /Club <b>& Cie/);
   await p.locator('[data-v="musees"]').tap(); await tape("vis", "Planétarium|avant"); await tape("divise"); await cap("musees"); await tape("fermer"); await cap("xtra"); await tape("etape", "Comparer"); await cap("comparer-xtra"); await tape("pareil"); await tape("etape", "Terminer"); etape("imprévu à la dictée, XTRA, divisé");
   await p.locator('[data-v="bilan"]').tap(); await cap("bilan"); await tape("cloturer"); assert.match(await lit("#flt"), /^0\s*Attendus/); await tape("annuler"); assert.doesNotMatch(await lit("#flt"), /^0\s*Attendus/);
