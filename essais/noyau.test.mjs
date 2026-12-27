@@ -96,3 +96,8 @@ test("dictée : mots mal entendus, corrigés et montrés", () => {
   for (const [t, q, type] of [["10 adulent, 12 étudient", { ad: 10, et: 12 }], ["50 et lèves, 3 professer, 2 class", { en: 50, prof: 3, cl: 2 }, "sc"], ["3 babys et 2 auto chtones", { bb: 3, aut: 2 }], ["vingt-cinq enfin", { en: 25 }]]) { const r = dit(t, type); assert.deepEqual(r.q, q, t); assert.equal(r.entendus.length, Object.keys(q).length, t); }
   for (const [t, q] of [["5 nés en 2020", {}], ["10, enfin 12 adultes", { ad: 12 }], ["10 enfin douze adultes", { ad: 12 }], ["adultes 10, enfants 15", { ad: 10, en: 15 }], ["25 accompagnés de 3 adultes", {}]]) { const r = dit(t); assert.deepEqual([r.q, r.entendus], [q, []], t); }
   assert.deepEqual(dit("25 élèves de 6 année", "sc").q, { en: 25 }); });
+test("dictée : tranches d'âge écrites de travers (essai de Saheb)", () => {
+  for (const x of ["1017 ans", "517 ans", "10-17", "10 17 ans", "5 17", "1017", "5h17 ans"]) { const r = dit(`16 aînés, 23 adultes, 7 étudiants, 12 enfants de ${x}, 4 enfants de moins de 5 ans`); assert.deepEqual([r.q, r.alertes, r.choix], [{ ai: 16, ad: 23, et: 7, en: 12, bb: 4 }, [], []], x); assert.match(r.entendus.join(), /compris « 5 à 17 ans »/, x); }
+  for (const x of ["5 à 17 ans", "5-17 ans", "10-17 ans", "5 à 17", "6 à 12 ans"]) { const r = dit(`12 enfants de ${x}`); assert.deepEqual([r.q, r.alertes, r.entendus], [{ en: 12 }, [], []], x); }
+  for (const x of ["54 ans", "54", "50 ans", "cinq"]) { const r = dit(`4 enfants de moins de ${x}`); assert.deepEqual([r.q, r.alertes, r.entendus.length], [{ bb: 4 }, [], 1], x); }
+  assert.deepEqual(dit("enfants 5 et 17 adultes").q, { ad: 17 }); assert.deepEqual(dit("adultes 5, enfants 17").q, { ad: 5, en: 17 }); });

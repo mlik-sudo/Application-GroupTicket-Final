@@ -18,22 +18,41 @@ const OREILLE = [["aînés", "ans nee?s?|est nee?s?|et nee?s?|en nee?s?|(?:est|e
   ["bébés", "babys?|babies|bb"], ["professeurs", "proff?s?|profess(?:er|eures?|e)|enseignent"], ["classes", "class|classent|clase?s?"], ["guides", "guids?|guident"], ["accompagnateurs", "accompagnent|accompagneurs?"], ["chauffeurs", "chauffent|chauffer?s?|chauffeure?s"],
   ["autochtones", "(?:auto|au|oto|octo|aux to)[ -]?(?:ch?)?ton+e?s?|automnes?|octogones?"]];
 const SONNE = new RegExp(`\\b(\\d+|cents?|quatre[- ]vingts?|${[...Object.keys(U), ...Object.keys(D)].join("|")})([ -]+)(${OREILLE.map(([, m]) => m).join("|")})(?![a-z0-9])`, "g");
+const NOMBRE_SUIT = new RegExp(`^[ ,]*(\\d|(${[...Object.keys(U), ...Object.keys(D), "cent"].join("|")})\\b)`);
 const sansAccent = c => { const x = c.toLowerCase().normalize("NFD")[0]; return x === "’" || x === "'" ? " " : x; };
 
-function ecouter(texte, entendus) {
-  const t = texte.normalize("NFC").replace(/\s/g, " "), plat = [...t].map(c => c.length > 1 ? "  " : sansAccent(c)).join(""); // même longueur : on peut citer les mots tels qu'écrits
+// Tranches d'âge écrites de travers : « 1017 ans », « 10-17 », « 5 17 ans » pour « 5 à 17 ans » ; « moins de 54 ans » pour « moins de 5 ans ».
+const AGE_COLLE = /\b(5017|51017|1017|517|(?:510|10|5)\s?[-/:h]\s?17)( ans)\b/g;
+const AGE_ENFANT = /\b((?:enfants?|jeunes?|eleves?|ados?) (?:ages?e?s? )?(?:de |entre ))((?:51017|5017|1017|517|(?:510|10|5|cinq|dix)(?: ?[-/:h] ?| (?:a |et )?)(?:17|dix[- ]sept))(?: ans)?)(?![a-z0-9])/g;
+const AGE_PETIT = /\b((?:enfants?|petits?|jeunes?|bebes?) (?:ages?e?s? )?(?:de )?moins de )(5\d(?: ans)?|(?:5|cinq) (?:en|an|temps)|cinq(?! ans))(?![a-z0-9])/g;
+
+// Remplace ce que « juger » accepte, en citant les mots tels qu'écrits
+function corriger(texte, motif, entendus, juger) {
+  const plat = [...texte].map(c => c.length > 1 ? "  " : sansAccent(c)).join(""); // même longueur que le texte
   let sortie = "", fin = 0;
-  for (const m of plat.matchAll(SONNE)) {
-    const [tout, nb, , mot] = m, apres = plat.slice(m.index + tout.length), avant = plat.slice(0, m.index);
-    if (MOTS.some(([r]) => r.test(mot))) continue; // déjà un mot connu
-    if (/nee?s?$/.test(mot) && /^ (en|avant|apres|le|depuis)\b/.test(apres)) continue; // « 5 nés en 2020 »
-    if (/^ann/.test(mot) && /\b(en|de|du|la|le)\s+$/.test(avant)) continue; // « élèves de 6 année »
-    if (mot === "enfin" && /^[ ,]*(\d|[a-z]+)/.test(apres) && new RegExp(`^[ ,]*(\\d|(${[...Object.keys(U), ...Object.keys(D), "cent"].join("|")})\\b)`).test(apres)) continue; // « 10, enfin 12 adultes »
-    const bon = OREILLE.find(([, r]) => new RegExp(`^(?:${r})$`).test(mot))[0], debut = m.index + tout.length - mot.length;
-    entendus.push(`« ${t.slice(m.index, m.index + tout.length)} » : compris « ${t.slice(m.index, m.index + nb.length)} ${/^(1|une?)$/.test(nb) ? bon.slice(0, -1) : bon} ». Corrige si ce n’est pas ça.`);
-    sortie += t.slice(fin, debut) + bon; fin = debut + mot.length;
+  for (const m of plat.matchAll(motif)) {
+    const bout = m.index + m[0].length, r = juger(m, plat.slice(0, m.index), plat.slice(bout)); if (!r) continue;
+    const debut = bout - r.mot.length, cite = debut - (r.nombre || "").length - (r.nombre ? m[2].length : 0);
+    entendus.push(`« ${texte.slice(cite, bout)} » : compris « ${r.nombre ? r.nombre + " " : ""}${r.bon} ». Corrige si ce n’est pas ça.`);
+    sortie += texte.slice(fin, debut) + r.bon; fin = bout;
   }
-  return sortie + t.slice(fin);
+  return sortie + texte.slice(fin);
+}
+
+function ecouter(texte, entendus) {
+  let t = texte.normalize("NFC").replace(/\s/g, " ");
+  t = corriger(t, AGE_ENFANT, entendus, m => /^(5|cinq) ?(a|-) ?(17|dix[- ]sept)( ans)?$/.test(m[2]) || /^(10|dix) ?(a|-) ?(17|dix[- ]sept) ans$/.test(m[2]) ? null : { mot: m[2], bon: "5 à 17 ans" });
+  t = corriger(t, AGE_COLLE, entendus, m => /^(5|10) ?- ?17$/.test(m[1]) ? null : { mot: m[0], bon: "5 à 17 ans" }); // « 10-17 ans » est déjà compris
+  t = corriger(t, AGE_PETIT, entendus, m => ({ mot: m[2], bon: "5 ans" }));
+  return corriger(t, SONNE, entendus, (m, avant, apres) => {
+    const [, nombre, , mot] = m;
+    if (MOTS.some(([r]) => r.test(mot))) return null; // déjà un mot connu
+    if (/nee?s?$/.test(mot) && /^ (en|avant|apres|le|depuis)\b/.test(apres)) return null; // « 5 nés en 2020 »
+    if (/^ann/.test(mot) && /\b(en|de|du|la|le)\s+$/.test(avant)) return null; // « élèves de 6 année »
+    if (mot === "enfin" && NOMBRE_SUIT.test(apres)) return null; // « 10, enfin 12 adultes »
+    const bon = OREILLE.find(([, r]) => new RegExp(`^(?:${r})$`).test(mot))[0];
+    return { mot, nombre, bon: /^(1|une?)$/.test(nombre) ? bon.slice(0, -1) : bon };
+  });
 }
 
 const NOMS_AGE = { ai: "aînés", bb: "enfants de moins de 5 ans" };
