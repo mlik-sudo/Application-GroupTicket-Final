@@ -6,7 +6,9 @@ export const MUSEES = ["Biodôme", "Biosphère", "Insectarium", "Jardin botaniqu
 export const RETARD = 15; // minutes après l'heure du Master (à confirmer)
 
 // Ordre des gratuités : du billet le plus cher au moins cher (à confirmer) : [clé, titre, mot]
-export const AGES = [["ad", "Adultes", "adulte"], ["ai", "Aînés, 65 ans et plus", "aîné"], ["et", "Étudiants", "étudiant"], ["en", "Enfants, 5 à 17 ans", "enfant"], ["bb", "Petits, 0 à 4 ans", "petit"]];
+export const AGES = [["ad", "Adultes", "adulte"], ["ai", "Aînés", "aîné"], ["et", "Étudiants", "étudiant"], ["en", "Enfants de 5 à 17 ans", "enfant"], ["bb", "Enfants de moins de 5 ans", "enfant de moins de 5 ans"]];
+// Ordre à l'écran, choisi par Saheb : du plus âgé au plus jeune. Il ne change rien au calcul.
+export const PAR_AGE = ["ai", "ad", "et", "en", "bb"].map(k => AGES.find(a => a[0] === k));
 
 // ratio 21 = 20 payants + 1 gratuité ; seuil = payants nécessaires pour le tarif de groupe
 export const TYPES = {
