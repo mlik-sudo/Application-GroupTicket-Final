@@ -61,7 +61,8 @@ label{font-size:14px;color:var(--soft)}
 .ask{font-size:24px;line-height:1.15;padding:18px 16px 12px}
 /* bas : résultat, pavé */
 #bas{flex:none;padding-bottom:env(safe-area-inset-bottom);background:var(--bg)}#bas:has(.res){background:var(--deep)}
-.pied{padding:10px 16px 14px;border-top:1px solid var(--line);display:grid;gap:6px}
+.pied{padding:10px 16px 14px;border-top:1px solid var(--line);display:grid;gap:6px}.pied p{font-size:14px}.duo{display:flex;justify-content:space-evenly;gap:12px}
+.etapes{list-style:none;margin:0;padding:10px 16px;display:flex;gap:6px;font-size:14px;color:var(--soft)}.etapes li{flex:1;padding-bottom:5px;border-bottom:3px solid var(--line)}.etapes [aria-current]{color:var(--ink);font-weight:700;border-color:var(--btn)}
 .res{color:var(--on);padding:10px 16px;display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:center}.res .t{font-size:32px;font-weight:700;line-height:1.1;letter-spacing:-.01em}.res .t.mot{font-size:21px}.res p{font-size:14px;color:var(--on2)}.res p b{color:var(--on)}
 .res .dr{display:grid;min-width:124px}.res .dr .txt{color:var(--on);font-size:14px;min-height:44px;margin-bottom:-8px}
 .pav{padding:0 12px 12px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.pav button{height:46px;border-radius:12px;background:#ffffff1f;color:var(--on);font-size:22px;font-weight:600}.pav .w{font-size:15px}.pav .ok{background:var(--btn);color:var(--btnink);grid-row:span 2;height:auto}

@@ -1,0 +1,20 @@
+/* node essais/safari.js [dossier de l'app] : le chemin Master A, calcul, Master B, calcul, dans le moteur de Safari (WebKit). */
+const { webkit, devices } = require("playwright"), http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert/strict");
+const R = path.resolve(process.argv[2] || path.join(__dirname, "../risonatore")), F = path.join(__dirname, "fictif");
+const TYPES = { html: "text/html", mjs: "text/javascript", js: "text/javascript", css: "text/css", webmanifest: "application/manifest+json", png: "image/png", woff2: "font/woff2", wasm: "application/wasm" };
+const serveur = http.createServer((q, r) => { const f = decodeURIComponent(new URL(q.url, "http://x").pathname), p = path.join(R, f === "/" ? "index.html" : f);
+  if (!p.startsWith(R) || !fs.existsSync(p)) { r.writeHead(404); return r.end(); } r.writeHead(200, { "Content-Type": TYPES[p.split(".").pop()] || "application/octet-stream" }); r.end(fs.readFileSync(p)); });
+(async () => {
+  await new Promise(ok => serveur.listen(8124, ok)); fs.mkdirSync("captures", { recursive: true });
+  const n = await webkit.launch(), p = await (await n.newContext({ ...devices["iPhone 13"], locale: "fr-CA", timezoneId: "America/Toronto" })).newPage(), erreurs = [];
+  p.on("pageerror", e => { erreurs.push(String(e)); console.log("ERREUR", e.stack || e); }); p.on("console", m => m.type() === "error" && console.log("console :", m.text()));
+  const a = (x, v) => p.locator(`[data-a="${x}"]${v !== undefined ? `[data-v="${v}"]` : ""}`).first(), tape = (x, v) => a(x, v).tap({ timeout: 15000 }), ecran = async t => { console.log(t, "|", (await p.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 330)); await p.screenshot({ path: `captures/${t}.png` }); };
+  try {
+    const pdf = async x => { await p.evaluate(() => { document.getElementById("f-pdf").value = ""; }); await p.setInputFiles("#f-pdf", `${F}/faux-master-${x}.pdf`); await a("installer").waitFor({ timeout: 60000 }); };
+    const calcul = async () => { await tape("groupe"); if (await a("type").count()) await tape("type", "st"); await tape("etape", "Commencer"); for (const c of "42") await tape("touche", c); await tape("touche", "Fermer"); };
+    await p.goto("http://localhost:8124/"); await tape("musee", "Biodôme"); await pdf("A"); await tape("installer"); await ecran("1-liste-A"); await calcul(); await ecran("2-calcul-A"); await tape("liste");
+    await tape("debut"); await pdf("B"); await ecran("3-relecture-B"); await tape("installer"); await p.waitForTimeout(800); await ecran("4-apres-appui");
+    assert.ok(await p.locator(".gr").count(), "la liste ne s'ouvre pas"); await calcul(); await ecran("5-calcul-B"); assert.deepEqual(erreurs, []); console.log("✓ Safari simulé : tout le chemin passe");
+  } catch (e) { await ecran("echec"); console.error("✗", e.message); process.exitCode = 1; }
+  await n.close(); serveur.close();
+})();
