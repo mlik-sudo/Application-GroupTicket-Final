@@ -138,16 +138,38 @@ function ajuster(texte, type, deja) {
     else if (!la) q[k] = n;
     else { delete q[k]; choix.push({ cle: k, texte: `${NOMS[k][0].toUpperCase()}${NOMS[k].slice(1)} : ${la} ${signe > 0 ? "+" : "−"} ${n}`, options: [la + signe * n, signe > 0 ? n : la] }); }
   }
-  return { q, choix, alertes: [...new Set(alertes)], inconnus: [...(B.inconnus || []), ...(A.inconnus || [])] };
+  const frais = A.frais ?? B.frais;
+  return { q, choix, alertes: [...new Set(alertes)], ...(frais === undefined ? {} : { frais }), inconnus: [...(B.inconnus || []), ...(A.inconnus || [])] };
+}
+
+const SERVICE = new RegExp(`\\b((?:petits?|bebes?|poupons?|bambins?)(?:[ ,.;]+(?:\\d+|(?:(?:${[...Object.keys(U), ...Object.keys(D), "quatrevingt", "cents?", "et"].join("|")})\\b[ -]?)+))?)[ ,.;]*\\b(avec|sans) (?:(?:le|la|les|l|un|une|du|des|de|frais) )*(?:services?|frais|diners?|repas|spectacles?|salle)\\b(?: (?:a|de) (?:manger|diner)| en salle)?`, "g"); // dîner en salle ou spectacle
+
+// « 31 adultes, moins de 5 ans 4 » : pour les tout-petits, le nombre peut venir après. On le remet devant.
+function nombreApres(l) {
+  const S = l.filter(x => x.c || x.n !== undefined); if (S.length > 2 && S.length % 2 === 0 && S.every((x, i) => i % 2 ? x.n !== undefined : x.c)) return l; // tout est dans cet ordre
+  const pause = x => /^[,.;:]$/.test(x?.p || ""), out = [...l];
+  for (let i = 0; i < out.length; i++) {
+    if (out[i].c !== "bb") continue;
+    let a = i - 1; while (pause(out[a]) || out[a]?.w === "de") a--;
+    let j = i + 1; while (pause(out[j])) j++;
+    let k = j + 1; while (pause(out[k])) k++;
+    if (out[a]?.n !== undefined || out[j]?.n === undefined || (out[k]?.c && out[k].c !== "bb")) continue;
+    out.splice(i, j - i + 1, { p: "," }, out[j], out[i]); i += 2;
+  }
+  return out;
 }
 
 function analyser(texte, type) {
   const notes = [], sans = new Set(), refus = t => ({ q: {}, choix: [], alertes: [t] }), TOTAUX = "Dis plutôt le nombre total de chaque catégorie, par exemple « 50 élèves, 3 professeurs, 2 classes ».";
   let annonce = null; // « 25 en tout » sert à vérifier, pas à compter
-  const net = preparer(texte, notes, sans).replace(/\b(\d+)\s+(personnes?\s+)?(en tout|au total)\b/g, (_, n) => { annonce = +n; return " "; }), piege = net.match(PIEGE);
+  let frais; // « moins de 5 ans avec service » : ils deviennent payants
+  const services = new Set(), prepare = preparer(texte, notes, sans).replace(SERVICE, (_, qui, mot) => { services.add(mot === "avec"); return qui + " "; });
+  // Confirmé par Saheb : dans un groupe, ils ont tous le service, ou aucun
+  if (services.size > 1) return refus("« Avec service » et « sans service » dans le même groupe : c’est l’un ou l’autre pour tous les moins de 5 ans. Redis la phrase."); if (services.size) [frais] = services;
+  const net = prepare.replace(/\b(\d+)\s+(personnes?\s+)?(en tout|au total)\b/g, (_, n) => { annonce = +n; return " "; }), piege = net.match(PIEGE);
   if (piege) return refus(`« ${piege[0].trim()} » : je pourrais me tromper. ${TOTAUX}`);
   // « Neuf. Aînés 31 adultes » : un point ou une virgule entre le nombre et son mot est une pause, sauf dans « adultes 10, enfants 15 ».
-  const brut = lexemes(net), ordre = brut.filter(x => x.c || x.n !== undefined), direct = ordre.length > 1 && ordre.length % 2 === 0 && ordre.every((x, i) => i % 2 ? x.c : x.n !== undefined);
+  const brut = nombreApres(lexemes(net)), ordre = brut.filter(x => x.c || x.n !== undefined), direct = ordre.length > 1 && ordre.length % 2 === 0 && ordre.every((x, i) => i % 2 ? x.c : x.n !== undefined);
   const tout = brut.filter((x, i, l) => !(/^[,.;]$/.test(x.p || "") && l[i - 1]?.n !== undefined && l[i + 1]?.c && (direct || ((i < 2 || /^[,.;]$/.test(l[i - 2].p || "") || /^(et|avec|puis)$/.test(l[i - 2].w || "")) && l[i + 2]?.n === undefined && l[i + 2]?.p !== ":"))));
   if (tout.some((x, i) => x.n !== undefined && /^(ont|sont|est|a|etaient|avaient|viennent)$/.test(tout[i + 1]?.w || ""))) return refus(`Une phrase comme « 5 ont plus de 65 ans » peut compter les gens deux fois. ${TOTAUX}`); // « 18 adultes, 5 ont plus de 65 ans »
   const L = tout.filter(x => !NEUTRE.test(x.w || "") || /^(de|avec|et|groupes?|personnes?)$/.test(x.w)), q = {}, choix = [], alertes = [], inconnus = [], vus = {};
@@ -203,5 +225,5 @@ function analyser(texte, type) {
   for (const c of choix) delete q[c.cle];
   const compte = ["ad", "ai", "et", "en", "bb", "prof", "aut"].reduce((s, k) => s + (q[k] || 0), 0) + choix.reduce((s, c) => s + (c.cles ? c.n : 0), 0);
   if (annonce !== null && choix.every(c => c.cles) && annonce !== compte) alertes.push(`Tu dis ${annonce} en tout, et j’en compte ${compte}.`);
-  return { q, choix, alertes: [...new Set([...alertes, ...notes])], inconnus };
+  return { q, choix, alertes: [...new Set([...alertes, ...notes])], inconnus, ...(frais === undefined ? {} : { frais }) };
 }
