@@ -86,3 +86,7 @@ test("mots de la caisse", () => {
   assert.deepEqual(PAR_AGE.map(a => a[0]), ["ai", "ad", "et", "en", "bb"]); assert.deepEqual(AGES.map(a => a[0]), ["ad", "ai", "et", "en", "bb"]); // l'écran change, pas l'ordre des gratuités
 });
 test("étudiants d'une école : total annoncé et classes", () => { assert.ok(dit("25 étudiants, 3 professeurs, 30 en tout", "sc").alertes.some(a => /30 en tout/.test(a))); assert.deepEqual(dit("2 classes de 25 étudiants", "sc").q, {}); });
+test("autochtones : gratuits, comptés à part", () => {
+  const r = c("st", { ad: 20 }, { aut: 5 }); assert.equal(r.gratuits, 0); assert.equal(r.base, 20); assert.ok(r.doutes.some(d => /Autochtones/.test(d))); assert.equal(c("st", { ad: 14 }, { aut: 5 }).tarif, false);
+  assert.deepEqual(dit("2 aînés, 10 adultes, 3 autochtones, 15 en tout"), { q: { ai: 2, ad: 10, aut: 3 }, choix: [], alertes: [] }); assert.deepEqual(dit("20 adultes, 3 enfants autochtones").q, { ad: 20, aut: 3 }); assert.deepEqual(dit("20 adultes dont 3 autochtones").q, {});
+});

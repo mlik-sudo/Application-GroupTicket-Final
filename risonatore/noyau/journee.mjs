@@ -56,13 +56,13 @@ export function installer(S, nouveaux, ajouter = false) {
 }
 
 /* ---- Un groupe à la caisse ---- */
-export const total = r => Object.values(r.n).reduce((s, x) => s + x, 0) + (r.type === "sc" ? r.prof : 0);
+export const total = r => Object.values(r.n).reduce((s, x) => s + x, 0) + (r.type === "sc" ? r.prof : 0) + (r.aut || 0);
 export function fiche(S, g) { // l'état du groupe dans le musée du moment
   const k = `${S.musee}|${g.id}`;
   if (S.g[k]) return S.g[k];
   const d = g.extra ? { type: null, sur: false, pistes: [] } : deviner(g.nom), vis = {}, ici = visite(g, S.musee);
   for (const v of g.visites || []) if (v.site && v !== ici) vis[v.site] = v.m === null || ici?.m == null ? "?" : v.m < ici.m ? "avant" : "après";
-  return S.g[k] = { n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0 }, type: d.type, pistes: d.pistes, prof: 0, cl: 0, hote: d.type === "to" ? 1 : 0, ch: 0, acc: 0, frais: false, vis, divise: false, main: false, done: null, abs: "", tm: null, ok: false };
+  return S.g[k] = { n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0 }, type: d.type, pistes: d.pistes, prof: 0, cl: 0, hote: d.type === "to" ? 1 : 0, ch: 0, acc: 0, aut: 0, frais: false, vis, divise: false, main: false, done: null, abs: "", tm: null, ok: false };
 }
 export const tous = S => [...duMusee(S.groupes, S.musee).map(g => ({ ...g, m: visite(g, S.musee).m })), ...S.x.filter(x => x.musee === S.musee).map(x => ({ ...x, m: null, extra: true }))];
 
@@ -85,12 +85,12 @@ export function valide(S) {
   const obj = x => x && typeof x === "object", nb = x => Number.isInteger(x) && x >= 0;
   return !!(obj(S) && S.v === VERSION && /^\d{4}-\d\d-\d\d$/.test(S.jour) && (S.musee === null || MUSEES.includes(S.musee)) && ["debut", "pages", "relire", "jour"].includes(S.ph) && ["h", "c"].includes(S.tri)
     && Array.isArray(S.groupes) && S.groupes.every(g => g.id && typeof g.nom === "string" && Array.isArray(g.visites)) && Array.isArray(S.x) && S.x.every(x => x.id && typeof x.nom === "string") && obj(S.g)
-    && Object.values(S.g).every(r => obj(r) && obj(r.n) && ["ad", "ai", "et", "en", "bb"].every(k => nb(r.n[k])) && ["prof", "cl", "hote", "ch"].every(k => nb(r[k])) && (r.acc === undefined || nb(r.acc)) && (r.type === null || r.type in TYPES) && obj(r.vis))
+    && Object.values(S.g).every(r => obj(r) && obj(r.n) && ["ad", "ai", "et", "en", "bb"].every(k => nb(r.n[k])) && ["prof", "cl", "hote", "ch"].every(k => nb(r[k])) && ["acc", "aut"].every(k => r[k] === undefined || nb(r[k])) && (r.type === null || r.type in TYPES) && obj(r.vis))
     && (S.imp === null || (Array.isArray(S.imp.pages) && obj(S.imp.corr))));
 }
 export function charger(mem) {
   let brut = null; // une journée illisible est abandonnée, sans en garder de copie
-  try { brut = mem.getItem(CLE); if (!brut) return { S: neuve() }; const S = JSON.parse(brut); if (valide(S)) { for (const r of Object.values(S.g)) r.acc ??= 0; return { S }; } } catch { /* illisible : on repart à neuf */ }
+  try { brut = mem.getItem(CLE); if (!brut) return { S: neuve() }; const S = JSON.parse(brut); if (valide(S)) { for (const r of Object.values(S.g)) { r.acc ??= 0; r.aut ??= 0; } return { S }; } } catch { /* illisible : on repart à neuf */ }
   return { S: neuve(), abimee: !!brut };
 }
 export function garder(mem, S) { try { mem.setItem(CLE, JSON.stringify(S)); return true; } catch { return false; } }

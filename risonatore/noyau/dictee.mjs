@@ -3,9 +3,9 @@
 
 const U = { zero: 0, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16 };
 const D = { vingt: 20, vingts: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60, septante: 70, huitante: 80, nonante: 90 };
-const NOMS = { ad: "adultes", ai: "aînés", et: "étudiants", en: "enfants", bb: "enfants de moins de 5 ans", prof: "professeurs", cl: "classes", hote: "accompagnateurs ou guides", acc: "accompagnateurs de personnes handicapées", ch: "chauffeurs" };
+const NOMS = { ad: "adultes", ai: "aînés", et: "étudiants", en: "enfants", bb: "enfants de moins de 5 ans", prof: "professeurs", cl: "classes", hote: "accompagnateurs ou guides", aut: "autochtones", acc: "accompagnateurs de personnes handicapées", ch: "chauffeurs" };
 const MOTS = [[/^adultes?$|^parents?$/, "ad"], [/^aine?e?s?$|^seniors?$|^retraite?e?s?$/, "ai"], [/^etudiante?s?$/, "et"], [/^enfants?$|^eleves?$|^jeunes?$|^ados?$|^adolescente?s?$|^ecolier?e?s?$/, "en"],
-  [/^petits?$|^bebes?$|^poupons?$|^bambins?$/, "bb"], [/^profs?$|^professeure?s?$|^enseignante?s?$/, "prof"], [/^classes?$/, "cl"], [/^guides?$/, "guide"], [/^accph$/, "accph"], [/^accompagnat(eur|rice)s?$|^accompagnante?s?$/, "acc"], [/^chauffeure?s?$|^conduct(eur|rice)s?$/, "ch"]];
+  [/^petits?$|^bebes?$|^poupons?$|^bambins?$/, "bb"], [/^profs?$|^professeure?s?$|^enseignante?s?$/, "prof"], [/^classes?$/, "cl"], [/^guides?$/, "guide"], [/^accph$/, "accph"], [/^autochtones?$/, "aut"], [/^accompagnat(eur|rice)s?$|^accompagnante?s?$/, "acc"], [/^chauffeure?s?$|^conduct(eur|rice)s?$/, "ch"]];
 
 // Mots qui changent le sens des nombres : « 25 chacune », « 3 de plus », « y compris 2 »... On ne calcule pas, on demande les totaux.
 const PIEGE = /\b(chacune?s?|chaque|par (classe|groupe|autobus|bus)|(de|en) plus|plus de|moins|r?ajoute[rsz]?|enleve[rsz]?|retire[rsz]?|encore|absente?s?|manquante?s?|manque(nt)?|incluant|inclue?s?|inclut|compris|comprenant|dont|parmi|sauf|excepte|sans compter|pas(?! (de|d)\b)|double|moitie|environ|presque|a peu pres|entre|peut etre|ou)\b/;
@@ -17,6 +17,7 @@ const NOMS_AGE = { ai: "aînés", bb: "enfants de moins de 5 ans" };
 function preparer(texte, notes, sans) {
   return texte.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’']/g, " ")
     .replace(/tout-?\s?petits?/g, "petits").replace(/\b(parents?|adultes?)\s+(?=accompagnat|accompagnant)/g, "").replace(/quatre[- ]vingts?/g, "quatrevingt")
+    .replace(/\b(adultes?|aine?e?s?|etudiante?s?|enfants?|eleves?|jeunes?|personnes?|visiteurs?)\s+autochtones?/g, "autochtones").replace(/\bautochtones?\s+(adultes?|aine?e?s?|etudiante?s?|enfants?|eleves?)\b/g, "autochtones")
     .replace(/accompagn\w+\s+((de|d|des|pour|un|une|la|les)\s+)*(personnes?\s+)?((en situation de|avec un|a)\s+)?(handicap\w*|mobilite reduite|en fauteuil( roulant)?)/g, "accph")
     .replace(/\b(enfants?|jeunes?|eleves?)\s+(ages?e?s?\s+)?(de\s+)?(plus de\s+)?(5|cinq)\s+ans(\s+(et|ou)\s+plus)?(?!\s*(et|ou)\s+moins)/g, "$1")
     .replace(/\bsoixante[- ]cinq(?= ans)/g, "65").replace(/\bzero(?= a )/g, "0").replace(/\bcinq(?= a (17|dix[- ]sept))/g, "5").replace(/\bdix[- ]sept(?= ans)/g, "17").replace(/\bdix[- ]huit(?= ans)/g, "18")
@@ -126,7 +127,7 @@ export function comprendre(texte, type) {
   if (type === "sc" && choix.some(c => c.cle === "et")) return refus(TOTAUX);
   if (type === "sc" && q.et && !q.en) choix.push({ cle: "et", cles: ["en", "et"], n: q.et, texte: `${q.et} étudiant${q.et > 1 ? "s" : ""}`, question: "Quel âge ?", options: ["en", "et"], noms: ["5 à 17 ans", "18 ans et plus"] });
   for (const c of choix) delete q[c.cle];
-  const compte = ["ad", "ai", "et", "en", "bb", "prof"].reduce((s, k) => s + (q[k] || 0), 0) + choix.reduce((s, c) => s + (c.cles ? c.n : 0), 0);
+  const compte = ["ad", "ai", "et", "en", "bb", "prof", "aut"].reduce((s, k) => s + (q[k] || 0), 0) + choix.reduce((s, c) => s + (c.cles ? c.n : 0), 0);
   if (annonce !== null && choix.every(c => c.cles) && annonce !== compte) alertes.push(`Tu dis ${annonce} en tout, et j’en compte ${compte}.`);
   return { q, choix, alertes: [...new Set([...alertes, ...notes])] };
 }
