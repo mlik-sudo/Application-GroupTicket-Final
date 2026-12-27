@@ -30,8 +30,10 @@ export function groupesDuMaster(r, corr = {}) {
     const g = { cle, page: f.page, no: f.no, nom: f.nom || "", visites: [...visites.values()], doute: f.douteux.filter(d => d === "no" || d === "nom") }, c = corr[cle];
     if (c?.retire) return [];
     if (c) { for (const k of ["no", "nom"]) if (c[k] !== undefined) g[k] = c[k]; if (c.vu) { g.doute = []; g.visites.forEach(v => v.flou = false); } }
-    if (c?.site) { const v = g.visites.find(v => v.site === null), deja = g.visites.find(v => v.site === c.site); if (v && !deja) v.site = c.site; else if (v) g.visites = g.visites.filter(x => x !== v); }
-    if (c?.m) for (const [s, m] of Object.entries(c.m)) { const v = g.visites.find(v => String(v.site) === s); if (v) v.m = m; }
+    const heures = () => { for (const [s, m] of Object.entries(c?.m || {})) { const v = g.visites.find(v => String(v.site) === s); if (v) v.m = m; } };
+    heures(); if (c?.nom !== undefined) g.corrige = true;
+    if (c?.site) { g.choisi = c.site; const v = g.visites.find(v => v.site === null), deja = g.visites.find(v => v.site === c.site); if (v && !deja) v.site = c.site; else if (v) g.visites = g.visites.filter(x => x !== v); }
+    heures();
     return [g];
   });
 }
@@ -46,7 +48,7 @@ export const trace = r => !!(r && (r.done || r.tm || r.abs || total(r)));
 /* Remplace la liste du Master sans perdre ce qui est déjà fait : même numéro = même groupe.
    ajouter : le Master est incomplet, on garde aussi les autres groupes. */
 export function installer(S, nouveaux, ajouter = false) {
-  const pris = new Set(), liste = nouveaux.map(({ cle, page, ...g }) => { let id = "n" + (g.no || "sans"), k = 2; while (pris.has(id)) id = `n${g.no || "sans"}-${k++}`; pris.add(id); return { id, ...g }; });
+  const pris = new Set(), liste = nouveaux.map(({ cle, page, choisi, ...g }) => { let id = "n" + (g.no || "sans"), k = 2; while (pris.has(id)) id = `n${g.no || "sans"}-${k++}`; pris.add(id); const avant = S.groupes.find(x => x.id === id); if (avant?.corrige && !g.corrige) Object.assign(g, { nom: avant.nom, corrige: true, doute: (g.doute || []).filter(d => d !== "nom") }); return { id, ...g }; });
   const gardes = S.groupes.filter(g => !pris.has(g.id) && (ajouter || MUSEES.some(m => trace(S.g[`${m}|${g.id}`]))));
   for (const k of Object.keys(S.g)) { const id = k.slice(k.indexOf("|") + 1), r = S.g[k]; if (id[0] === "n" && !trace(r) && !r.main && pris.has(id)) delete S.g[k]; }
   S.groupes = [...liste, ...gardes];

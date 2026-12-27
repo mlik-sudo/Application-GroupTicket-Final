@@ -83,7 +83,7 @@ function ecranPages() {
   $("bas").innerHTML = `<div class="pied">${b("relire", lit ? "Lecture en cours…" : `Voir les ${n} groupes lus`, "go", "", lit || !n ? "disabled" : "")}${b("quitter-import", "Abandonner l’import", "txt")}</div>`;
 }
 function ecranRelire() {
-  const r = assemblage(), L = J.duMusee(r.groupes, S.musee), flou = g => J.douteux(g, S.musee), h = g => J.visite(g, S.musee).m, iso = J.isoMaster(r.jour), auj = J.isoJour();
+  const r = assemblage(), L = r.groupes.filter(g => J.visite(g, S.musee) || g.choisi), flou = g => J.visite(g, S.musee) ? J.douteux(g, S.musee) : [], h = g => J.visite(g, S.musee)?.m ?? null, iso = J.isoMaster(r.jour), auj = J.isoJour();
   L.sort((p, q) => !!flou(q).length - !!flou(p).length || (h(p) ?? 1e4) - (h(q) ?? 1e4));
   const nf = L.filter(g => flou(g).length).length, retires = Object.entries(S.imp.corr).filter(([, c]) => c.retire), autreJour = r.fiches.length - r.groupes.length - retires.length, ail = r.groupes.length - L.length, attendu = r.totaux?.[S.musee], al = r.alertes.filter(a => !MUSEES.some(m => m !== S.musee && a.startsWith(m)));
   haut(L.length ? pl(L.length, "groupe trouvé").replace("trouvé", L.length > 1 ? "trouvés" : "trouvé") : "Aucun groupe ici", `${S.musee}${iso ? ", " + jourDit(iso) : ""}`, b("f", "Musée", "pil", "musee"));
@@ -93,7 +93,7 @@ function ecranRelire() {
     + (retires.length ? `<div class="fait"><span>${pl(retires.length, "groupe")} retiré${retires.length > 1 ? "s" : ""}</span>${b("remettre-retires", "Remettre")}</div>` : "")
     + `<p class="petit">${attendu != null && !al.length ? `✓ Le Master annonce ${pl(attendu, "groupe")} ici, le compte est bon. ` : attendu == null ? "Le total annoncé par le Master n’a pas été lu : compare le nombre de groupes avec le papier. " : ""}${nf ? `${nf > 1 ? nf + " groupes sont" : "Un groupe est"} à vérifier, en premier dans la liste. ` : ""}Touche un groupe pour le corriger.${ail ? ` ${pl(ail, "autre")} ${ail > 1 ? "groupes visitent" : "groupe visite"} seulement d’autres musées.` : ""}</p>`
     + L.map(g => { const d = flou(g), ouvert = ouverte === g.cle || (ouverte === null && d.length), m = h(g);
-      return `<div class="rl"><button data-a="ouvrir" data-v="${esc(g.cle)}" aria-expanded="${!!ouvert}"><b>${hm(m)}</b><span><b>${esc(nom(g))}</b><span class="t2">nº ${esc(g.no)}</span></span>${d.length ? '<span class="koi">à vérifier</span>' : ""}</button>${ouvert ? `<div class="fix">${d.length ? `<p class="l2"><b>Lecture hésitante : ${d.map(x => ({ no: "numéro" }[x] || x)).join(", ")}.</b> Compare avec le papier, page ${g.page > 999 ? "sans numéro" : g.page}.</p>` : ""}<label class="l2">Nom<input type="text" data-i="nom" data-v="${esc(g.cle)}" maxlength="80" autocomplete="off" value="${esc(g.nom)}"></label><label>Numéro<input type="text" data-i="no" data-v="${esc(g.cle)}" inputmode="numeric" maxlength="7" autocomplete="off" value="${esc(g.no)}"></label><label>Heure<input type="time" data-i="m" data-v="${esc(g.cle)}" value="${m === null ? "" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`}"></label>${g.visites.some(v => v.site === null) ? `<label class="l2">Musée illisible. Lequel ?<select data-i="site" data-v="${esc(g.cle)}"><option value="">Choisir</option>${MUSEES.map(m => `<option>${m}</option>`).join("")}</select></label>` : ""}${b("juste", "C’est juste", "", g.cle)}${b("retirer", "Retirer", "", g.cle)}</div>` : ""}</div>`; }).join("");
+      return `<div class="rl"><button data-a="ouvrir" data-v="${esc(g.cle)}" aria-expanded="${!!ouvert}"><b>${hm(m)}</b><span><b>${esc(nom(g))}</b><span class="t2">nº ${esc(g.no)}${g.choisi && !J.visite(g, S.musee) ? ` · va au musée ${g.choisi}` : ""}</span></span>${d.length ? '<span class="koi">à vérifier</span>' : ""}</button>${ouvert ? `<div class="fix">${d.length ? `<p class="l2"><b>Lecture hésitante : ${d.map(x => ({ no: "numéro" }[x] || x)).join(", ")}.</b> Compare avec le papier, page ${g.page > 999 ? "sans numéro" : g.page}.</p>` : ""}<label class="l2">Nom<input type="text" data-i="nom" data-v="${esc(g.cle)}" maxlength="80" autocomplete="off" value="${esc(g.nom)}"></label><label>Numéro<input type="text" data-i="no" data-v="${esc(g.cle)}" inputmode="numeric" maxlength="7" autocomplete="off" value="${esc(g.no)}"></label><label>Heure<input type="time" data-i="m" data-v="${esc(g.cle)}" value="${m === null ? "" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`}"></label>${g.choisi || g.visites.some(v => v.site === null) ? `<label class="l2">Musée illisible. Lequel ?<select data-i="site" data-v="${esc(g.cle)}"><option value="">Choisir</option>${MUSEES.map(m => `<option ${m === g.choisi ? "selected" : ""}>${m}</option>`).join("")}</select></label>` : ""}${b("juste", "C’est juste", "", g.cle)}${b("retirer", "Retirer", "", g.cle)}</div>` : ""}</div>`; }).join("");
   $("bas").innerHTML = `<div class="pied">${b("installer", S.groupes.length ? "Mettre la liste à jour" : "C’est bon, commencer", "go")}${b("pages", S.src === "photo" ? "Ajouter une page" : "Retour", "txt")}</div>`;
 }
 
@@ -144,8 +144,8 @@ function ecranGroupe() {
     + `<div class="row"><div><h2>Chauffeur</h2><p>seulement s’il entre</p></div>${pas("ch", r.ch, "Chauffeur")}</div>` + notes.map(n => `<p class="note">${n}</p>`).join("");
   // bas : le résultat et une seule prochaine étape
   const etape = !r.done && !r.tm ? "Commencer" : !c.classesConnues ? "Classes" : r.ok && !r.done ? "Terminer" : "Comparer", qui = AGES.filter(([k]) => c.retires[k]).map(([k, , m]) => pl(c.retires[k], m)).join(", ");
-  const [gros, sous] = !c.classesConnues ? [`Combien de classes${NB}?`, "Il le faut pour les professeurs gratuits"] : !c.base ? [pl(0, "gratuité"), "Ajoute les personnes présentes"] : !c.tarif ? ["Pas de tarif de groupe", "Tarif régulier"] : [pl(c.gratuits, "gratuité"), `${qui ? `Retirée${c.gratuits > 1 ? "s" : ""} à : <b>${qui}</b><br>` : ""}${pl(c.payants, "payant")}${c.doutes.length ? ", règle à confirmer" : ""}`];
-  $("bas").innerHTML = `<section class="res"><div aria-live="polite"><div class="t ${!c.classesConnues || (c.base && !c.tarif) ? "mot" : ""}">${gros}</div><p>${etape === "Terminer" ? "Imprime les billets, puis touche <b>Terminer</b>" : sous}</p></div><div class="dr">${pave || (!c.base && etape === "Comparer") ? "" : b("etape", etape, "go", etape)}${r.tm && !r.done && !pave ? b("pause", r.tm.run ? "Pause" : "En pause. Reprendre", "txt") : ""}</div></section>`
+  const [gros, sous] = !c.classesConnues ? [`Combien de classes${NB}?`, "Il le faut pour les professeurs gratuits"] : !c.base ? [pl(0, "gratuité"), t ? "Petits sans frais : ils ne comptent pas" : "Ajoute les personnes présentes"] : !c.tarif ? ["Pas de tarif de groupe", "Tarif régulier"] : [pl(c.gratuits, "gratuité"), `${qui ? `Retirée${c.gratuits > 1 ? "s" : ""} à : <b>${qui}</b><br>` : ""}${pl(c.payants, "payant")}${c.doutes.length ? ", règle à confirmer" : ""}`];
+  $("bas").innerHTML = `<section class="res"><div aria-live="polite"><div class="t ${!c.classesConnues || (c.base && !c.tarif) ? "mot" : ""}">${gros}</div><p>${etape === "Terminer" ? "Imprime les billets, puis touche <b>Terminer</b>" : sous}</p></div><div class="dr">${pave || (!t && etape === "Comparer") ? "" : b("etape", etape, "go", etape)}${r.tm && !r.done && !pave ? b("pause", r.tm.run ? "Pause" : "En pause. Reprendre", "txt") : ""}</div></section>`
     + (pave ? `<div class="pav" style="background:var(--deep)">${["1", "2", "3", "⌫", "4", "5", "6", "Fermer", "7", "8", "9", "Suivant", "0"].map(x => b("touche", x, x === "Suivant" ? "w ok" : x === "Fermer" ? "w" : "", x, `${x === "0" ? 'style="grid-column:1/4"' : ""} ${x === "⌫" ? 'aria-label="Effacer un chiffre"' : ""}`)).join("")}</div>` : "");
 }
 
@@ -165,7 +165,7 @@ const FEUILLES = {
     if (g.extra) o.push(["enlever", "Enlever de la liste", "Ajouté par erreur"]);
     return titre(esc(nom(g))) + o.map(([k, x, y]) => b("vers", `<b>${x}</b><span>${y}</span>`, "opt", `${k}|${id}`)).join(""); },
   neuf: () => titre("Commencer une nouvelle journée ?") + `<p class="petit">La liste et le bilan du ${jourDit(S.jour)} seront effacés de ce téléphone. On ne pourra pas revenir en arrière.</p><div class="act">${b("fermer", "Garder", "sec")}${b("neuf", "Effacer et commencer", "go")}</div>`,
-  autrejour: iso => titre(`Commencer la journée du ${jourDit(iso)} ?`) + `<p class="petit">La journée du ${jourDit(S.jour)} est encore sur ce téléphone, avec ${pl(faits(), "groupe")} déjà traité${faits() > 1 ? "s" : ""}. Si tu commences la nouvelle, la liste et le bilan de l’ancienne seront effacés de ce téléphone.</p><div class="act">${aujourdhui() ? b("meme-jour", "Tout garder", "sec") : b("fermer", "Annuler", "sec")}${b("autre-jour", "Effacer et commencer", "go", iso)}</div>`,
+  autrejour: iso => titre(`Commencer la journée du ${jourDit(iso)} ?`) + `<p class="petit">La journée du ${jourDit(S.jour)} est encore sur ce téléphone, avec ${pl(faits(), "groupe")} déjà traité${faits() > 1 ? "s" : ""}. Si tu commences la nouvelle, la liste et le bilan de l’ancienne la remplacent.</p><div class="act">${b("meme-jour", "Garder l’ancienne", "sec")}${b("autre-jour", "Commencer", "go", iso)}</div>`,
   quitter: () => titre("Abandonner l’import ?") + `<p class="petit">Les pages lues seront oubliées. Ce qui est déjà passé à ta caisse est gardé.</p><div class="act">${b("fermer", "Continuer", "sec")}${b("abandonner", "Abandonner", "go")}</div>`,
   comparer: () => { const r = cur(), c = calc(r), x = avant(r).length, L = [];
     for (const [k, l] of AGES) if (c.payes[k]) L.push([k, c.payes[k], l, (k === "bb" ? "frais de service" : "payants") + (x && k !== "bb" ? ", XTRA" : "")]);
@@ -186,7 +186,7 @@ const nomCase = k => k === "hote" ? TYPES[cur().type].hote[0] : k === "ch" ? "Ch
 function lireDit() { const r = comprendre(dit, cur().type), q = { ...r.q }, reste = []; for (const c of r.choix) { const v = choisis[c.texte]; if (v === undefined) reste.push(c); else q[c.cle] = v; } return { ...r, q, reste }; }
 function comprisHtml() {
   const { q, choix, alertes } = lireDit(), E = Object.entries(q);
-  return `<div class="dit">${E.map(([k, n]) => `<span><b>${n}</b>${nomCase(k)}</span>`).join("")}</div>` + choix.map(c => `<div class="note"><b>${c.texte}.</b> Combien en tout ?<div class="bt">${c.options.map(o => b("choix", o, "", `${c.texte}|${o}`, `aria-pressed="${choisis[c.texte] === o}"`)).join("")}</div></div>`).join("") + (alertes.length ? `<div class="note"><ul>${alertes.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : "");
+  return (alertes.length ? `<div class="note"><ul>${alertes.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : "") + `<div class="dit">${E.map(([k, n]) => `<span><b>${n}</b>${nomCase(k)}</span>`).join("")}</div>` + choix.map(c => `<div class="note"><b>${c.texte}.</b> Combien en tout ?<div class="bt">${c.options.map(o => b("choix", o, "", `${c.texte}|${o}`, `aria-pressed="${choisis[c.texte] === o}"`)).join("")}</div></div>`).join("");
 }
 function etatRemplir() { const r = lireDit(); $("remplir").disabled = !Object.keys(r.q).length || r.reste.length > 0; }
 function dessinerFeuille() {
@@ -205,12 +205,13 @@ const change = () => { coches = {}; ecart = false; cur().ok = false; if (!cur().
 const pavePour = k => { pave = k; premier = true; dessiner(); $("r-" + k)?.scrollIntoView({ block: "nearest" }); };
 function marquer(id, done, abs, txt) { const g = J.tous(S).find(g => g.id === id), r = F(g); retour = { txt: `${nom(g)} : ${txt}`, l: [[`${S.musee}|${id}`, { ...r }]] }; Object.assign(r, { done, abs, tm: null, ok: false }); }
 const faits = () => Object.values(S.g).filter(J.trace).length;
-const jourCible = () => { const iso = J.isoMaster(assemblage().jour), auj = J.isoJour(); return iso && iso > auj ? iso : auj; }; // préparé la veille : la liste attend son jour
-function poserMaster() {
-  const r = assemblage(), partiel = r.alertes.some(a => /manquante|absente/.test(a)), n = J.installer(S, r.groupes, partiel);
+const jourCible = () => { const iso = J.isoMaster(assemblage().jour), auj = J.isoJour(); return iso ? iso > auj ? iso : auj : S.jour > auj ? S.jour : auj; }; // préparé la veille : la liste attend son jour
+function poserMaster(avant = JSON.stringify({ ...S, imp: null, ph: "jour", cur: null })) {
+  const remplace = JSON.parse(avant).groupes.length > 0;
+  const r = assemblage(), partiel = r.alertes.some(a => /manquante|absente|numéro lisible/.test(a)), n = J.installer(S, r.groupes, partiel);
   if (n && partiel) avis = "Il manque des pages à ce Master : les groupes déjà dans la liste y sont restés.";
   else if (n) avis = `${pl(n, "groupe")} déjà touché${n > 1 ? "s" : ""} à la caisse, absent${n > 1 ? "s" : ""} de ce Master : gardé${n > 1 ? "s" : ""} dans la liste.`;
-  S.imp = null; retour = null; versListe(); dessiner();
+  S.imp = null; retour = remplace ? { txt: "Liste mise à jour", tout: avant } : null; versListe(); dessiner();
 }
 const versListe = () => { S.ph = "jour"; S.cur = null; pave = null; cherche = ""; filtre = "at"; };
 const corr = (cle, c) => { S.imp.corr[cle] = { ...S.imp.corr[cle], ...c }; };
@@ -219,7 +220,7 @@ const A = {
   f: v => { const [n, x] = v.split("|"); pave = null; if (n === "dictee") { dit = ""; choisis = {}; } if (n === "comparer") ecart = false; dessiner(); ouvrir(n, x); },
   fermer, avis: () => { avis = ""; dessiner(); },
   musee: m => { S.musee = m; S.cur = null; retour = null; fermer(); dessiner(); },
-  debut: () => { S.ph = "debut"; retour = null; dessiner(); }, liste: () => { retour = null; versListe(); dessiner(); },
+  debut: () => { S.ph = "debut"; retour = null; dessiner(); }, liste: () => { avis = ""; retour = null; versListe(); dessiner(); },
   neuf: () => { S = J.neuve(S.musee); file = []; retour = null; cherche = ""; filtre = "at"; fermer(); dessiner(); },
   fichier: v => { const i = $(v); i.value = ""; i.click(); },
   "retirer-page": i => { S.imp.pages.splice(+i, 1); dessiner(); }, oublier: n => { file = file.filter(f => f.no !== +n); dessiner(); },
@@ -227,11 +228,11 @@ const A = {
   relire: () => { ouverte = null; S.ph = "relire"; file = []; lecteur.ranger(); dessiner(); }, "remettre-retires": () => { for (const c of Object.values(S.imp.corr)) delete c.retire; dessiner(); }, pages: () => { S.ph = "pages"; dessiner(); },
   ouvrir: c => { ouverte = ouverte === c ? "" : c; dessiner(); }, juste: c => { corr(c, { vu: true }); ouverte = null; dessiner(); }, retirer: c => { corr(c, { retire: true }); ouverte = null; dessiner(); },
   installer: () => { const c = jourCible(); if (c === S.jour) poserMaster(); else if (faits()) ouvrir("autrejour", c); else A["autre-jour"](c); },
-  "autre-jour": iso => { const { imp, src, ph } = S; S = { ...J.neuve(S.musee, iso), imp, src, ph }; fermer(); poserMaster(); }, "meme-jour": () => { fermer(); poserMaster(); },
+  "autre-jour": iso => { const { imp, src, ph } = S, avant = JSON.stringify({ ...S, imp: null, ph: "jour", cur: null }); S = { ...J.neuve(S.musee, iso), imp, src, ph }; fermer(); poserMaster(avant); }, "meme-jour": () => { S.imp = null; fermer(); versListe(); avis = `Import laissé de côté : la liste du ${jourDit(S.jour)} est intacte.`; dessiner(); },
   tri: v => { S.tri = v; dessiner(); }, filtre: v => { filtre = v === "tous" ? "" : v; remplirListe(J.tous(S).sort((p, q) => (p.m ?? 1e4) - (q.m ?? 1e4)), heure()); },
-  groupe: id => { S.cur = id; coches = {}; retour = null; dessiner(); },
-  nouveau: () => { let n = Date.now(); while (S.x.some(x => x.id === "x" + n)) n++; const id = "x" + n; S.x.push({ id, nom: "", no: "", musee: S.musee }); S.cur = id; coches = {}; retour = null; dessiner(); },
-  annuler: () => { if (retour.x) S.x.push(retour.x); for (const [k, r] of retour.l) S.g[k] = r; retour = null; dessiner(); },
+  groupe: id => { avis = ""; S.cur = id; coches = {}; retour = null; dessiner(); },
+  nouveau: () => { avis = ""; let n = Date.now(); while (S.x.some(x => x.id === "x" + n)) n++; const id = "x" + n; S.x.push({ id, nom: "", no: "", musee: S.musee }); S.cur = id; coches = {}; retour = null; dessiner(); },
+  annuler: () => { if (retour.tout) { S = JSON.parse(retour.tout); retour = null; avis = ""; return dessiner(); } if (retour.x) S.x.push(retour.x); for (const [k, r] of retour.l) S.g[k] = r; retour = null; dessiner(); },
   remettre: () => { const r = cur(); if (r.done && r.done.n !== null) r.tm = { acc: r.done.d || 0, run: null, s: r.done.s }; Object.assign(r, { done: null, abs: "", ok: false }); dessiner(); }, // l'heure d'arrivée reste
   type: k => { const r = cur(); if (r.type !== k) { r.main = true;
       if (r.type === "sc" && r.prof) { avis = `${pl(r.prof, "professeur")} : maintenant compté${r.prof > 1 ? "s" : ""} avec les adultes.`; r.n.ad = Math.min(999, r.n.ad + r.prof); }
@@ -267,8 +268,8 @@ document.addEventListener("input", e => { const { i, v } = e.target.dataset, val
   if (i === "no" || i === "xno") e.target.value = val.replace(/\D/g, "");
   if (i === "site") { corr(v, { site: val || undefined }); return dessiner(); }
   if (i === "nom" || i === "no") corr(v, { [i]: e.target.value });
-  else if (i === "m") { const m = /^(\d\d):(\d\d)/.exec(val), g = assemblage().groupes.find(g => g.cle === v), s = String(J.visite(g, S.musee).site); corr(v, { m: { ...S.imp.corr[v]?.m, [s]: m ? +m[1] * 60 + +m[2] : null } }); }
-  else { const g = S.x.find(x => x.id === S.cur); g[i === "xno" ? "no" : "nom"] = e.target.value; $("haut").querySelector("h1").textContent = nom(g); const d = g.no && J.tous(S).find(x => x.id !== g.id && x.no === g.no); $("double").innerHTML = d ? doubleHtml(d) : ""; }
+  else if (i === "m") { const m = /^(\d\d):(\d\d)/.exec(val), g = assemblage().groupes.find(g => g.cle === v), s = String((J.visite(g, S.musee) || g.visites[0]).site); corr(v, { m: { ...S.imp.corr[v]?.m, [s]: m ? +m[1] * 60 + +m[2] : null } }); }
+  else { const g = S.x.find(x => x.id === S.cur); g[i === "xno" ? "no" : "nom"] = e.target.value; $("haut").querySelector("h1").textContent = nom(g); $("haut").querySelector("p").textContent = `Imprévu · ${g.no ? "nº " + g.no : "Sans numéro"}`; const d = g.no && J.tous(S).find(x => x.id !== g.id && x.no === g.no); $("double").innerHTML = d ? doubleHtml(d) : ""; }
   garder();
 });
 

@@ -78,3 +78,4 @@ dialog.en-haut{margin:0 auto auto;padding-top:env(safe-area-inset-top);padding-b
 .dit{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px 4px;min-height:56px}.dit span{background:light-dark(#0d6b78,#2d97a4);color:#fff;border-radius:10px;padding:6px 12px;font-size:16px}.dit span b{font-size:20px;margin-right:4px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:350px){.step button{width:44px}.step .n{width:48px}.sum strong{font-size:17px;white-space:nowrap}.sum .sec{padding:0 10px}}
+@media(max-height:600px){dialog.en-haut .hd{padding-block:6px 4px}dialog.en-haut textarea{height:60px;font-size:17px;padding-block:6px}dialog.en-haut .petit{display:none}dialog.en-haut .act{padding-block:4px 8px}dialog.en-haut .dit{padding-block:4px;min-height:0}}
