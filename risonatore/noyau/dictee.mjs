@@ -119,6 +119,8 @@ export function comprendre(texte, type) {
   // « 18 adultes, 3 de plus de 65 ans » : les 3 sont-ils déjà dans les 18 ?
   for (const [k, dans, mot] of [["ai", "ad", "d’adultes"], ["bb", "en", "d’enfants"]]) if (sans.has(k) && q[k] && q[dans] >= q[k])
     choix.push({ cle: dans, texte: `${q[dans]} ${NOMS[dans]} et ${q[k]} ${NOMS_AGE[k]}`, question: `Combien ${mot}, sans compter les ${NOMS_AGE[k]} ?`, options: [q[dans], q[dans] - q[k]] });
+  // à l'école, « étudiants » veut souvent dire « élèves » : deux tarifs différents, donc on demande
+  if (type === "sc" && q.et && !q.en) choix.push({ cle: "et", cles: ["en", "et"], n: q.et, texte: `${q.et} étudiants`, question: "Quel âge ont-ils ?", options: ["en", "et"], noms: ["5 à 17 ans", "18 ans et plus"] });
   for (const c of choix) delete q[c.cle];
   const compte = ["ad", "ai", "et", "en", "bb", "prof"].reduce((s, k) => s + (q[k] || 0), 0);
   if (annonce !== null && !choix.length && annonce !== compte) alertes.push(`Tu dis ${annonce} en tout, et j’en compte ${compte}.`);

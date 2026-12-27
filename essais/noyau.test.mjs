@@ -78,3 +78,4 @@ test("heure et numéro corrigés survivent à un réimport", () => {
   const S = J.neuve("Biodôme"); J.installer(S, J.groupesDuMaster(R, { "1000001|1": { no: "1000009", m: { "Biodôme": 785 } } })); const g = J.tous(S).find(x => x.no === "1000009"); J.fiche(S, g).done = { s: 770, m: 775, n: 40, d: 60 };
   const n = J.tous(S).length; J.installer(S, J.groupesDuMaster(R)); const h = J.tous(S).find(x => x.no === "1000009"); assert.equal(J.tous(S).length, n); assert.equal(h.m, 785); assert.equal(J.fiche(S, h).done.n, 40);
 });
+test("dictée : « étudiants » dans une école, on demande l'âge", () => { const r = dit("25 étudiants, 3 professeurs, 2 classes", "sc"); assert.deepEqual(r.q, { prof: 3, cl: 2 }); assert.deepEqual(r.choix[0].cles, ["en", "et"]); assert.deepEqual(dit("25 étudiants").q, { et: 25 }); });

@@ -11,12 +11,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install --no-save playwright@1.66.1 && npx playwright install --with-deps webkit
-      - run: git fetch origin main && git worktree add ancien 2953a1c && node essais/diag-tmp.js
-        continue-on-error: true
       - run: node --test essais/*.test.mjs
       - run: node essais/safari.js
       - uses: actions/upload-artifact@v4
