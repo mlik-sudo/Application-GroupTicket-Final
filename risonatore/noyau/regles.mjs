@@ -20,7 +20,7 @@ export const TYPES = {
 
 /* Les quantités sont les personnes PRÉSENTES. n = { ad, ai, et, en, bb } ; prof et cl (classes) : scolaire seulement ;
    frais : les 0 à 4 ans paient des frais de service (dîner en salle, spectacle) ; divise : le groupe se sépare entre musées. */
-export function calculer({ type, n, prof = 0, cl = 0, frais = false, divise = false }) {
+export function calculer({ type, n, prof = 0, cl = 0, hote = 0, frais = false, divise = false }) {
   const T = TYPES[type], ecole = type === "sc", doutes = [];
   // Scolaire, règle stricte : 1 professeur gratuit par classe, les autres comptent comme adultes
   const profG = ecole ? Math.min(prof, cl) : 0, profA = ecole ? prof - profG : 0, N = { ...n, ad: n.ad + profA };
@@ -32,6 +32,7 @@ export function calculer({ type, n, prof = 0, cl = 0, frais = false, divise = fa
   if (T.autreRatio) { const a = combien(T.autreRatio); doutes.push(`Camp de jour Ville : 1 gratuité par ${T.ratio} personnes, ou par ${T.autreRatio} ? ${a === gratuits ? "Ici, le résultat est le même." : `Par ${T.autreRatio}, ce serait ${a}.`}`); }
   if (gratuits && rangs.length > 1) doutes.push("Gratuités données d’abord aux adultes, puis aux aînés : ordre à confirmer.");
   if (tarif && payants < T.seuil) doutes.push(`Une fois la gratuité retirée, il reste ${payants} payants sur ${T.seuil} : à confirmer.`);
+  if (type === "bp" && hote > base) doutes.push("Il y a plus d’accompagnateurs gratuits que de personnes : 1 seul par personne handicapée.");
   if (divise) doutes.push("Groupe divisé : gratuités et minimum comptés sur ceux qui entrent ici. À confirmer.");
   if (base && !tarif && profG) doutes.push("Professeur gratuit sans tarif de groupe : à confirmer.");
   return { T, base, payants, tarif, gratuits, retires, payes, profG, profA, classesConnues: !ecole || cl > 0, doutes };
@@ -41,6 +42,7 @@ const nu = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLow
 /* Catégorie d'après le nom. « sur » : mot clair ; sinon la personne choisit, « pistes » d'abord. */
 export function deviner(nom) {
   const t = nu(nom), to = /\bvoyages?\b|\btours?\b|tourist|\btravel/.test(t), sc = /\becoles?\b|\bcolleges?\b|\bschools?\b|\bcegep\b|universit|scolaire/.test(t), peutEtre = /academi|classe/.test(t), camp = /\bcamps?\b|\bcdj\b/.test(t), garde = /\bcpe\b|petite enfance|garderie|service de garde/.test(t);
+  if (/residence|habitation|chsld|(troisieme|3e|3eme|bel) age|\baine?e?s\b/.test(t)) return { type: null, sur: false, pistes: ["st"] };
   if (to && !sc && !camp && !garde) return { type: "to", sur: true, pistes: ["to"] };
   if (sc && !to && !camp && !garde) return { type: "sc", sur: true, pistes: ["sc"] };
   return { type: null, sur: false, pistes: [...(camp ? ["cj", "cv"] : []), ...(to ? ["to"] : []), ...(sc || garde || peutEtre ? ["sc"] : []), ...(garde ? ["st"] : [])] };

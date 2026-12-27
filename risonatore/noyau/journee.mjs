@@ -30,6 +30,7 @@ export function groupesDuMaster(r, corr = {}) {
     const g = { cle, page: f.page, no: f.no, nom: f.nom || "", visites: [...visites.values()], doute: f.douteux.filter(d => d === "no" || d === "nom") }, c = corr[cle];
     if (c?.retire) return [];
     if (c) { for (const k of ["no", "nom"]) if (c[k] !== undefined) g[k] = c[k]; if (c.vu) { g.doute = []; g.visites.forEach(v => v.flou = false); } }
+    if (c?.site) { const v = g.visites.find(v => v.site === null), deja = g.visites.find(v => v.site === c.site); if (v && !deja) v.site = c.site; else if (v) g.visites = g.visites.filter(x => x !== v); }
     if (c?.m) for (const [s, m] of Object.entries(c.m)) { const v = g.visites.find(v => String(v.site) === s); if (v) v.m = m; }
     return [g];
   });
@@ -37,15 +38,17 @@ export function groupesDuMaster(r, corr = {}) {
 
 /* Les groupes d'un musée. Un groupe dont le musée est illisible apparaît partout, à vérifier. */
 export const visite = (g, musee) => g.visites?.find(v => v.site === musee) || g.visites?.find(v => v.site === null) || null;
-export const douteux = (g, musee) => { const v = visite(g, musee), d = [...(g.doute || [])]; if (v?.flou) d.push("heure"); if (v && v.site === null) d.push("musée"); return d; };
+export const douteux = (g, musee) => { const v = visite(g, musee), d = [...(g.doute || [])]; if (!/^\d{7}$/.test(g.no) && !d.includes("no")) d.push("no"); if (v?.flou) d.push("heure"); if (v && v.site === null) d.push("musée"); return d; };
 export const duMusee = (groupes, musee) => groupes.filter(g => visite(g, musee));
 
-/* Remplace la liste du Master sans perdre ce qui est déjà fait : même numéro = même groupe. */
-export function installer(S, nouveaux) {
+/* Une trace : quelque chose s'est passé à la caisse pour ce groupe. */
+export const trace = r => !!(r && (r.done || r.tm || r.abs || total(r)));
+/* Remplace la liste du Master sans perdre ce qui est déjà fait : même numéro = même groupe.
+   ajouter : le Master est incomplet, on garde aussi les autres groupes. */
+export function installer(S, nouveaux, ajouter = false) {
   const pris = new Set(), liste = nouveaux.map(({ cle, page, ...g }) => { let id = "n" + (g.no || "sans"), k = 2; while (pris.has(id)) id = `n${g.no || "sans"}-${k++}`; pris.add(id); return { id, ...g }; });
-  const touche = g => MUSEES.some(m => { const r = S.g[`${m}|${g.id}`]; return r && (r.done || r.tm || r.abs || total(r)); });
-  const gardes = S.groupes.filter(g => !pris.has(g.id) && touche(g));
-  for (const k of Object.keys(S.g)) { const id = k.slice(k.indexOf("|") + 1), r = S.g[k]; if (id[0] === "n" && !(r.done || r.tm || r.abs || total(r))) delete S.g[k]; }
+  const gardes = S.groupes.filter(g => !pris.has(g.id) && (ajouter || MUSEES.some(m => trace(S.g[`${m}|${g.id}`]))));
+  for (const k of Object.keys(S.g)) { const id = k.slice(k.indexOf("|") + 1), r = S.g[k]; if (id[0] === "n" && !trace(r) && !r.main && pris.has(id)) delete S.g[k]; }
   S.groupes = [...liste, ...gardes];
   return gardes.length;
 }
@@ -57,7 +60,7 @@ export function fiche(S, g) { // l'état du groupe dans le musée du moment
   if (S.g[k]) return S.g[k];
   const d = g.extra ? { type: null, sur: false, pistes: [] } : deviner(g.nom), vis = {}, ici = visite(g, S.musee);
   for (const v of g.visites || []) if (v.site && v !== ici) vis[v.site] = v.m === null || ici?.m == null ? "?" : v.m < ici.m ? "avant" : "après";
-  return S.g[k] = { n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0 }, type: d.type, pistes: d.pistes, prof: 0, cl: 0, hote: d.type === "to" ? 1 : 0, ch: 0, frais: false, vis, divise: false, done: null, abs: "", tm: null, ok: false };
+  return S.g[k] = { n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0 }, type: d.type, pistes: d.pistes, prof: 0, cl: 0, hote: d.type === "to" ? 1 : 0, ch: 0, frais: false, vis, divise: false, main: false, done: null, abs: "", tm: null, ok: false };
 }
 export const tous = S => [...duMusee(S.groupes, S.musee).map(g => ({ ...g, m: visite(g, S.musee).m })), ...S.x.filter(x => x.musee === S.musee).map(x => ({ ...x, m: null, extra: true }))];
 
@@ -84,9 +87,8 @@ export function valide(S) {
     && (S.imp === null || (Array.isArray(S.imp.pages) && obj(S.imp.corr))));
 }
 export function charger(mem) {
-  let brut = null;
+  let brut = null; // une journée illisible est abandonnée, sans en garder de copie
   try { brut = mem.getItem(CLE); if (!brut) return { S: neuve() }; const S = JSON.parse(brut); if (valide(S)) return { S }; } catch { /* illisible : on repart à neuf */ }
-  try { if (brut) mem.setItem(CLE + "-abimee", brut); } catch { /* tant pis */ }
   return { S: neuve(), abimee: !!brut };
 }
 export function garder(mem, S) { try { mem.setItem(CLE, JSON.stringify(S)); return true; } catch { return false; } }

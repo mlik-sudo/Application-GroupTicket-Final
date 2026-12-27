@@ -7,7 +7,7 @@ export const RESERVE = "risonatore-lecteur-1"; // changer le numéro si une piè
 const PIECES = { wasm: ["moteur/ort-wasm-simd-threaded.wasm", 14848852], trouver: ["modeles/trouver.onnx", 5041629], lire: ["modeles/lire.onnx", 6110110], alphabet: ["modeles/alphabet.json", 751] };
 const TOTAL = Object.values(PIECES).reduce((s, p) => s + p[1], 0), COTE_MAX = 3600; // assez pour lire, sans saturer la mémoire du téléphone
 const erreur = (message, code) => Object.assign(new Error(message), { code });
-let ouvrier = null, file = Promise.resolve(), enCours = null;
+let lot = 0, couper = null, ouvrier = null, file = Promise.resolve(), enCours = null;
 
 const reserve = () => caches.open(RESERVE).catch(() => null);
 async function piece([chemin, taille], avance = () => {}) {
@@ -32,6 +32,7 @@ export function preparer(avance = () => {}) {
 
 function demander(w, message, transfert, attendu) {
   return new Promise((ok, non) => {
+    couper = () => { w.terminate(); non(erreur("Lecture abandonnée.", "abandon")); };
     const rate = m => { w.terminate(); if (w === ouvrier) ouvrier = null; non(erreur(m, "lecture")); };
     w.onerror = e => rate(`Le lecteur n’a pas démarré sur cet appareil. ${e.message || ""}`.trim());
     w.onmessage = ({ data: m }) => m.type === attendu ? ok(m) : rate(`La lecture s’est arrêtée : ${m.message}`);
@@ -67,7 +68,7 @@ async function lirePixels(d) {
   if (!r.page) throw erreur("Page non reconnue : reprends-la bien à plat, toute la feuille visible.", "illisible");
   return { page: r.page, floue: r.nettete < 0.9 };
 }
-const chacunSonTour = f => { const t = file.then(f); file = t.catch(() => {}); return t; };
+const chacunSonTour = f => { const n = lot, t = file.then(() => { if (n !== lot) throw erreur("Lecture abandonnée.", "abandon"); return f(); }); file = t.catch(() => {}); return t; };
 
 /** Une photo -> { page, floue }. Une lecture à la fois, dans l'ordre des demandes. */
 export const lireUnePhoto = fichier => chacunSonTour(async () => lirePixels(await pixels(fichier)));
@@ -86,5 +87,6 @@ export const lireUnPdf = (fichier, avance = () => {}) => chacunSonTour(async () 
   return out;
 });
 
-/** Rend la mémoire du téléphone une fois les pages lues. */
+/** abandonner : arrête tout de suite, y compris les pages en attente. ranger : rend la mémoire du téléphone une fois les pages lues. */
+export function abandonner() { lot++; ouvrier = null; couper?.(); couper = null; }
 export function ranger() { file.then(() => { ouvrier?.terminate(); ouvrier = null; }); }
