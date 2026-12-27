@@ -1,0 +1,80 @@
+// node --test   (données inventées seulement)
+import { test } from "node:test"; import assert from "node:assert/strict"; import { readFileSync } from "node:fs";
+import { calculer, deviner, AGES } from "../risonatore/noyau/regles.mjs"; import { comprendre } from "../risonatore/noyau/dictee.mjs"; import * as J from "../risonatore/noyau/journee.mjs";
+const N = o => ({ ad: 0, ai: 0, et: 0, en: 0, bb: 0, ...o }), c = (type, n, plus = {}) => calculer({ type, n: N(n), ...plus });
+
+test("21e personne", () => { for (const [n, g] of [[14, 0], [15, 0], [20, 0], [21, 1], [41, 1], [42, 2], [62, 2], [63, 3], [273, 13]]) { const r = c("st", { ad: n }); assert.equal(r.gratuits, g, n); assert.equal(r.payants, n - g); assert.equal(r.tarif, n >= 15); } });
+test("cas réel : 10 adultes, 14 aînés, 1 enfant payants + 1 gratuité", () => { const r = c("to", { ad: 11, ai: 14, en: 1 }); assert.equal(r.gratuits, 1); assert.equal(r.payants, 25); assert.deepEqual(r.payes, { ad: 10, ai: 14, et: 0, en: 1 }); });
+test("scolaire : 1 professeur gratuit par classe, les autres sont des adultes", () => { const r = c("sc", { en: 50 }, { prof: 3, cl: 1 }); assert.equal(r.profG, 1); assert.equal(r.profA, 2); assert.equal(r.gratuits, 2); assert.equal(r.payants, 50); assert.equal(r.retires.ad, 2);
+  assert.equal(c("sc", { en: 50 }, { prof: 3 }).classesConnues, false); assert.equal(c("sc", { en: 50 }, { prof: 1, cl: 3 }).profG, 1); });
+test("les professeurs ne comptent que pour un scolaire", () => assert.equal(c("to", { en: 21 }, { prof: 5, cl: 5 }).base, 21));
+test("0 à 4 ans : comptés seulement avec frais, gratuités en dernier", () => { assert.equal(c("st", { ad: 20, bb: 5 }).base, 20); const r = c("st", { ad: 20, bb: 5 }, { frais: true }); assert.equal(r.base, 25); assert.equal(r.gratuits, 1); assert.equal(c("st", { bb: 42 }, { frais: true }).retires.bb, 2); });
+test("cascade", () => assert.deepEqual(c("st", { ad: 1, ai: 1, en: 61 }).retires, { ad: 1, ai: 1, et: 0, en: 1 }));
+test("besoins particuliers : seuil 10", () => { assert.equal(c("bp", { ad: 10 }).tarif, true); assert.equal(c("bp", { ad: 9 }).tarif, false); });
+test("camp de jour Ville : 11, et l'écart avec 10 est dit", () => { const r = c("cv", { en: 60 }); assert.equal(r.gratuits, 5); assert.match(r.doutes[0], /ce serait 6/); assert.match(c("cv", { en: 23 }).doutes[0], /même/); assert.ok(c("cv", { en: 15 }).doutes.some(d => /14 payants/.test(d))); });
+test("rien ne se perd", () => { for (let i = 0; i < 3000; i++) { const x = () => Math.random() * 40 | 0, type = ["st", "sc", "to", "cj", "cv", "bp"][i % 6], n = N({ ad: x(), ai: x(), et: x(), en: x(), bb: x() }), p = { prof: x(), cl: x(), frais: i % 2 > 0 }, r = calculer({ type, n, ...p });
+  const tot = AGES.reduce((s, [k]) => s + (r.payes[k] || 0) + (r.retires[k] || 0), 0); assert.equal(tot, r.base); assert.equal(r.payants + r.gratuits, r.base); assert.equal(AGES.reduce((s, [k]) => s + (r.retires[k] || 0), 0), r.gratuits); } });
+
+test("catégorie d'après le nom", () => { for (const [n, t] of [["École des Trois-Saules", "sc"], ["école Saint-X", "sc"], ["Collège des Rives", "sc"], ["Centre de services scolaire du Lac", "sc"], ["Voyages Boréal", "to"], ["Tours du Fleuve", "to"], ["CPE La Coccinelle", null], ["Camp Les Lucioles", null], ["Club des marcheurs", null], ["Voyages scolaires Untel", null], ["Résidence Les Tours", null], ["Université du troisième âge", null], ["Service de garde École du Lac", null]]) assert.equal(deviner(n).type, t, n); assert.deepEqual(deviner("Camp Les Lucioles").pistes, ["cj", "cv"]); });
+
+const dit = (t, type = "st") => comprendre(t, type);
+test("dictée : phrases simples", () => { for (const [t, q, type] of [
+  ["10 adultes, 15 enfants, 2 seniors", { ad: 10, en: 15, ai: 2 }], ["dix adultes quinze enfants et deux aînés", { ad: 10, en: 15, ai: 2 }], ["10 adultes 14 aînés et 1 enfant", { ad: 10, ai: 14, en: 1 }],
+  ["50 élèves, 3 professeurs, 1 classe", { en: 50, prof: 3, cl: 1 }, "sc"], ["cinquante-deux élèves, trois profs et deux classes", { en: 52, prof: 3, cl: 2 }, "sc"], ["vingt et un adultes et un enfant", { ad: 21, en: 1 }],
+  ["soixante-quinze enfants", { en: 75 }], ["quatre-vingt-dix-sept enfants, soixante et onze adultes", { en: 97, ad: 71 }], ["quatre-vingts adultes", { ad: 80 }], ["cent vingt élèves", { en: 120 }, "sc"], ["deux cent trois élèves", { en: 203 }, "sc"], ["dix-huit aînés", { ai: 18 }], ["soixante-dix-huit aînés", { ai: 78 }],
+  ["15 enfants de 5 à 17 ans, 3 enfants de moins de 5 ans et 2 personnes de 65 ans et plus", { en: 15, bb: 3, ai: 2 }], ["4 enfants de 0 à 4 ans, 12 adultes", { bb: 4, ad: 12 }], ["trois petits de moins de cinq ans", { bb: 3 }], ["2 tout-petits", { bb: 2 }],
+  ["adultes 10, enfants 15", { ad: 10, en: 15 }], ["Adultes : 10. Aînés : 2.", { ad: 10, ai: 2 }], ["pas d’aînés, 10 adultes", { ai: 0, ad: 10 }], ["aucun enfant et 20 adultes", { en: 0, ad: 20 }], ["il y a 12 étudiants avec 1 chauffeur", { et: 12, ch: 1 }], ["30 adultes, 1 guide", { ad: 30, hote: 1 }, "to"], ["8 adultes et 8 accompagnateurs", { ad: 8, hote: 8 }, "bp"], ["bonjour, on a 12 adultes, 30 enfants pis 2 aînés", { ad: 12, en: 30, ai: 2 }], ["il y a 24 élèves, 2 enseignantes et une classe", { en: 24, prof: 2, cl: 1 }, "sc"], ["25 élèves, une seule classe", { en: 25, cl: 1 }, "sc"], ["50 élèves, 2 petites classes", { en: 50, cl: 2 }, "sc"], ["on est un petit groupe, 20 adultes", { ad: 20 }], ["un groupe de 23 aînés", { ai: 23 }], ["10 adultes, 15 enfants, 25 en tout", { ad: 10, en: 15 }], ["2 bébés de moins de 2 ans", { bb: 2 }], ["3 enfants de 4 ans et moins", { bb: 3 }], ["12 personnes de 18 ans et plus", { ad: 12 }], ["10 personnes âgées", { ai: 10 }], ["10 personnes de 65 ans et plus", { ai: 10 }]]) {
+  const r = dit(t, type); assert.deepEqual(r.q, q, t); assert.deepEqual(r.alertes, [], t); assert.deepEqual(r.choix, [], t); } });
+test("dictée : ne devine pas", () => {
+  let r = dit("50 personnes"); assert.deepEqual(r.q, {}); assert.equal(r.alertes.length, 1);
+  r = dit("une douzaine d’enfants"); assert.deepEqual(r.q, {}); assert.ok(r.alertes.length);
+  for (const t of ["20 enfants dont 3 petits", "2 classes, 25 élèves chacune, 2 profs", "3 élèves de plus", "ajoute 3 adultes", "encore deux enfants", "2 enfants en moins", "enlève 3 adultes", "2 adultes absents", "42 enfants incluant 3 petits", "42 enfants y compris 3 petits", "3 classes, 20 élèves et 1 prof chaque", "pas 25 enfants", "20 élèves par classe, 3 classes", "environ 20 enfants", "2 groupes de 20 élèves", "20 ou 25 enfants", "2 classes de 25 élèves et 1 classe de 22 élèves, 3 profs", "2 classes de 25 et 3 classes de 20 élèves", "18 adultes, 5 ont plus de 65 ans", "18 adultes, 3 sont des aînés", "18 adultes dont 3 ont moins de 5 ans", "25 élèves, une classe et 3 parents pas venus", "vingt élèves pas un adulte", "groupe d’enfants, 3 adultes, 25", "classe 201, élèves 25, profs 2"]) { r = dit(t, "sc"); assert.deepEqual(r.q, {}, t); assert.deepEqual(r.choix, [], t); assert.ok(r.alertes.length, t); }
+  r = dit("15 adultes et 3 enfants de 5 ans et moins"); assert.deepEqual(r.q, { ad: 15, bb: 3 }); assert.equal(r.alertes.length, 1); r = dit("15 enfants de moins de 12 ans"); assert.deepEqual(r.q, { en: 15 }); assert.equal(r.alertes.length, 1);
+  r = dit("10 adultes, 15 enfants, 28 en tout"); assert.match(r.alertes[0], /28 en tout/); r = dit("201 classes, 25 élèves", "sc"); assert.equal(r.q.cl, undefined);
+  r = dit("classe de 25 élèves, 2 profs", "sc"); assert.deepEqual(r.q, { en: 25, prof: 2 }); assert.match(r.alertes[0], /classe/);
+  r = dit("10 adultes, 5 enfants bizarre"); assert.match(r.alertes[0], /bizarre/); assert.equal(dit("3 classes avec 20 élèves", "sc").choix.length, 1); assert.equal(dit("3 classes 20 élèves", "sc").choix.length, 1); assert.deepEqual(dit("2 classes et 50 élèves", "sc").q, { cl: 2, en: 50 });
+  r = dit("3 classes de 20 élèves", "sc"); assert.deepEqual(r.q, { cl: 3 }); assert.deepEqual(r.choix[0].options, [60, 20]);
+  r = dit("25 élèves et 22 élèves, 2 classes", "sc"); assert.deepEqual(r.q, { cl: 2 }); assert.deepEqual(r.choix[0].options, [47, 22]);
+  r = dit("20 enfants, 3 professeurs"); assert.deepEqual(r.q, { en: 20, ad: 3 }); assert.match(r.alertes[0], /avec les adultes/);
+  r = dit("10 adultes et 4 moniteurs"); assert.deepEqual(r.q, { ad: 10 }); assert.equal(r.alertes.length, 1);
+  r = dit("2 classes, 20 enfants"); assert.deepEqual(r.q, { en: 20 }); assert.match(r.alertes[0], /classes/);
+  r = dit("adultes et 5 enfants"); assert.ok(r.alertes.length); r = dit("5000 enfants"); assert.deepEqual(r.q, {}); assert.deepEqual(dit("").q, {}); });
+
+const R = { jour: "14-01-2027", fiches: [
+  { no: "1000001", nom: "École A", page: 1, douteux: [], activites: [{ date: "14-01-2027", heure: "13:00", site: "Biodôme", douteux: [] }, { date: "14-01-2027", heure: "9:30", site: "Planétarium", douteux: [] }, { date: "14-01-2027", heure: "12:45", site: "Biodôme", douteux: [] }] },
+  { no: "1000002", nom: "Club B", page: 1, douteux: ["no"], activites: [{ date: "14-01-2027", heure: "10:00", site: null, douteux: ["site"] }] },
+  { no: "1000003", nom: "Autre jour", page: 2, douteux: [], activites: [{ date: "15-01-2027", heure: "10:00", site: "Biodôme", douteux: [] }] },
+  { no: "1000004", nom: "Ailleurs", page: 2, douteux: [], activites: [{ date: "14-01-2027", heure: "10:00", site: "Insectarium", douteux: [] }] }] };
+test("du Master à la liste d'un musée", () => {
+  const g = J.groupesDuMaster(R), S = J.neuve("Biodôme"); assert.deepEqual(g.map(x => x.no), ["1000001", "1000002", "1000004"]);
+  J.installer(S, g); const L = J.tous(S); assert.deepEqual(L.map(x => x.no), ["1000001", "1000002"]); assert.equal(L[0].m, 12 * 60 + 45); assert.equal(J.fiche(S, L[0]).vis["Planétarium"], "avant"); assert.equal(J.fiche(S, L[0]).type, "sc"); assert.deepEqual(J.douteux(L[1], "Biodôme"), ["no", "musée"]);
+  assert.deepEqual(J.groupesDuMaster(R, { "1000002|1": { retire: true }, "1000001|1": { nom: "École AA", vu: true, m: { "Biodôme": 600 } } }).map(x => [x.nom, x.visites[0].m]), [["École AA", 600], ["Ailleurs", 600]]); });
+test("réimporter ne perd aucun passage, et chaque musée a les siens", () => {
+  const S = J.neuve("Biodôme"); J.installer(S, J.groupesDuMaster(R)); const g = J.tous(S)[0]; J.fiche(S, g).done = { s: 770, m: 775, n: 40, d: 60 };
+  assert.equal(J.installer(S, J.groupesDuMaster({ ...R, fiches: R.fiches.slice(1) })), 1); assert.equal(J.fiche(S, J.tous(S).find(x => x.no === "1000001")).done.n, 40);
+  J.installer(S, J.groupesDuMaster(R)); assert.equal(J.tous(S).filter(x => x.no === "1000001").length, 1); S.musee = "Planétarium"; assert.equal(J.fiche(S, J.tous(S)[0]).done, null); });
+test("Master incomplet : ajoute sans retirer ; catégorie choisie à la main gardée", () => { const S = J.neuve("Biodôme"); J.installer(S, J.groupesDuMaster(R)); Object.assign(J.fiche(S, J.tous(S)[1]), { type: "cj", main: true }); J.installer(S, J.groupesDuMaster({ ...R, fiches: R.fiches.slice(1) }), true); assert.equal(J.tous(S).length, 2); J.installer(S, J.groupesDuMaster(R)); assert.equal(J.fiche(S, J.tous(S)[1]).type, "cj"); });
+test("musée illisible, choisi à la relecture", () => { const g = J.groupesDuMaster(R, { "1000002|1": { site: "Biosphère", vu: true } })[1]; assert.deepEqual(g.visites, [{ site: "Biosphère", m: 600, flou: false }]); assert.equal(g.choisi, "Biosphère"); assert.deepEqual(J.douteux(g, "Biosphère"), []); assert.deepEqual(J.douteux({ ...g, no: "12" }, "Biosphère"), ["no"]); });
+test("un nom corrigé survit à un réimport", () => { const S = J.neuve("Biodôme"); J.installer(S, J.groupesDuMaster(R, { "1000001|1": { nom: "École Corrigée" } })); J.installer(S, J.groupesDuMaster(R)); assert.equal(J.tous(S)[0].nom, "École Corrigée"); });
+test("états", () => { const g = { m: 600 }, r = o => ({ done: null, tm: null, abs: "", ...o }); assert.equal(J.etat(g, r(), 615), "attendu"); assert.equal(J.etat(g, r(), 616), "retard"); assert.equal(J.etat(g, r(), null), "attendu"); assert.equal(J.etat(g, r({ done: { s: 616, m: 620, n: 3 } }), 0), "tard"); assert.equal(J.etat(g, r({ done: { s: 500, m: 505, n: 3 } }), 0), "heure"); assert.equal(J.etat({ m: null }, r({ done: { s: 616, m: 620, n: 3 } }), 0), "heure"); assert.equal(J.etat(g, r({ done: { n: null } }), 0), "autre"); });
+test("chronomètre", () => { const t = { acc: 10, run: 1000 }; assert.equal(J.secondes(t, 6000), 15); J.arreter(t, 6000); assert.deepEqual(t, { acc: 15, run: null }); });
+test("sauvegarde : aller-retour, et données abîmées", () => {
+  const m = new Map(), mem = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }, S = J.neuve("Biodôme"); J.installer(S, J.groupesDuMaster(R)); J.tous(S).forEach(g => J.fiche(S, g)); J.garder(mem, S); assert.deepEqual(J.charger(mem).S, S);
+  for (const x of ["{", "null", '{"v":1}', JSON.stringify({ ...S, g: { a: {} } })]) { m.set(J.CLE, x); const r = J.charger(mem); assert.equal(r.abimee, true); assert.equal(r.S.musee, null); } });
+test("aucune coordonnée gardée", () => { const p = { numero: 1, total: 1, totaux: null, morceaux: [{ no: "1", nom: "A", notes: ["appeler 514 555 0100"], mention: "x", douteux: [], activites: [{ date: "d", heure: "h", site: "s", nb: 4, activite: "z", ressource: "y", duree: 3, douteux: [] }] }] }; assert.doesNotMatch(JSON.stringify(J.alleger(p)), /514|"nb"|mention|ressource/); });
+
+test("dictée : un âge seul peut déjà être compté, on demande", () => {
+  for (const t of ["18 adultes, 3 de plus de 65 ans", "18 adultes, 3 qui ont 65 ans", "18 adultes, 3 de 65 ans et plus"]) { const r = dit(t); assert.equal(r.q.ad, undefined, t); assert.deepEqual(r.choix[0].options, [18, 15], t); assert.equal(r.q.ai, 3, t); }
+  assert.deepEqual(dit("15 enfants, il y en a 4 de moins de 5 ans").choix[0].options, [15, 11]);
+  assert.deepEqual(dit("18 adultes, 3 aînés de 65 ans et plus").q, { ad: 18, ai: 3 });
+});
+test("dictée : tranches d'âge, « plus de 20 », accompagnateurs", () => {
+  assert.deepEqual(dit("30 enfants de 6 à 12 ans, 4 adultes").q, { ad: 4, en: 30 }); assert.deepEqual(dit("30 enfants de six à douze ans").q, { en: 30 });
+  assert.deepEqual(dit("24 élèves de 10 à 12 ans, 2 profs, 1 classe", "sc").q, { en: 24, prof: 2, cl: 1 }); assert.deepEqual(dit("12 enfants de 2 à 4 ans").q, { bb: 12 });
+  assert.deepEqual(dit("20 adultes de 18 à 64 ans").q, { ad: 20 }); assert.deepEqual(dit("plus de 20 élèves").q, {});
+  assert.deepEqual(dit("4 parents accompagnateurs, 24 élèves", "sc").q, { ad: 4, en: 24 }); assert.ok(dit("élèves 25 prévus, profs 2", "sc").alertes.length);
+});
+test("heure et numéro corrigés survivent à un réimport", () => {
+  const S = J.neuve("Biodôme"); J.installer(S, J.groupesDuMaster(R, { "1000001|1": { no: "1000009", m: { "Biodôme": 785 } } })); const g = J.tous(S).find(x => x.no === "1000009"); J.fiche(S, g).done = { s: 770, m: 775, n: 40, d: 60 };
+  const n = J.tous(S).length; J.installer(S, J.groupesDuMaster(R)); const h = J.tous(S).find(x => x.no === "1000009"); assert.equal(J.tous(S).length, n); assert.equal(h.m, 785); assert.equal(J.fiche(S, h).done.n, 40);
+});

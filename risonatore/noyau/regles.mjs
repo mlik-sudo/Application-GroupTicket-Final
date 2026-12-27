@@ -1,0 +1,49 @@
+/* RÈGLES DE CAISSE. À relire chaque janvier.
+   « doute » = règle pas encore confirmée : l'app l'affiche « à confirmer ».
+   Aucun prix ici : c'est la caisse qui les calcule. */
+
+export const MUSEES = ["Biodôme", "Biosphère", "Insectarium", "Jardin botanique", "Planétarium"];
+export const RETARD = 15; // minutes après l'heure du Master (à confirmer)
+
+// Ordre des gratuités : du billet le plus cher au moins cher (à confirmer) : [clé, titre, mot]
+export const AGES = [["ad", "Adultes", "adulte"], ["ai", "Aînés, 65 ans et plus", "aîné"], ["et", "Étudiants", "étudiant"], ["en", "Enfants, 5 à 17 ans", "enfant"], ["bb", "Petits, 0 à 4 ans", "petit"]];
+
+// ratio 21 = 20 payants + 1 gratuité ; seuil = payants nécessaires pour le tarif de groupe
+export const TYPES = {
+  st: { nom: "Groupe standard", seuil: 15, ratio: 21 },
+  sc: { nom: "Scolaire", seuil: 15, ratio: 21, plus: "Professeurs gratuits : 1 par classe. École passée par un tour opérateur : choisis Tour opérateur." },
+  to: { nom: "Tour opérateur", seuil: 15, ratio: 21, hote: ["Guides", "1 par autobus", "guide"] },
+  cj: { nom: "Camp de jour", seuil: 15, ratio: 21 },
+  cv: { nom: "Camp de jour Ville", seuil: 15, ratio: 11, autreRatio: 10 },
+  bp: { nom: "Besoins particuliers", seuil: 10, ratio: 21, hote: ["Accompagnateurs", "1 par personne handicapée", "accompagnateur"] }
+};
+
+/* Les quantités sont les personnes PRÉSENTES. n = { ad, ai, et, en, bb } ; prof et cl (classes) : scolaire seulement ;
+   frais : les 0 à 4 ans paient des frais de service (dîner en salle, spectacle) ; divise : le groupe se sépare entre musées. */
+export function calculer({ type, n, prof = 0, cl = 0, hote = 0, frais = false, divise = false }) {
+  const T = TYPES[type], ecole = type === "sc", doutes = [];
+  // Scolaire, règle stricte : 1 professeur gratuit par classe, les autres comptent comme adultes
+  const profG = ecole ? Math.min(prof, cl) : 0, profA = ecole ? prof - profG : 0, N = { ...n, ad: n.ad + profA };
+  const comptes = AGES.filter(([k]) => k !== "bb" || frais), base = comptes.reduce((s, [k]) => s + N[k], 0);
+  const tarif = base >= T.seuil, combien = r => tarif ? Math.floor(base / r) : 0, gratuits = combien(T.ratio), payants = base - gratuits;
+  let reste = gratuits; const retires = {}, payes = {};
+  for (const [k] of comptes) { retires[k] = Math.min(reste, N[k]); reste -= retires[k]; payes[k] = N[k] - retires[k]; }
+  const rangs = comptes.filter(([k]) => N[k]);
+  if (T.autreRatio) { const a = combien(T.autreRatio); doutes.push(`Camp de jour Ville : 1 gratuité par ${T.ratio} personnes, ou par ${T.autreRatio} ? ${a === gratuits ? "Ici, le résultat est le même." : `Par ${T.autreRatio}, ce serait ${a}.`}`); }
+  if (gratuits && rangs.length > 1) doutes.push("Gratuités données d’abord aux adultes, puis aux aînés : ordre à confirmer.");
+  if (tarif && payants < T.seuil) doutes.push(`Une fois la gratuité retirée, il reste ${payants} payants sur ${T.seuil} : à confirmer.`);
+  if (type === "bp" && hote > base) doutes.push("Il y a plus d’accompagnateurs gratuits que de personnes : 1 seul par personne handicapée.");
+  if (divise) doutes.push("Groupe divisé : gratuités et minimum comptés sur ceux qui entrent ici. À confirmer.");
+  if (base && !tarif && profG) doutes.push("Professeur gratuit sans tarif de groupe : à confirmer.");
+  return { T, base, payants, tarif, gratuits, retires, payes, profG, profA, classesConnues: !ecole || cl > 0, doutes };
+}
+
+const nu = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/* Catégorie d'après le nom. « sur » : mot clair ; sinon la personne choisit, « pistes » d'abord. */
+export function deviner(nom) {
+  const t = nu(nom), to = /\bvoyages?\b|\btours?\b|tourist|\btravel/.test(t), sc = /\becoles?\b|\bcolleges?\b|\bschools?\b|\bcegep\b|universit|scolaire/.test(t), peutEtre = /academi|classe/.test(t), camp = /\bcamps?\b|\bcdj\b/.test(t), garde = /\bcpe\b|petite enfance|garderie|service de garde/.test(t);
+  if (/residence|habitation|chsld|(troisieme|3e|3eme|bel) age|\baine?e?s\b/.test(t)) return { type: null, sur: false, pistes: ["st"] };
+  if (to && !sc && !camp && !garde) return { type: "to", sur: true, pistes: ["to"] };
+  if (sc && !to && !camp && !garde) return { type: "sc", sur: true, pistes: ["sc"] };
+  return { type: null, sur: false, pistes: [...(camp ? ["cj", "cv"] : []), ...(to ? ["to"] : []), ...(sc || garde || peutEtre ? ["sc"] : []), ...(garde ? ["st"] : [])] };
+}

@@ -1,0 +1,126 @@
+/* DICTÉE. Une phrase -> des quantités. Règle d'or : ne rien deviner.
+   Tout nombre qui n'est pas rattaché à une catégorie est signalé, jamais compté en silence. */
+
+const U = { zero: 0, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16 };
+const D = { vingt: 20, vingts: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60, septante: 70, huitante: 80, nonante: 90 };
+const NOMS = { ad: "adultes", ai: "aînés", et: "étudiants", en: "enfants", bb: "petits de 0 à 4 ans", prof: "professeurs", cl: "classes", hote: "accompagnateurs ou guides", ch: "chauffeurs" };
+const MOTS = [[/^adultes?$|^parents?$/, "ad"], [/^aine?e?s?$|^seniors?$|^retraite?e?s?$/, "ai"], [/^etudiante?s?$/, "et"], [/^enfants?$|^eleves?$|^jeunes?$|^ados?$|^adolescente?s?$|^ecolier?e?s?$/, "en"],
+  [/^petits?$|^bebes?$|^poupons?$|^bambins?$/, "bb"], [/^profs?$|^professeure?s?$|^enseignante?s?$/, "prof"], [/^classes?$/, "cl"], [/^guides?$/, "guide"], [/^accompagnat(eur|rice)s?$|^accompagnante?s?$/, "acc"], [/^chauffeure?s?$|^conduct(eur|rice)s?$/, "ch"]];
+
+// Mots qui changent le sens des nombres : « 25 chacune », « 3 de plus », « y compris 2 »... On ne calcule pas, on demande les totaux.
+const PIEGE = /\b(chacune?s?|chaque|par (classe|groupe|autobus|bus)|(de|en) plus|plus de|moins|r?ajoute[rsz]?|enleve[rsz]?|retire[rsz]?|encore|absente?s?|manquante?s?|manque(nt)?|incluant|inclue?s?|inclut|compris|comprenant|dont|parmi|sauf|excepte|sans compter|pas(?! (de|d)\b)|double|moitie|environ|presque|a peu pres|entre|peut etre|ou)\b/;
+// Mots sans effet sur les quantités ; tout autre mot inconnu est signalé
+const NEUTRE = /^(d|de|des|du|les|le|la|l|et|avec|puis|plus|il|ils|elles?|y|a|au|aux|j|ai|on|nous|vous|avons|avez|ont|est|sont|sommes|c|ce|ca|fait|cela|euh|hum|bon|bonjour|merci|alors|donc|voila|voici|ok|oui|ans|autres|n|en|tout|total|pis|seule?s?|aussi|ensuite|qui|visitent|visite|entrent|pour|dans|ici|groupes?|personnes?)$/;
+
+const NOMS_AGE = { ai: "aînés", bb: "petits de 0 à 4 ans" };
+/* sans : catégories tirées d'un âge seul (« 3 de plus de 65 ans »), donc peut-être déjà comptées ailleurs */
+function preparer(texte, notes, sans) {
+  return texte.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’']/g, " ")
+    .replace(/tout-?\s?petits?/g, "petits").replace(/\b(parents?|adultes?)\s+(?=accompagnat|accompagnant)/g, "").replace(/quatre[- ]vingts?/g, "quatrevingt")
+    .replace(/\bsoixante[- ]cinq(?= ans)/g, "65").replace(/\bzero(?= a )/g, "0").replace(/\bcinq(?= a (17|dix[- ]sept))/g, "5").replace(/\bdix[- ]sept(?= ans)/g, "17").replace(/\bdix[- ]huit(?= ans)/g, "18")
+    .replace(/\b([a-z]+)(?= ans)/g, m => U[m] ?? m)
+    .replace(/\b(petite?s?|gros|grosse|grand|grande)\s+(?=(groupe|classe|camp|ecole|gang)s?\b)/g, "").replace(/\b(un|une|1)\s+(groupe|camp|ecole|autobus|bus)\b(\s+(de|d)\b)?/g, " ")
+    .replace(/((enfants?|petits?|jeunes?|bebes?|eleves?|personnes?)\s+)?(ages?e?s?\s+)?(de\s+)?\b(moins de (\d+)\s+ans|(\d+)\s+ans\s+(et|ou)\s+moins)/g, (m, avecNom, _b, _c, _d, _e, x, y) => {
+      const max = x ? +x - 1 : +y; if (max > 17) return m;
+      if (max === 5) notes.push("« 5 ans et moins » : compté avec les petits. Un enfant de 5 ans va plutôt avec les enfants.");
+      if (max > 5) notes.push(`Moins de ${max + 1} ans : compté avec les enfants. Ceux de 0 à 4 ans vont avec les petits.`);
+      if (max <= 5 && !avecNom) sans.add("bb");
+      return max <= 5 ? " petits " : " enfants "; })
+    .replace(/((adultes?|personnes?)\s+)?(ages?e?s?\s+)?(de\s+)?\b18\s+ans\s+(et|ou)\s+plus/g, " adultes ")
+    // tranches d'âge : elles contiennent des nombres qui ne sont pas des quantités
+    .replace(/((enfants?|petits?|jeunes?|bebes?|personnes?)\s+)?(ages?e?s?\s+)?(de\s+)?\b((moins de 5|0\s*(a|-)\s*4)(\s+ans)?|4 ans (et|ou) moins)/g, (_, avecNom) => { if (!avecNom) sans.add("bb"); return " petits "; })
+    .replace(/((adultes?|aine?e?s?|seniors?|personnes?|gens)\s+)?(ages?e?s?\s+)?(de\s+)?(plus de\s+)?\b65(\s+ans|\s*\+)(\s+(et|ou)\s+plus)?/g, (_, avecNom) => { if (!avecNom) sans.add("ai"); return " aines "; })
+    .replace(/((enfants?|jeunes?|eleves?)\s+)?(ages?e?s?\s+)?(de\s+)?\b5\s*(a|-)\s*17(\s+ans)?/g, " enfants ")
+    // autres tranches : « 30 enfants de 6 à 12 ans »
+    .replace(/((enfants?|petits?|jeunes?|bebes?|eleves?|personnes?|adultes?|etudiante?s?)\s+)?(ages?e?s?\s+)?((de|entre)\s+)?\b(\d+|[a-z]+)(\s+ans)?\s*(a|et|-)\s*(\d+)\s+ans\b/g, (m, _a, qui, _b, _c, _d, x, _e, _f, y) => {
+      const min = /^\d+$/.test(x) ? +x : U[x], max = +y;
+      if (min === undefined || min >= max || max > 64 || (min < 18 && max > 17)) return m;
+      if (min < 5 && max > 4) notes.push(`De ${min} à ${max} ans : compté avec les enfants. Ceux de 0 à 4 ans vont avec les petits.`);
+      if (max < 5 && !qui) sans.add("bb");
+      return max < 5 ? " petits " : qui && qui[0] !== "p" ? ` ${qui} ` : min > 17 ? " adultes " : " enfants "; })
+    .replace(/personnes?\s+agees?/g, " aines ").replace(/petits\s+enfants/g, "petits").replace(/personnes?\s+(?=(adultes?|aine)s?)/g, "");
+}
+
+function lexemes(prepare) {
+  const brut = prepare.match(/\d+|[a-z]+|[,.;:]/g) || [], out = [];
+  for (let i = 0; i < brut.length; i++) {
+    const m = brut[i];
+    if (/^\d+$/.test(m)) { out.push({ n: +m, dit: m }); continue; }
+    // nombre en lettres : cent vingt et un, soixante-quinze, quatre-vingt-douze
+    let j = i, total = 0, bloc = null, dernier = 0;
+    for (; j < brut.length; j++) {
+      const w = brut[j];
+      if (w === "et" && dernier >= 20 && dernier <= 60 && /^(un|une|onze)$/.test(brut[j + 1] || "")) continue;
+      if (w === "cent" || w === "cents") { if (dernier === 100) break; total += (bloc || 1) * 100; bloc = null; dernier = 100; continue; }
+      const v = w === "quatrevingt" ? 80 : D[w] ?? U[w];
+      if (v === undefined) break;
+      const suite = (dernier >= 20 && dernier <= 90 && v > 0 && v < 10) || ((dernier === 60 || dernier === 80) && v >= 10 && v <= 16) || (dernier === 10 && v >= 7 && v < 10);
+      if (bloc !== null && !suite) break;
+      bloc = (bloc || 0) + v; dernier = v;
+    }
+    if (j > i) { out.push({ n: total + (bloc || 0), dit: brut.slice(i, j).join(" ").replace("quatrevingt", "quatre-vingt") }); i = j - 1; continue; }
+    if (/^(aucune?|pas)$/.test(m)) { out.push({ n: 0, dit: m }); continue; }
+    const c = MOTS.find(([r]) => r.test(m));
+    out.push(c ? { c: c[1], dit: m } : /^[,.;:]$/.test(m) ? { p: m } : { w: m });
+  }
+  return out;
+}
+
+/* type : catégorie du groupe. Renvoie { q: {clé: nombre}, choix: [{ cle, texte, options }], alertes: [texte] } */
+export function comprendre(texte, type) {
+  const notes = [], sans = new Set(), refus = t => ({ q: {}, choix: [], alertes: [t] }), TOTAUX = "Dis plutôt le nombre total de chaque catégorie, par exemple « 50 élèves, 3 professeurs, 2 classes ».";
+  let annonce = null; // « 25 en tout » sert à vérifier, pas à compter
+  const net = preparer(texte, notes, sans).replace(/\b(\d+)\s+(personnes?\s+)?(en tout|au total)\b/g, (_, n) => { annonce = +n; return " "; }), piege = net.match(PIEGE);
+  if (piege) return refus(`« ${piege[0].trim()} » : je pourrais me tromper. ${TOTAUX}`);
+  const tout = lexemes(net);
+  if (tout.some((x, i) => x.n !== undefined && /^(ont|sont|est|a|etaient|avaient|viennent)$/.test(tout[i + 1]?.w || ""))) return refus(`Une phrase comme « 5 ont plus de 65 ans » peut compter les gens deux fois. ${TOTAUX}`); // « 18 adultes, 5 ont plus de 65 ans »
+  const L = tout.filter(x => !NEUTRE.test(x.w || "") || /^(de|avec|et|groupes?|personnes?)$/.test(x.w)), q = {}, choix = [], alertes = [], vus = {};
+  // « adultes 10, enfants 15 » : seulement si toute la phrase suit cet ordre
+  const suite = L.filter(x => x.c || x.n !== undefined), inverse = suite.length > 1 && suite.length % 2 === 0 && suite.every((x, i) => i % 2 ? x.n !== undefined : x.c);
+  if (inverse && L.some((x, i) => x.c && (x.dit === "classe" || L[i + 1]?.p === "," || L[i + 1]?.w))) return refus("Dis le nombre avant le mot, par exemple « 25 élèves, 2 professeurs, 1 classe »."); // « classe 201, élèves 25 »
+  const cle = c => { // où ranger chaque mot selon la catégorie du groupe
+    if (c === "guide" || c === "acc") return (type === "to" && c === "guide") || (type === "bp" && c === "acc") ? "hote" : c === "acc" ? "ad" : null;
+    if (c === "prof") return type === "sc" ? "prof" : "ad";
+    if (c === "cl") return type === "sc" ? "cl" : null;
+    return c;
+  };
+  const poser = (n, c, dit) => {
+    const k = cle(c);
+    if (n > 999) return alertes.push(`${n} ${dit} : ce nombre est trop grand.`);
+    if (!k) return alertes.push(c === "cl" ? "Les classes ne comptent que pour un groupe scolaire." : `« ${n} ${dit} » : pas prévu pour cette catégorie de groupe.`);
+    if (k === "ad" && c !== "ad") alertes.push(`${n} ${dit} : compté${n > 1 ? "s" : ""} avec les adultes.`);
+    (vus[k] ??= []).push({ n, c });
+  };
+  const pris = new Set();
+  L.forEach((x, i) => {
+    if (x.c === undefined) return;
+    const pas = inverse ? 1 : -1; let j = i + pas;
+    while (L[j] && (L[j].w === "de" || (inverse && L[j].p))) j += pas;
+    const v = L[j];
+    if (!v || v.n === undefined || pris.has(j)) { alertes.push(`« ${x.dit} » : combien ?`); return; }
+    pris.add(j);
+    // « 3 classes de 20 élèves », « 3 classes 20 élèves » : 20 en tout, ou 20 par classe ?
+    let a = j - 1; while (/^(de|avec)$/.test(L[a]?.w || "")) a--;
+    const av = !inverse && x.c === "en" && L[a]?.c === "cl" ? L[a - 1]?.n : undefined;
+    if (av > 1 && v.n) { choix.push({ cle: "en", texte: `${av} classes de ${v.n} élèves`, options: [av * v.n, v.n] }); return; }
+    poser(v.n, x.c, x.dit);
+  });
+  L.forEach((x, i) => { if (x.n !== undefined && !pris.has(i) && !(x.n === 0 && x.dit === "pas")) { const s = L[i + 1]; alertes.push(`« ${x.dit}${s?.w ? " " + s.w : ""} » : pas compris, donc pas compté.`); } });
+  if (choix.length && (choix.length > 1 || choix.some(c => vus[c.cle]) || (vus.cl || []).length > 1 || L.some((x, i) => x.n !== undefined && !pris.has(i)))) return refus(TOTAUX); // « 2 classes de 25 et 1 classe de 22 »
+  if ((vus.cl || []).some(x => x.n > 40)) { alertes.push(`${vus.cl[0].n} classes : est-ce bien le nombre de classes ?`); delete vus.cl; }
+  const inconnus = L.filter((x, i) => x.w && !NEUTRE.test(x.w) && (inverse || L[i - 1]?.n === undefined)).map(x => `« ${x.w} »`);
+  if (inconnus.length) alertes.push(`${[...new Set(inconnus)].join(", ")} : pas compris. Vérifie bien les nombres.`);
+  if (L.some((x, i) => x.w && x.w !== "de" && L[i - 1]?.n > 1 && L[i + 1]?.w === "de" && L[i + 2]?.n !== undefined)) return refus(TOTAUX); // « 2 groupes de 20 élèves »
+  for (const [k, l] of Object.entries(vus)) {
+    const meme = l.every(x => x.c === l[0].c), somme = l.reduce((s, x) => s + x.n, 0);
+    if (l.length > 1 && meme) choix.push({ cle: k, texte: `${NOMS[k]} : ${l.map(x => x.n).join(", puis ")}`, options: [...new Set([somme, l.at(-1).n])] });
+    else q[k] = somme;
+  }
+  // « 18 adultes, 3 de plus de 65 ans » : les 3 sont-ils déjà dans les 18 ?
+  for (const [k, dans, mot] of [["ai", "ad", "d’adultes"], ["bb", "en", "d’enfants"]]) if (sans.has(k) && q[k] && q[dans] >= q[k])
+    choix.push({ cle: dans, texte: `${q[dans]} ${NOMS[dans]} et ${q[k]} ${NOMS_AGE[k]}`, question: `Combien ${mot}, sans compter les ${NOMS_AGE[k]} ?`, options: [q[dans], q[dans] - q[k]] });
+  for (const c of choix) delete q[c.cle];
+  const compte = ["ad", "ai", "et", "en", "bb", "prof"].reduce((s, k) => s + (q[k] || 0), 0);
+  if (annonce !== null && !choix.length && annonce !== compte) alertes.push(`Tu dis ${annonce} en tout, et j’en compte ${compte}.`);
+  return { q, choix, alertes: [...new Set([...alertes, ...notes])] };
+}
