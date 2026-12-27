@@ -62,3 +62,19 @@ test("sauvegarde : aller-retour, et données abîmées", () => {
   const m = new Map(), mem = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }, S = J.neuve("Biodôme"); J.installer(S, J.groupesDuMaster(R)); J.tous(S).forEach(g => J.fiche(S, g)); J.garder(mem, S); assert.deepEqual(J.charger(mem).S, S);
   for (const x of ["{", "null", '{"v":1}', JSON.stringify({ ...S, g: { a: {} } })]) { m.set(J.CLE, x); const r = J.charger(mem); assert.equal(r.abimee, true); assert.equal(r.S.musee, null); } });
 test("aucune coordonnée gardée", () => { const p = { numero: 1, total: 1, totaux: null, morceaux: [{ no: "1", nom: "A", notes: ["appeler 514 555 0100"], mention: "x", douteux: [], activites: [{ date: "d", heure: "h", site: "s", nb: 4, activite: "z", ressource: "y", duree: 3, douteux: [] }] }] }; assert.doesNotMatch(JSON.stringify(J.alleger(p)), /514|"nb"|mention|ressource/); });
+
+test("dictée : un âge seul peut déjà être compté, on demande", () => {
+  for (const t of ["18 adultes, 3 de plus de 65 ans", "18 adultes, 3 qui ont 65 ans", "18 adultes, 3 de 65 ans et plus"]) { const r = dit(t); assert.equal(r.q.ad, undefined, t); assert.deepEqual(r.choix[0].options, [18, 15], t); assert.equal(r.q.ai, 3, t); }
+  assert.deepEqual(dit("15 enfants, il y en a 4 de moins de 5 ans").choix[0].options, [15, 11]);
+  assert.deepEqual(dit("18 adultes, 3 aînés de 65 ans et plus").q, { ad: 18, ai: 3 });
+});
+test("dictée : tranches d'âge, « plus de 20 », accompagnateurs", () => {
+  assert.deepEqual(dit("30 enfants de 6 à 12 ans, 4 adultes").q, { ad: 4, en: 30 }); assert.deepEqual(dit("30 enfants de six à douze ans").q, { en: 30 });
+  assert.deepEqual(dit("24 élèves de 10 à 12 ans, 2 profs, 1 classe", "sc").q, { en: 24, prof: 2, cl: 1 }); assert.deepEqual(dit("12 enfants de 2 à 4 ans").q, { bb: 12 });
+  assert.deepEqual(dit("20 adultes de 18 à 64 ans").q, { ad: 20 }); assert.deepEqual(dit("plus de 20 élèves").q, {});
+  assert.deepEqual(dit("4 parents accompagnateurs, 24 élèves", "sc").q, { ad: 4, en: 24 }); assert.ok(dit("élèves 25 prévus, profs 2", "sc").alertes.length);
+});
+test("heure et numéro corrigés survivent à un réimport", () => {
+  const S = J.neuve("Biodôme"); J.installer(S, J.groupesDuMaster(R, { "1000001|1": { no: "1000009", m: { "Biodôme": 785 } } })); const g = J.tous(S).find(x => x.no === "1000009"); J.fiche(S, g).done = { s: 770, m: 775, n: 40, d: 60 };
+  const n = J.tous(S).length; J.installer(S, J.groupesDuMaster(R)); const h = J.tous(S).find(x => x.no === "1000009"); assert.equal(J.tous(S).length, n); assert.equal(h.m, 785); assert.equal(J.fiche(S, h).done.n, 40);
+});

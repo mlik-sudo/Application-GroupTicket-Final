@@ -186,7 +186,7 @@ const nomCase = k => k === "hote" ? TYPES[cur().type].hote[0] : k === "ch" ? "Ch
 function lireDit() { const r = comprendre(dit, cur().type), q = { ...r.q }, reste = []; for (const c of r.choix) { const v = choisis[c.texte]; if (v === undefined) reste.push(c); else q[c.cle] = v; } return { ...r, q, reste }; }
 function comprisHtml() {
   const { q, choix, alertes } = lireDit(), E = Object.entries(q);
-  return (alertes.length ? `<div class="note"><ul>${alertes.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : "") + `<div class="dit">${E.map(([k, n]) => `<span><b>${n}</b>${nomCase(k)}</span>`).join("")}</div>` + choix.map(c => `<div class="note"><b>${c.texte}.</b> Combien en tout ?<div class="bt">${c.options.map(o => b("choix", o, "", `${c.texte}|${o}`, `aria-pressed="${choisis[c.texte] === o}"`)).join("")}</div></div>`).join("");
+  return (alertes.length ? `<div class="note"><ul>${alertes.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : "") + `<div class="dit">${E.map(([k, n]) => `<span><b>${n}</b>${nomCase(k)}</span>`).join("")}</div>` + choix.map(c => `<div class="note"><b>${c.texte}.</b> ${c.question || "Combien en tout ?"}<div class="bt">${c.options.map(o => b("choix", o, "", `${c.texte}|${o}`, `aria-pressed="${choisis[c.texte] === o}"`)).join("")}</div></div>`).join("");
 }
 function etatRemplir() { const r = lireDit(); $("remplir").disabled = !Object.keys(r.q).length || r.reste.length > 0; }
 function dessinerFeuille() {
@@ -207,7 +207,7 @@ function marquer(id, done, abs, txt) { const g = J.tous(S).find(g => g.id === id
 const faits = () => Object.values(S.g).filter(J.trace).length;
 const jourCible = () => { const iso = J.isoMaster(assemblage().jour), auj = J.isoJour(); return iso ? iso > auj ? iso : auj : S.jour > auj ? S.jour : auj; }; // préparé la veille : la liste attend son jour
 function poserMaster(avant = JSON.stringify({ ...S, imp: null, ph: "jour", cur: null })) {
-  const remplace = JSON.parse(avant).groupes.length > 0;
+  const o = JSON.parse(avant), remplace = o.groupes.length + o.x.length > 0;
   const r = assemblage(), partiel = r.alertes.some(a => /manquante|absente|numéro lisible/.test(a)), n = J.installer(S, r.groupes, partiel);
   if (n && partiel) avis = "Il manque des pages à ce Master : les groupes déjà dans la liste y sont restés.";
   else if (n) avis = `${pl(n, "groupe")} déjà touché${n > 1 ? "s" : ""} à la caisse, absent${n > 1 ? "s" : ""} de ce Master : gardé${n > 1 ? "s" : ""} dans la liste.`;
@@ -247,7 +247,7 @@ const A = {
     else { o[pave] = x === "⌫" ? Math.floor(o[pave] / 10) : premier ? +x : Math.min(999, o[pave] * 10 + +x); premier = false; change(); } dessiner(); },
   pause: () => { const t = cur().tm; t.run ? J.arreter(t) : demarrer(); dessiner(); },
   etape: e => { const r = cur(); if (e === "Commencer") { demarrer(); J.total(r) ? dessiner() : pavePour(lignes(r)[0][0]); } else if (e === "Classes") pavePour("cl"); else if (e === "Comparer") A.f("comparer");
-    else { const t = r.tm; J.arreter(t); const avantFin = { ...t }; marquer(S.cur, { s: t.s, m: maintenant(), n: J.total(r), d: Math.max(1, t.acc) }, "", "passé à la caisse"); retour.l[0][1].tm = avantFin; versListe(); dessiner(); } },
+    else { const t = r.tm; J.arreter(t); const avantFin = { ...t }; marquer(S.cur, { s: t.s, m: maintenant(), n: J.total(r), d: Math.max(1, t.acc) }, "", "passé à la caisse"); retour.l[0][1].tm = avantFin; avis = ""; versListe(); dessiner(); } },
   coche: k => { coches[k] = !coches[k]; dessinerFeuille(); }, ecart: () => { ecart = true; dessinerFeuille(); $("feuille").scrollTop = 1e6; },
   pareil: () => { const r = cur(); fermer(); if (r.done) { r.done = { ...r.done, m: r.done.m ?? maintenant(), s: r.done.s ?? maintenant(), n: J.total(r) }; versListe(); } else r.ok = true; dessiner(); },
   vers: v => { const [k, id] = v.split("|"); fermer(); if (k === "enlever") { const x = S.x.find(x => x.id === id), cle = `${S.musee}|${id}`; retour = { txt: `${nom(x)} : enlevé de la liste`, x, l: [[cle, S.g[cle]]] }; S.x = S.x.filter(y => y !== x); delete S.g[cle]; } else if (k === "dur") delete F(J.tous(S).find(g => g.id === id)).done.d; else marquer(id, k === "autre" ? { s: maintenant(), m: maintenant(), n: null } : null, k === "np" || k === "an" ? k : "", { at: "de nouveau attendu", autre: "passé à une autre caisse", np: "non présenté", an: "annulé" }[k]); dessiner(); },
@@ -266,7 +266,7 @@ document.addEventListener("input", e => { const { i, v } = e.target.dataset, val
   if (!i) return;
   if (i === "dit") { dit = val; return dessinerFeuille(); }
   if (i === "no" || i === "xno") e.target.value = val.replace(/\D/g, "");
-  if (i === "site") { corr(v, { site: val || undefined }); return dessiner(); }
+  if (i === "site") { const c = S.imp.corr[v] || {}, de = String(c.site ?? null), m = { ...c.m }; if (de in m) { const h = m[de]; delete m[de]; m[val || "null"] = h; } corr(v, { site: val || undefined, m }); return dessiner(); } // l'heure corrigée suit le musée
   if (i === "nom" || i === "no") corr(v, { [i]: e.target.value });
   else if (i === "m") { const m = /^(\d\d):(\d\d)/.exec(val), g = assemblage().groupes.find(g => g.cle === v), s = String((J.visite(g, S.musee) || g.visites[0]).site); corr(v, { m: { ...S.imp.corr[v]?.m, [s]: m ? +m[1] * 60 + +m[2] : null } }); }
   else { const g = S.x.find(x => x.id === S.cur); g[i === "xno" ? "no" : "nom"] = e.target.value; $("haut").querySelector("h1").textContent = nom(g); $("haut").querySelector("p").textContent = `Imprévu · ${g.no ? "nº " + g.no : "Sans numéro"}`; const d = g.no && J.tous(S).find(x => x.id !== g.id && x.no === g.no); $("double").innerHTML = d ? doubleHtml(d) : ""; }
