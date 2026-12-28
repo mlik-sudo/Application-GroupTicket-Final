@@ -1,5 +1,5 @@
 /* BILAN. Le résumé d'une journée dans un musée : affiché, gardé sur l'appareil quand la journée est remplacée, et mis en PDF.
-   Gardé : date, musée, et pour chaque groupe : numéro de réservation, nom, heures, nombre de personnes, durée. Jamais de personne ni de contact. */
+   Gardé : date, musée, et pour chaque groupe : numéro de réservation, nom, heures, nombre de personnes, durée, « exigeant ». Jamais de personne ni de contact. */
 import { MUSEES } from "./regles.mjs";
 import { etat, fiche, tous, trace } from "./journee.mjs";
 
@@ -9,7 +9,7 @@ export const SECTIONS = [["Venus à l’heure", g => g.e === "heure" && g.m !== 
 /* Le bilan d'un musée. Travaille sur une copie : regarder un bilan ne change pas la journée. */
 export function relever(S, musee = S.musee, t = null) {
   const T = { ...S, musee, g: { ...S.g } };
-  const l = tous(T).map(g => { const r = fiche(T, g), venu = r.done && r.done.n !== null; return { no: g.no || "", nom: g.nom || "", m: g.m, e: etat(g, r, t), s: venu ? r.done.s : null, n: venu ? r.done.n : 0, d: venu && r.done.d || 0 }; });
+  const l = tous(T).map(g => { const r = fiche(T, g), venu = r.done && r.done.n !== null; return { no: g.no || "", nom: g.nom || "", m: g.m, e: etat(g, r, t), s: venu ? r.done.s : null, n: venu ? r.done.n : 0, d: venu && r.done.d || 0, x: !!(venu && r.done.x) }; });
   return { jour: S.jour, musee, l: l.sort((a, b) => (a.m ?? a.s ?? 1e4) - (b.m ?? b.s ?? 1e4)) };
 }
 export function chiffres(B) {
@@ -44,9 +44,9 @@ function couper(t, max, corps, gras) { // en lignes, et un mot trop long en morc
     L[L.length - 1] = mot; }
   return L;
 }
-/* textes : { titre, sous, resume: [[nombre, libellé]], entetes, sections: [{ titre, lignes: [[prévu, facturé, groupe, numéro, personnes, durée]] }], notes, pied: (page, pages) => texte } */
+/* textes : { titre, sous, resume: [[nombre, libellé]], entetes, sections: [{ titre, lignes: [[prévu, facturé, groupe, numéro, personnes, durée si demandée]] }], notes, pied: (page, pages) => texte } */
 export function pdf(T) {
-  const L = 612, H = 792, G = 48, D = L - G, X = [G, G + 52, G + 108, G + 322, D - 62, D], pages = []; let o, y;
+  const L = 612, H = 792, G = 48, D = L - G, X = [G, G + 52, G + 108, G + 322, T.entetes.length > 5 ? D - 62 : D, D], pages = []; let o, y;
   const ecrit = (t, x, corps, gras, gris, droite) => { if (droite) x -= large(t, corps, gras); o.push(`BT /${gras ? "G" : "N"} ${corps} Tf ${gris ? "0.35 g" : "0.03 0.16 0.19 rg"} ${x.toFixed(2)} ${y.toFixed(2)} Td <${octets(t).map(n => n.toString(16).padStart(2, "0")).join("")}> Tj ET`); };
   const trait = () => o.push(`0.8 G 0.6 w ${G} ${y.toFixed(2)} m ${D} ${y.toFixed(2)} l S`);
   const page = () => { o = []; pages.push(o); y = H - 56; }, place = h => { if (y - h < 60) { page(); return true; } return false; };
