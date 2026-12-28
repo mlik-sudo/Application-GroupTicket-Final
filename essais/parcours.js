@@ -18,11 +18,15 @@ const serveur = http.createServer((q, r) => { let f = decodeURIComponent(new URL
   const pave = async t => { for (const c of t) await tape("touche", c); };
 
   const rep = JSON.parse(fs.readFileSync(F + "/reponses-B.json")), [j, m, an] = rep.jour.split("-"), horloge = (d, h) => p.clock.setFixedTime(new Date(+an, m - 1, +j + d, h)); await horloge(0, 10);
-  await p.goto("http://localhost:8123/app/"); await cap("bienvenue"); await tape("musee", "Biodôme"); await p.getByText("Prête à fonctionner sans internet").waitFor({ timeout: 60000 }); await cap("debut"); etape("ouverture, préparation hors ligne");
+  await p.goto("http://localhost:8123/app/"); await cap("bienvenue"); assert.match(await p.locator(".ask").textContent(), /aujourd’hui\u00a0\?$/); await tape("musee", "Biodôme"); await p.getByText("Prête à fonctionner sans internet").waitFor({ timeout: 60000 }); await cap("debut"); etape("ouverture, préparation hors ligne");
   await p.setInputFiles("#f-pdf", { name: "autre.pdf", mimeType: "application/pdf", buffer: Buffer.from("pas un pdf") }); await p.getByText("Ce PDF ne s’ouvre pas").waitFor(); await cap("pdf-abime"); etape("PDF abîmé refusé");
   await p.setInputFiles("#f-pdf", F + "/faux-master-B.pdf"); await a("installer").waitFor({ timeout: 30000 }); await cap("relecture");
   const ici = rep.groupes.filter(g => g.activites.some(x => x.site === "Biodôme" && x.date === rep.jour)); assert.equal(await p.locator(".rl").count(), ici.length); await tape("installer");
   assert.equal(await p.locator(".gr").count(), ici.length); await cap("liste"); await tape("tri", "c"); await cap("liste-categories"); await tape("tri", "h"); etape(`Master B en PDF : ${ici.length} groupes au Biodôme`);
+
+  // l'heure affichée et le retard partent du même moment : l'arrivée à la caisse (18 h 33), pas la fin du calcul (18 h 40)
+  { const c = await n.newContext({ ...devices["iPhone 13"], locale: "fr-CA", timezoneId: "America/Toronto" }), q = await c.newPage(), t = mn => q.clock.setFixedTime(Date.UTC(+an, m - 1, +j, 23, mn)), k = x => q.locator(`[data-a="${x}"]`).first().tap(); await t(30); await q.goto("http://localhost:8123/app/"); await q.locator('[data-v="Biodôme"]').tap(); await q.setInputFiles("#f-pdf", F + "/faux-master-B.pdf"); await k("installer");
+    await q.locator('.gr [data-a="groupe"]').first().tap(); await t(33); await q.locator('[data-a="plus"][data-v="ad"]').tap(); await t(40); await k("etape"); await k("pareil"); await k("etape"); await k("suivant"); await q.locator('[data-a="filtre"][data-v="ok"]').tap(); assert.match(await q.locator(".gr.ok").innerText(), /À la caisse à 18\sh\s33, 1\spersonne, 9\sh\s33 de retard/); await c.close(); }
 
   // un scolaire, au doigt
   const ecole = ici.find(g => /^école/i.test(g.nom)); await a("tri", "c").tap(); await p.locator("#q").tap();
