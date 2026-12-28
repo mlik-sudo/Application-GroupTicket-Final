@@ -146,3 +146,12 @@ test("jamais plus de 3 chiffres : 1 à 999 écrits en morceaux, 1000 et plus ref
   for (const t of ["1000", "1 000", "1234", "1500", "10000"]) { const r = comprendre(t + " adultes, 5 enfants", "st"); assert.deepEqual(r.q, { en: 5 }, t); assert.match(r.alertes[0], /3 chiffres/); }
   assert.deepEqual(comprendre("100 20 adultes", "st").choix[0].options, [120, 20]); assert.match(comprendre("320 adultes", "st").alertes[0], /rare/); assert.deepEqual(comprendre("150 adultes", "st").alertes, []);
 });
+test("payants en haut, non payants en bas : les exemples de Saheb", () => {
+  const x = (type, plus) => { const r = { type, n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0, ...plus.n }, prof: 0, cl: 0, hote: 0, ch: 0, acc: 0, aut: 0, ...plus, n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0, ...plus.n } }, c = calculer(r); return [c.gratuits, c.payants]; };
+  assert.deepEqual([x("st", { n: { ad: 25 }, aut: 5 }), x("st", { n: { ad: 20 }, aut: 5 })], [[1, 24], [0, 20]]);
+  assert.deepEqual([x("st", { n: { ad: 21 }, acc: 1 }), x("st", { n: { ad: 20 }, acc: 1 })], [[1, 20], [0, 20]]);
+  assert.deepEqual([x("bp", { n: { ad: 25 }, hote: 10 }), x("bp", { n: { ad: 15 }, hote: 10 })], [[1, 24], [0, 15]]);
+  assert.deepEqual([x("st", { n: { ad: 20, bb: 4 } }), x("st", { n: { ad: 20, bb: 4 }, frais: true })], [[0, 20], [1, 23]]); // frais de service : les moins de 5 ans comptent
+  assert.deepEqual(comprendre("21 adultes, 1 accompagnateur d'une personne à mobilité réduite", "st").q, { ad: 21, acc: 1 });
+  const dont = comprendre("25 adultes dont 5 autochtones", "st"); assert.deepEqual(dont.q, {}); assert.match(dont.alertes.join(), /seulement les payants/);
+});

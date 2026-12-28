@@ -3,6 +3,8 @@ import { MUSEES, RETARD, AGES, PAR_AGE, TYPES, calculer, petiteEnfance } from ".
 import { comprendre } from "./noyau/dictee.mjs";
 import * as J from "./noyau/journee.mjs";
 import { chercher } from "./noyau/recherche.mjs";
+import * as H from "./noyau/historique.mjs";
+import * as B from "./noyau/bilan.mjs";
 import { assembler } from "./lecture/lire-master.mjs";
 import * as lecteur from "./lecture/lecteur.mjs";
 
@@ -19,7 +21,15 @@ const nu = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
 const { S: depart, abimee } = J.charger(localStorage);
 let S = depart, filtre = "at", cherche = "", pave = null, premier = true, coches = {}, ecart = false, retour = null, ouverte = null, feuille = null, dit = "", choisis = {}, zero = null, derniere = null, gardee = false;
 let avis = abimee ? "La journée enregistrée était illisible : l’app repart à neuf." : "", file = [], pdfEtat = null, hors = null, nouvelleVersion = null, echec = false; // échec d'un import pendant qu'on est à la calculatrice
-const garder = () => { if (!J.garder(localStorage, S)) avis = "Le téléphone refuse d’enregistrer : la journée sera perdue si tu fermes l’app."; };
+const lu = H.charger(localStorage); let histo = lu.H, triH = "n"; if (lu.abimee) avis += " L’historique des groupes était illisible : il repart à neuf.";
+const luB = B.charger(localStorage); let bilans = luB.L, durees = false; if (luB.abimee) avis += " Des bilans gardés étaient illisibles : ils ont été laissés de côté.";
+// Les groupes de tous les musées : l'historique ne dépend pas du musée affiché
+const partout = () => Object.keys(S.g).map(cle => { const i = cle.indexOf("|"), mu = cle.slice(0, i), id = cle.slice(i + 1), g = S.groupes.find(x => x.id === id) || S.x.find(x => x.id === id); return g ? { cle, nom: g.nom, m: g.visites ? J.visite(g, mu)?.m ?? null : null } : { cle, nom: "", m: null }; });
+const garder = (tout = false) => { if ((H.noter(histo, S, partout(), J.isoJour()) || tout) && !H.garder(localStorage, histo)) avis = "Le téléphone refuse d’enregistrer l’historique des groupes."; if (!J.garder(localStorage, S)) avis = "Le téléphone refuse d’enregistrer : la journée sera perdue si tu fermes l’app."; };
+
+// Avant de remplacer ou de vider une journée : son bilan est gardé. Si le téléphone refuse, on ne vide rien.
+function mettreDeCote(tout = S) { const L = B.archiver(bilans, tout); if (L[0] === bilans[0]) return true; if (!B.garder(localStorage, L)) { avis = "Le téléphone refuse de garder le bilan : rien n’a été effacé. Enregistre d’abord le PDF du bilan du jour."; return false; } bilans = L; return true; }
+const lieuJour = x => `${x.musee}, ${jourDit(x.jour)} ${x.jour.slice(0, 4)}`;
 
 /* ---- Petites lectures de l'état ---- */
 const aujourdhui = () => S.jour === J.isoJour(), passee = () => S.jour < J.isoJour(), autreMaster = () => S.jm && S.jm !== S.jour, heure = () => aujourdhui() && !autreMaster() ? maintenant() : null; // sans le bon jour, l'heure du Master ne se compare pas : jamais de retard
@@ -30,8 +40,11 @@ const nom = g => g.nom || "Groupe sans nom", autres = () => MUSEES.filter(m => m
 const avant = r => autres().filter(m => r.vis[m] === "avant"), calc = r => calculer({ ...r, type: r.type });
 const vide = g => g.extra && !F(g).type && !g.nom && !g.no;
 const SCO = [...PAR_AGE, ["prof", "Professeurs"], ["cl", "Classes"]];
+// une seule façon de compter, voulue par Saheb : les payants en haut, tous les autres en bas (les moins de 5 ans aussi, sauf s'ils ont des frais de service)
+const PAYANTS = ["ai", "ad", "et", "en"], zone = (t, x) => `<div class="zone"><h2>${t}</h2><p>${x}</p></div>`;
 // la première case du pavé : les élèves pour une école, sinon la première de la liste
 const lignes = r => r.type === "sc" ? SCO : PAR_AGE, premiere = r => r.type === "sc" ? "en" : lignes(r)[0][0], boite = (r, k) => k in r.n ? r.n : r;
+const entier = r => J.total(r) + (TYPES[r.type]?.hote ? r.hote : 0) + r.ch + (r.type === "bp" ? 0 : r.acc || 0); // tous ceux qui sont là, non payants compris
 const assemblage = () => { const r = assembler(S.imp.pages.map(p => p.page)); return { ...r, groupes: J.groupesDuMaster(r, S.imp.corr) }; };
 
 /* ---- Morceaux d'écran ---- */
@@ -75,7 +88,10 @@ function ecranMusee() {
   haut("Risonatore", "Bienvenue");
   $("vue").innerHTML = avisHtml() + `<h2 class="ask">Dans quel musée es-tu aujourd’hui ?</h2>${MUSEES.map(m => b("musee", `<b>${m}</b>`, "opt", m)).join("")}${horsLigne()}`;
 }
-const annulerHtml = () => retour ? retour.fin ? `<div class="fini"><h2>✓ ${esc(retour.fin.nom)}, c’est passé</h2><p>${retour.fin.quoi}</p><p>Facturation : <b>${duree(retour.fin.d)}</b></p><div>${b("annuler", "Annuler", "txt")}${b("suivant", "Groupe suivant", "go")}</div></div>` : `<div class="fait" style="margin:0 16px 10px"><span>${esc(retour.txt)}</span>${b("annuler", "Annuler")}</div>` : "";
+const resume = x => [x.venus ? pl(x.venus, "passage") : "", x.tards ? `${x.tards} en retard sur ${x.compares}, ${duMin(x.moyenne)} en moyenne` : x.compares ? "aucun retard" : "", x.exigeants ? `${pl(x.exigeants, "exigeant")} sur ${x.venus}` : "", x.absents ? pl(x.absents, "absence") : ""].filter(Boolean).join(" · ");
+const duMin = m => m < 60 ? `${m}${NB}min` : `${Math.floor(m / 60)}${NB}h${NB}${String(m % 60).padStart(2, "0")}`;
+const exigeantHtml = id => { const g = J.tous(S).find(g => g.id === id), x = g && F(g).done?.x; return g ? b("exigeant", `<i>${x ? "✓" : ""}</i><span><b>Passage exigeant</b>Facultatif. Noté pour le groupe, jamais pour une personne.</span>`, "exi", id, `aria-pressed="${!!x}"`) : ""; };
+const annulerHtml = () => retour ? retour.fin ? `<div class="fini"><h2>✓ ${esc(retour.fin.nom)}, c’est passé</h2><p>${retour.fin.quoi}</p><p>Facturation : <b>${duree(retour.fin.d)}</b></p>${exigeantHtml(retour.fin.id)}<div>${b("annuler", "Annuler", "txt")}${b("suivant", "Groupe suivant", "go")}</div></div>` : `<div class="fait" style="margin:0 16px 10px"><span>${esc(retour.txt)}</span>${b("annuler", "Annuler")}</div>` : "";
 function ecranMaster() {
   const L = J.tous(S).sort((p, q) => (p.m ?? 1e4) - (q.m ?? 1e4)), deja = L.length;
   haut("Master", `${S.musee}, ${jourDit(deja ? S.jour : J.isoJour())}`, b("f", "Musée", "pil", "musee"));
@@ -83,7 +99,7 @@ function ecranMaster() {
 ${b("fichier", `${CAM}<span><b>Prendre des photos</b><span>Une photo par page du Master papier</span></span>`, "gros", "f-cam")}
 ${b("fichier", `${PDFI}<span><b>Importer le PDF</b><span>Si le fichier est sur ton téléphone</span></span>`, "gros", "f-pdf")}
 ${b("fichier", "Choisir des photos déjà prises", "txt", "f-photos")}</div>
-<div role="status">${annulerHtml()}</div>${deja ? `<h2 class="cat"><span>La liste</span><span>${deja}</span></h2>${L.map(g => `<div class="pg"><div><b>${esc(nom(g))}</b><span class="t2">${g.extra ? "Imprévu" : hm(g.m)}${g.no ? " · nº " + esc(g.no) : ""}</span></div>${F(g).done || F(g).abs || J.total(F(g)) ? `<span class="t2">${{ at: "en cours", ok: "passé", no: "absent" }[famille(g)]}</span>` : b("sortir", "Retirer", "txt", g.id, `aria-label="Retirer ${esc(nom(g))}"`)}</div>`).join("")}${b("nouveau", "Ajouter un groupe", "sec plein")}` : ""}
+<div role="status">${annulerHtml()}</div>${deja ? `<h2 class="cat"><span>La liste</span><span>${deja}</span></h2>${L.map(g => `<div class="pg"><div><b>${esc(nom(g))}</b><span class="t2">${g.extra ? "Imprévu" : hm(g.m)}${g.no ? " · nº " + esc(g.no) : ""}</span></div>${F(g).done || F(g).abs || J.total(F(g)) ? `<span class="t2">${{ at: "en cours", ok: "passé", no: "absent" }[famille(g)]}</span>` : b("sortir", "Retirer", "txt", g.id, `aria-label="Retirer ${esc(nom(g))}"`)}</div>`).join("")}${b("nouveau", "Ajouter un groupe", "sec plein")}` : ""}${bilans.length ? b("f", "Bilans précédents", "sec plein", "bilans") : ""}${histo.l.length ? b("f", "Historique des groupes", "sec plein", "historique") : ""}
 <p class="petit">Tout se lit sur ton téléphone. La photo ou le PDF n’est pas gardé, ni les coordonnées des clients.</p>${horsLigne()}`;
 }
 function ecranPages() {
@@ -123,7 +139,7 @@ function ecranListe() {
   $("vue").innerHTML = avisHtml() + rubanJour()
     + `<div class="find"><input id="q" type="search" autocomplete="off" autocorrect="off" enterkeyhint="search" placeholder="Groupe : nom ou numéro, écrit ou dicté" aria-label="Chercher un groupe par nom ou numéro" value="${esc(cherche)}"><div class="seg" role="group" aria-label="Filtrer" id="flt"></div><div class="tri" role="group" aria-label="Ranger la liste">Ranger par${[["h", "heure"], ["c", "catégorie"]].map(([v, l]) => b("tri", l, "", v, `aria-pressed="${v === S.tri}"`)).join("")}</div></div>
 <div role="status">${annulerHtml()}</div>${L.filter(g => etat(g) === "fact").map(g => { const c = calc(F(g)); return `<button class="encours" data-a="groupe" data-v="${esc(g.id)}"><span><b>${esc(nom(g))}</b>${c.base && c.classesConnues ? `Calculé : ${pl(c.gratuits, "gratuité")}, ${pl(c.payants, "payant")}` : "Calcul commencé"}</span><i>À terminer ›</i></button>`; }).join("")}${L.length && !L.some(g => J.trace(F(g))) ? '<p class="petit">Touche le groupe qui arrive à la caisse pour calculer ses gratuités.</p>' : ""}<div id="gl"></div>
-${b("nouveau", "Ajouter un groupe imprévu", "sec plein")}${b("f", "Bilan du jour", "sec plein", "bilan")}${horsLigne()}`;
+${b("nouveau", "Ajouter un groupe imprévu", "sec plein")}${b("f", "Bilan du jour", "sec plein", "bilan")}${histo.l.length ? b("f", "Historique des groupes", "sec plein", "historique") : ""}${horsLigne()}`;
   remplirListe(L, t);
 }
 function remplirListe(L, t) {
@@ -143,7 +159,7 @@ function ecranGroupe() {
   const g = groupe(), r = cur(), t = J.total(r);
   haut(esc(nom(g)), [g.extra ? "Imprévu" : hm(g.m), g.no ? "nº " + esc(g.no) : "Sans numéro"].join(" · "), b("liste", "‹ Liste", "pil"));
   const idf = g.extra ? `<div class="idf"><label>Nom du groupe<input type="text" data-i="xnom" autocomplete="off" maxlength="80" value="${esc(g.nom)}" placeholder="École, agence…"></label><label>Nº de réservation<input type="text" data-i="xno" autocomplete="off" inputmode="numeric" maxlength="7" value="${esc(g.no)}" placeholder="7 chiffres"></label></div>` : "";
-  const ruban = r.done ? `<div class="fait"><span><b>${r.done.n === null ? "Passé à une autre caisse" : "Passé à la caisse"}</b>${r.done.n === null ? "" : ` à ${hm(r.done.s)}, ${pl(r.done.n, "personne")}${r.done.n !== t ? ". Quantités changées depuis." : ""}`}</span>${b("remettre", "Annuler")}</div>` : r.abs ? `<div class="fait"><b>${r.abs === "an" ? "Réservation annulée" : "Groupe non présenté"}</b>${b("remettre", "Remettre")}</div>` : "";
+  const ruban = r.done ? `<div class="fait"><span><b>${r.done.n === null ? "Passé à une autre caisse" : "Passé à la caisse"}</b>${r.done.n === null ? "" : ` à ${hm(r.done.s)}, ${pl(r.done.n, "personne")}${r.done.n !== t ? ". Quantités changées depuis." : ""}`}</span>${b("remettre", r.done.n === null ? "Annuler" : "Rouvrir pour corriger")}</div>` : r.abs ? `<div class="fait"><b>${r.abs === "an" ? "Réservation annulée" : "Groupe non présenté"}</b>${b("remettre", "Remettre")}</div>` : "";
   const double = g.extra && g.no ? J.tous(S).find(x => x.id !== g.id && x.no === g.no) : null;
   const tete = avisHtml() + rubanJour() + ruban + idf + `<div id="double">${double ? doubleHtml(double) : ""}</div>`;
   const petits = petiteEnfance(nom(g)), avisPetits = petits ? `<p class="note"><b>Petite enfance : règle à confirmer.</b> Compte les éducateurs avec les adultes : ni guide, ni professeur gratuit.${r.type === "sc" || r.type === "to" ? " Choisis plutôt la catégorie Groupe standard." : ""}</p>` : "";
@@ -154,11 +170,12 @@ function ecranGroupe() {
   if (c.classesConnues && c.base) notes.push(...c.doutes.map(esc));
   const rang = ([k, l]) => { const aide = k === "cl" ? "« Combien de classes avez-vous, comme à l’école ? »" : k === "prof" ? r.prof && r.cl ? `${pl(c.profG, "gratuit")}${c.profA ? `, ${c.profA} compté${c.profA > 1 ? "s" : ""} adulte${c.profA > 1 ? "s" : ""}` : ""}` : "1 gratuit par classe" : { ai: "65 ans et plus", et: "18 ans et plus", en: r.type === "sc" ? "les élèves" : "", ad: petits ? "éducateurs, parents" : r.type === "sc" ? "parents, autres accompagnateurs" : "" }[k] || "";
     return `<div class="row" id="r-${k}"><div><h2>${l}</h2>${aide ? `<p>${aide}</p>` : ""}</div>${pas(k, boite(r, k)[k], l, 1)}</div>` + (k === "bb" && r.n.bb ? `<div class="row"><div><h2>Dîner en salle ou spectacle</h2><p>${r.frais ? "Frais de service : ils comptent comme payants" : "Sans frais : ils ne comptent pas"}</p></div><button class="sw" data-a="frais" role="switch" aria-checked="${r.frais}" aria-label="Dîner en salle ou spectacle"></button></div>` : ""); };
-  $("vue").innerHTML = tete + avisPetits + `<div class="ctx">${b("f", `<span>Catégorie</span><b>${c.T.nom}</b>`, "", "types")}${b("f", `<span>Autres musées du jour</span><b>${mus.length > 1 ? mus.length + " musées" : mus.length ? `${mus[0]}, ${r.vis[mus[0]] === "?" ? "ordre à préciser" : r.vis[mus[0]]}` : "Aucun"}</b>`, "", "musees")}</div>`
+  $("vue").innerHTML = tete + avisPetits + `<div class="ctx">${b("f", `<span>Catégorie, <u>changer</u></span><b>${c.T.nom}</b>`, "", "types")}${b("f", `<span>Autres musées du jour</span><b>${mus.length > 1 ? mus.length + " musées" : mus.length ? `${mus[0]}, ${r.vis[mus[0]] === "?" ? "ordre à préciser" : r.vis[mus[0]]}` : "Aucun"}</b>`, "", "musees")}</div>`
     + (av.length ? `<p class="xt"><b>XTRA</b> Prévu avant ici : ${av.join(", ")}</p>` : "")
-    + `<div class="sum"><strong>${pl(t, "personne")}</strong>${b("f", MICRO + "Dictée", "sec", "dictee")}</div>${zeroHtml()}`
-    + lignes(r).map(rang).join("")
-    + `<p class="cap">Toujours gratuits, à ne pas compter plus haut</p><div class="row" id="r-aut"><div><h2>Autochtones</h2><p>de tout âge</p></div>${pas("aut", r.aut, "Autochtones", 1)}</div>` + (c.T.hote ? `<div class="row"><div><h2>${c.T.hote[0]}</h2><p>${c.T.hote[1]}</p></div>${pas("hote", r.hote, c.T.hote[0])}</div>` : "")
+    + `<div class="sum"><strong>${pl(t && entier(r), "personne")} en tout</strong>${b("f", MICRO + "Dictée", "sec", "dictee")}</div>${zeroHtml()}`
+    + zone("Personnes payantes", "Entre ici seulement ceux qui paient. L’app retire elle-même la gratuité de groupe.") + lignes(r).filter(([k]) => PAYANTS.includes(k)).map(rang).join("")
+    + zone("Non payants", "Entre-les ici, sans les compter plus haut.") + lignes(r).filter(([k]) => !PAYANTS.includes(k)).map(rang).join("")
+    + `<div class="row" id="r-aut"><div><h2>Autochtones</h2><p>de tout âge</p></div>${pas("aut", r.aut, "Autochtones", 1)}</div>` + (c.T.hote ? `<div class="row"><div><h2>${c.T.hote[0]}</h2><p>${c.T.hote[1]}</p></div>${pas("hote", r.hote, c.T.hote[0])}</div>` : "")
     + `<div class="row"><div><h2>Chauffeur d’autobus</h2><p>seulement s’il entre</p></div>${pas("ch", r.ch, "Chauffeur d’autobus")}</div>` + (r.type === "bp" ? "" : `<div class="row"><div><h2>Accompagnateur</h2><p>d’une personne handicapée, 1 pour 1</p></div>${pas("acc", r.acc, "Accompagnateur d’une personne handicapée")}</div>`) + notes.map(n => `<p class="note">${n}</p>`).join("");
   // bas : le résultat et une seule prochaine étape
   const etape = !r.done && !r.tm ? "Commencer" : !c.classesConnues ? "Classes" : r.ok && !r.done ? "Terminer" : "Comparer", qui = AGES.filter(([k]) => c.retires[k]).map(([k, , m]) => pl(c.retires[k], m)).join(", ");
@@ -169,20 +186,55 @@ function ecranGroupe() {
 
 /* ---- Feuilles (panneaux du bas) ---- */
 const titre = (t, plus = "") => `<div class="hd"><h2>${t}</h2>${plus}${b("fermer", "Fermer")}</div>`;
+// Le même bilan à l'écran, dans les bilans précédents et dans le PDF
+function bilanHtml(x) { const c = B.chiffres(x), nomme = g => esc(g.nom || "Groupe sans nom");
+  return `<p class="lieu">${esc(lieuJour(x))}</p>` + [["Passages exigeants", g => g.x], ...B.SECTIONS].map(([l, f]) => { const L = x.l.filter(f); return `<div class="bl"><b>${L.length}</b><div><h3>${l}</h3><p>${L.map(nomme).join(", ") || "Aucun"}</p></div></div>`; }).join("")
+    + `<div class="tot"><span>À ta caisse</span><b>${pl(c.personnes, "personne")}</b></div>` + (c.chronos.length ? `<div class="tot"><span>Facturation, en moyenne</span><b>${duree(c.moyenne)}</b></div>${c.chronos.map((g, i) => `<div class="du"><span><b>${nomme(g)}</b>${pl(g.n, "personne")}${!i && c.chronos.length > 1 ? ", le plus long" : ""}</span><b>${duree(g.d)}</b></div>`).join("")}<p class="why">Un repère pour toi, sans objectif ni score.</p>` : "")
+    + `<p class="why">${RETARDS}</p>`; }
+// Une page installée sur l'iPhone ne peut ni imprimer ni télécharger seule : les deux boutons ouvrent la liste de l'iPhone, et la phrase dit quoi y toucher
+const pdfHtml = (id = "") => { const liste = !!navigator.canShare?.({ files: [new File(["%PDF"], "a.pdf", { type: "application/pdf" })] });
+  return `<div class="act duo"><p>${liste ? "Dans la liste de l’iPhone, touche <b>Imprimer</b> ou <b>Enregistrer dans Fichiers</b>." : "Le PDF se télécharge. Pour l’imprimer, ouvre-le."}${durees ? " Tes durées : seulement avec Télécharger." : ""}</p>${b("imprimer", "Imprimer", "go", id)}${b("telecharger", "Télécharger", "go", id)}</div>`; };
+const dureesHtml = () => `<div class="row"><div><h2>Télécharger avec mes durées</h2><p>Copie personnelle, pour toi. « Imprimer » ne les contient jamais.</p></div><button class="sw" data-a="durees" role="switch" aria-checked="${durees}" aria-label="Télécharger avec mes durées"></button></div>`;
+const RETARDS = `Retard : plus de ${RETARD} min entre l’heure du Master et le début de la facturation, pas l’heure d’arrivée. À confirmer.`;
+// durees : la partie personnelle (total à ta caisse, chronomètre). Absente du PDF sauf si on l'ajoute.
+function fichierPdf(x, durees) { const c = B.chiffres(x), dit = lieuJour(x), ligne = g => [g.m === null ? "" : hm(g.m), g.s === null ? "" : hm(g.s), g.nom || "Groupe sans nom", g.no, g.s === null ? "" : String(g.n), ...(durees ? [g.d ? duree(g.d) : ""] : [])];
+  const S = [["Passages exigeants", g => g.x], ...B.SECTIONS].map(([titre, f]) => ({ titre, lignes: x.l.filter(f).map(ligne) })).filter(s => s.lignes.length);
+  const octets = B.pdf({ titre: durees ? "Bilan du jour, copie personnelle" : "Bilan du jour", sous: dit, entetes: ["Prévu", "Facturé", "Groupe", "Réservation", "Personnes", ...(durees ? ["Durée"] : [])],
+    resume: [...S.map(s => [String(s.lignes.length), s.titre]), ...(durees ? [[String(c.personnes), c.personnes > 1 ? "Personnes à cette caisse" : "Personne à cette caisse"], ...(c.moyenne ? [[duree(c.moyenne), "Facturation, en moyenne"]] : [])] : [])],
+    sections: S, notes: [RETARDS, ...(x.l.some(g => g.x) ? ["Passage exigeant : noté pour le groupe, jamais pour une personne. Ces groupes sont aussi comptés dans les autres listes."] : []), "Seulement les groupes notés dans Risonatore, sur ce téléphone."], pied: (i, n) => `Risonatore. ${dit}. Page ${i} de ${n}` });
+  return new File([octets], `Bilan ${x.jour} ${x.musee}${durees ? " copie personnelle" : ""}.pdf`, { type: "application/pdf" }); }
+const bilanDe = id => id ? bilans.find(x => x.id === id) : B.relever(S, S.musee, heure());
+async function donnerPdf(x, durees) { const f = fichierPdf(x, durees);
+  if (navigator.canShare?.({ files: [f] })) { try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === "AbortError") return; } } // refermer la feuille de partage n'est pas une panne
+  const u = URL.createObjectURL(f), l = document.createElement("a"); l.href = u; l.download = f.name; l.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+
 const FEUILLES = {
   musee: () => titre("Ton musée") + MUSEES.map(m => b("musee", `<b>${m}</b>`, "opt", m, m === S.musee ? 'aria-current="true"' : "")).join("") + '<p class="petit">Chaque musée garde sa propre liste de passages.</p>',
   types: () => titre("Catégorie du groupe") + typesHtml(cur()),
   musees: () => { const r = cur(), av = avant(r); return titre("Autres musées aujourd’hui") + autres().map(m => `<div class="row"><div><h2>${m}</h2>${r.vis[m] === "?" ? '<p class="koi">Prévu, ordre à préciser</p>' : ""}</div><div class="seg" role="group" aria-label="${m}">${[["", "Non"], ["avant", "Avant"], ["après", "Après"]].map(([v, l]) => b("vis", l, "", `${m}|${v}`, `aria-pressed="${(r.vis[m] || "") === v}"`)).join("")}</div></div>`).join("")
     + `<div class="row"><div><h2>Le groupe se divise</h2><p>une partie seulement entre ici</p></div><button class="sw" data-a="divise" role="switch" aria-checked="${r.divise}" aria-label="Le groupe se divise"></button></div><p class="note">${av.length ? "<b>Produits XTRA à choisir dans Galaxy,</b> si le groupe a bien déjà visité un autre musée." : "<b>Pas de XTRA ici</b> tant qu’aucun musée n’a été visité avant."} Règle à confirmer.</p>`; },
   etat: id => { const g = J.tous(S).find(g => g.id === id), r = F(g), o = [];
+    if (r.done && r.done.n !== null) o.push(["rouvrir", "Rouvrir pour corriger", "Revient dans Attendus avec ses nombres, puis tu termines de nouveau"]);
+    o.push(["cat", r.type ? "Changer la catégorie" : "Choisir la catégorie", r.type ? `Maintenant : ${TYPES[r.type].nom}` : "Pas encore choisie"]);
     if (r.done || r.abs || r.tm) o.push(["at", "Remettre en attente", "Efface son passage, sa durée ou son absence"]);
+    if (r.done && r.done.n !== null) o.push(["exi", r.done.x ? "Retirer « Passage exigeant »" : "Passage exigeant", "Noté pour le groupe, dans l’historique"]);
     if (r.done?.d) o.push(["dur", "Effacer la durée", "Si le chronomètre a tourné trop longtemps"]);
     if (!r.done) o.push(["autre", "Passé à une autre caisse", "Un collègue l’a facturé"]);
     if (!r.done && r.abs !== "np") o.push(["np", "Non présenté", "Le groupe n’est jamais venu"]);
     if (!r.done && r.abs !== "an") o.push(["an", "Annulé", "La réservation a été annulée"]);
     if (g.extra) o.push(["enlever", "Enlever de la liste", "Ajouté par erreur"]);
     return titre(esc(nom(g))) + o.map(([k, x, y]) => b("vers", `<b>${x}</b><span>${y}</span>`, "opt", `${k}|${id}`)).join(""); },
-  neuf: () => titre("Commencer une nouvelle journée ?") + `<p class="petit">La liste et le bilan du ${jourDit(S.jour)} seront effacés de ce téléphone. On ne pourra pas revenir en arrière.</p><div class="act">${b("fermer", "Garder", "sec")}${b("neuf", "Effacer et commencer", "go")}</div>`,
+  historique: () => { const R = H.resumer(histo), score = { n: x => x.venus, t: x => x.tards, x: x => x.exigeants }[triH]; R.sort((p, q) => score(q) - score(p) || q.l.length - p.l.length || p.nom.localeCompare(q.nom, "fr"));
+    return titre("Historique des groupes") + `<p class="why">Tous les jours et tous les musées notés sur ce téléphone. Une seule visite ne montre pas une habitude.</p>`
+      + H.proches(histo, R).map(([p, q]) => `<div class="note"><b>Même groupe ?</b> ${esc(p.nom)} et ${esc(q.nom)}<div class="bt">${b("reunir", "Oui, réunir", "", `${p.cle}|${q.cle}`)}${b("differents", "Non", "", `${p.cle}|${q.cle}`)}</div></div>`).join("")
+      + `<div class="seg" style="margin:6px 16px 10px" role="group" aria-label="Ranger">${[["n", "Passages"], ["t", "Retards"], ["x", "Exigeants"]].map(([v, l]) => b("histri", l, "", v, `aria-pressed="${v === triH}"`)).join("")}</div>`
+      + (R.map(x => b("f", `<b>${esc(x.nom || "Groupe sans nom")}</b><span>${resume(x)}</span>`, "opt", `passages|${x.cle}`)).join("") || '<p class="petit">Rien encore. Chaque groupe terminé s’ajoutera ici.</p>')
+      + `<p class="why">Retard : plus de ${RETARD} min entre l’heure du Master et le début de la facturation. L’app ne connaît pas l’heure d’arrivée : un groupe à l’heure qui a attendu en file peut paraître en retard.</p>${R.length ? b("f", "Effacer tout l’historique", "txt plein", "oubli|*") : ""}`; },
+  passages: cle => { const x = H.resumer(histo).find(x => x.cle === cle); if (!x) return titre("Groupe effacé");
+    return titre(esc(x.nom)) + `<p class="why">${resume(x)}${x.noms.length > 1 ? `. Aussi écrit : ${x.noms.slice(1).map(esc).join(", ")}` : ""}</p>` + x.l.map(y => `<div class="du"><span><b>${jourDit(y.j)} ${y.j.slice(0, 4)}, ${esc(y.mu)}</b>${y.s === null ? "Non présenté" : `${y.m === null ? "Sans heure prévue" : `Prévu ${hm(y.m)}`}, facturé ${hm(y.s)}, ${pl(y.n, "personne")}${!y.vrai ? ". Noté un autre jour que celui du Master : pas compté dans les retards" : y.m !== null && y.s - y.m > RETARD ? `. <span class="koi">${retardDit(y.s - y.m)}</span>` : ""}`}</span>${y.x ? "<b>Exigeant</b>" : ""}</div>`).join("")
+      + `<div class="act">${b("f", "‹ Tous les groupes", "sec", "historique")}</div>${Object.keys(histo.alias).length && x.noms.length > 1 ? b("separer", "Séparer les noms réunis", "txt plein", cle) : ""}${b("f", "Effacer ce groupe de l’historique", "txt plein", `oubli|${cle}`)}`; },
+  oubli: c => titre(c === "*" ? "Effacer tout l’historique ?" : "Effacer ce groupe de l’historique ?") + `<p class="petit">Ses passages seront effacés de ce téléphone. On ne pourra pas revenir en arrière. La liste du jour et les bilans ne changent pas.</p><div class="act">${b("f", "Garder", "sec", "historique")}${b("oublier-histo", "Effacer", "go", c)}</div>`,
+  neuf: () => titre("Commencer une nouvelle journée ?") + `<p class="petit">La liste du ${jourDit(S.jour)} se vide. Son bilan reste sur ce téléphone, dans « Bilans précédents ». Tu peux aussi l’imprimer ou le télécharger tout de suite.</p>${Object.values(S.g).some(J.trace) ? b("f", "Imprimer ou télécharger le bilan", "sec plein", "bilan") : ""}<div class="act">${b("fermer", "Pas maintenant", "sec")}${b("neuf", "Commencer", "go")}</div>`,
   quitter: () => titre("Abandonner l’import ?") + `<p class="petit">Les pages lues seront oubliées. Ce qui est déjà passé à ta caisse est gardé.</p><div class="act">${b("fermer", "Continuer", "sec")}${b("abandonner", "Abandonner", "go")}</div>`,
   comparer: () => { const r = cur(), c = calc(r), x = avant(r).length, L = [];
     for (const [k, l] of PAR_AGE) if (c.payes[k]) L.push([k, c.payes[k], l, (k === "bb" ? "frais de service" : "payants") + (x && k !== "bb" ? ", XTRA" : "")]); else if (k === "bb" && r.n.bb && !r.frais) L.push(["bb", r.n.bb, l, "gratuits, à enregistrer quand même"]);
@@ -193,13 +245,15 @@ const FEUILLES = {
     if (r.ch) L.push(["ch", r.ch, "Gratuité chauffeur", "entrée gratuite"]);
     if (r.type !== "bp" && r.acc) L.push(["acc", r.acc, "Gratuité accompagnateur", "d’une personne handicapée"]);
     return titre("Pareil dans Galaxy ?") + L.map(([k, q, l, u]) => `<button class="l" data-a="coche" data-v="${k}" aria-pressed="${!!coches[k]}"><span class="q">${q}</span><span><b>${l}</b>${u}</span><i>${coches[k] ? "✓" : ""}</i></button>`).join("")
-      + `<div class="tot"><span>${c.T.nom}</span><b>${pl(L.reduce((s, l) => s + l[1], 0), "personne")}</b></div>` + (r.hote || r.ch || (r.type !== "bp" && r.acc) ? `<p class="why">Ailleurs dans l’app, le groupe compte ${pl(J.total(r), "personne")}, sans les guides, chauffeurs et accompagnateurs gratuits.</p>` : "") + (c.tarif ? "" : `<p class="note"><b>Tarif régulier.</b> Il faut ${c.T.seuil} payants pour le tarif de groupe.</p>`)
+      + `<div class="tot"><span>${c.T.nom}</span><b>${pl(L.reduce((s, l) => s + l[1], 0), "personne")}</b></div>` + (r.hote || r.ch || (r.type !== "bp" && r.acc) ? `<p class="why">Dans la liste et le bilan, le groupe compte ${pl(J.total(r), "personne")}, sans les guides, chauffeurs et accompagnateurs gratuits.</p>` : "") + (c.tarif ? "" : `<p class="note"><b>Tarif régulier.</b> Il faut ${c.T.seuil} payants pour le tarif de groupe.</p>`)
       + (x ? `<p class="note"><b>Produits XTRA ?</b> Prévu avant ici : ${avant(r).join(", ")}. Règle à confirmer.</p>` : "") + c.doutes.map(d => `<p class="why">${esc(d)}</p>`).join("")
       + (ecart ? '<div class="note" role="status"><b>Regarde d’abord :</b><ul><li>la catégorie du groupe</li><li>la quantité de chaque ligne</li><li>la ligne de gratuité</li></ul></div>' : "") + `<div class="act">${b("ecart", "Pas pareil", "sec")}${b("pareil", cur().done ? "C’est pareil" : "C’est pareil, continuer", "go")}</div>`; },
-  bilan: () => { const L = J.tous(S), f = (...k) => L.filter(g => k.includes(etat(g))), T = L.filter(g => F(g).done?.d).sort((p, q) => F(q).done.d - F(p).done.d), reste = f("attendu", "retard");
-    return titre("Bilan du jour") + [["Venus à l’heure", f("heure").filter(g => g.m !== null)], ["Imprévus ou sans heure", f("heure").filter(g => g.m === null)], ["Venus en retard", f("tard")], ["Passés à une autre caisse", f("autre")], ["Non présentés", f("np")], ["Annulés", f("an")], ["Encore attendus", f("attendu", "retard", "fact")]].map(([l, x]) => `<div class="bl"><b>${x.length}</b><div><h3>${l}</h3><p>${x.map(g => esc(nom(g))).join(", ") || "Aucun"}</p></div></div>`).join("")
-      + `<div class="tot"><span>À ta caisse</span><b>${pl(entres(L), "personne")}</b></div>` + (T.length ? `<div class="tot"><span>Facturation, en moyenne</span><b>${duree(Math.round(T.reduce((s, g) => s + F(g).done.d, 0) / T.length))}</b></div>${T.map((g, i) => `<div class="du"><span><b>${esc(nom(g))}</b>${pl(F(g).done.n, "personne")}${!i && T.length > 1 ? ", le plus long" : ""}</span><b>${duree(F(g).done.d)}</b></div>`).join("")}<p class="why">Un repère pour toi, sans objectif ni score.</p>` : "")
-      + `<p class="why">Retard : plus de ${RETARD} min après l’heure du Master, au début de la facturation. À confirmer.</p>` + (reste.length ? b("cloturer", reste.length > 1 ? `Marquer ces ${reste.length} groupes non présentés` : "Marquer ce groupe non présenté", "sec plein") : "") + b("f", "Effacer la journée", "txt plein", "neuf"); },
+  bilan: () => { const x = B.relever(S, S.musee, heure()), reste = x.l.filter(g => ["attendu", "retard"].includes(g.e));
+    return titre("Bilan du jour") + bilanHtml(x) + (reste.length ? b("cloturer", reste.length > 1 ? `Marquer ces ${reste.length} groupes non présentés` : "Marquer ce groupe non présenté", "sec plein") : "")
+      + dureesHtml() + (bilans.length ? b("f", "Bilans précédents", "sec plein", "bilans") : "") + b("f", "Commencer une nouvelle journée", "txt plein", "neuf") + pdfHtml(); },
+  bilans: () => titre("Bilans précédents") + (bilans.map(x => b("f", `<b>${esc(lieuJour(x))}</b><span>${pl(x.l.filter(g => g.s !== null).length, "groupe")}, ${pl(B.chiffres(x).personnes, "personne")}</span>`, "opt", `ancien|${x.id}`)).join("") || '<p class="petit">Aucun bilan gardé.</p>') + '<p class="why">Gardés sur ce téléphone seulement. Pour une archive durable, enregistre le PDF dans Fichiers.</p>',
+  ancien: id => { const x = bilans.find(x => x.id === id); return titre("Bilan") + bilanHtml(x) + dureesHtml() + b("f", "‹ Bilans précédents", "sec plein", "bilans") + b("f", "Effacer ce bilan", "txt plein", `oublibilan|${id}`) + pdfHtml(id); },
+  oublibilan: id => titre("Effacer ce bilan ?") + `<p class="petit">${esc(lieuJour(bilans.find(x => x.id === id)))}. Il sera effacé de ce téléphone, sans retour possible. Un PDF déjà enregistré ne change pas.</p><div class="act">${b("f", "Garder", "sec", `ancien|${id}`)}${b("oublibilan", "Effacer", "go", id)}</div>`,
   // l'iPhone ouvre son clavier sur le bas de l'écran : les boutons utiles sont donc en haut
   dictee: () => `<div class="hd dhd"><h2 class="vh">Dictée</h2>${b("fermer", "‹ Retour")}${b("remplir", "Remplir les cases", "go", "", 'id="remplir"')}</div><div style="padding:0 16px"><textarea id="dit" data-i="dit" enterkeyhint="done" aria-label="Ce que tu dictes" placeholder="${cur().type === "sc" ? "50 élèves, 3 professeurs, 2 classes" : "2 aînés, 10 adultes, 15 enfants"}">${esc(dit)}</textarea></div><div class="aide"><p id="aide" aria-live="polite">${aideDit()}</p><span id="zero">${zeroCourt()}</span></div><div id="compris" aria-live="polite">${comprisHtml()}</div>`
 };
@@ -255,27 +309,29 @@ const corr = (cle, c) => { S.imp.corr[cle] = { ...S.imp.corr[cle], ...c }; };
 
 const A = {
   f: v => { const [n, x] = v.split("|"); pave = null; if (n === "dictee") { dit = ""; choisis = {}; gardee = false; } if (n === "comparer") ecart = false; dessiner(); ouvrir(n, x); },
+  f: v => { const [n, x] = v.split("|"); pave = null; if (n === "dictee") { dit = ""; choisis = {}; } if (n === "comparer") ecart = false; if (n === "bilan" || n === "ancien") durees = false; dessiner(); ouvrir(n, x); },
   fermer, avis: () => { avis = ""; dessiner(); },
   musee: m => { S.musee = m; S.cur = null; retour = null; fermer(); dessiner(); },
   onglet: v => { S.onglet = v; retour = null; if (!echec) avis = ""; if (v === "master") echec = false; dessiner(); },
   sortir: id => { const g = J.tous(S).find(g => g.id === id), tout = JSON.stringify(S); if (g.extra) S.x = S.x.filter(x => x.id !== id); else { const h = S.groupes.find(x => x.id === id), v = J.visite(h, S.musee); h.visites = h.visites.filter(x => x !== v); if (!h.visites.length) S.groupes = S.groupes.filter(x => x !== h); } delete S.g[`${S.musee}|${id}`]; retour = { txt: `${nom(g)} : retiré de la liste`, tout }; dessiner(); }, liste: () => { avis = ""; retour = null; versListe(); dessiner(); },
-  neuf: () => { const { imp, src, ph } = S, garde = lecture() || pdfEtat; S = J.neuve(S.musee); if (garde) Object.assign(S, { imp, src, ph, onglet: "master" }); else file = []; retour = null; cherche = ""; filtre = "at"; fermer(); dessiner(); },
+  neuf: () => { const { imp, src, ph } = S, garde = lecture() || pdfEtat, tout = JSON.stringify(S), bil = bilans, plein = S.groupes.length || S.x.length; if (!mettreDeCote()) { fermer(); return dessiner(); } S = J.neuve(S.musee); if (garde) Object.assign(S, { imp, src, ph, onglet: "master" }); else file = []; retour = plein && !garde ? { txt: "Nouvelle journée commencée", tout, bil } : null; cherche = ""; filtre = "at"; fermer(); dessiner(); },
   fichier: v => { const i = $(v); i.value = ""; i.click(); },
   "retirer-page": i => { S.imp.pages.splice(+i, 1); dessiner(); }, oublier: n => { file = file.filter(f => f.no !== +n); dessiner(); },
   "quitter-import": () => ouvrir("quitter"), abandonner: () => { importNo++; lecteur.abandonner(); file = []; pdfEtat = null; S.imp = null; S.ph = "debut"; S.onglet = "master"; fermer(); dessiner(); },
   relire: () => { ouverte = null; S.ph = "relire"; file = []; lecteur.ranger(); dessiner(); }, "remettre-retires": () => { for (const c of Object.values(S.imp.corr)) delete c.retire; dessiner(); }, pages: () => { S.ph = "pages"; dessiner(); },
   ouvrir: c => { ouverte = ouverte === c ? "" : c; dessiner(); }, juste: c => { corr(c, { vu: true }); ouverte = null; dessiner(); }, retirer: c => { corr(c, { retire: true }); ouverte = null; dessiner(); },
   installer: () => { const c = jourCible(); if (c === S.jour) poserMaster(); else A["autre-jour"](c); },
-  "autre-jour": iso => { const { imp, src, ph } = S, avant = JSON.stringify({ ...S, imp: null, ph: "jour", cur: null }); S = { ...J.neuve(S.musee, iso), imp, src, ph }; fermer(); poserMaster(avant); }, "meme-jour": () => { S.imp = null; fermer(); versListe(); avis = `Import laissé de côté : la liste du ${jourDit(S.jour)} est intacte.`; dessiner(); },
+  "autre-jour": iso => { const { imp, src, ph } = S, avant = JSON.stringify({ ...S, imp: null, ph: "jour", cur: null }), bil = bilans; fermer(); if (!mettreDeCote()) return dessiner(); S = { ...J.neuve(S.musee, iso), imp, src, ph }; poserMaster(avant); if (retour) retour.bil = bil; }, "meme-jour": () => { S.imp = null; fermer(); versListe(); avis = `Import laissé de côté : la liste du ${jourDit(S.jour)} est intacte.`; dessiner(); },
   tri: v => { S.tri = v; dessiner(); }, filtre: v => { filtre = v === "tous" ? "" : v; remplirListe(J.tous(S).sort((p, q) => (p.m ?? 1e4) - (q.m ?? 1e4)), heure()); },
   groupe: id => { avis = ""; S.cur = id; coches = {}; retour = null; dessiner(); },
   nouveau: () => { avis = ""; let n = Date.now(); while (S.x.some(x => x.id === "x" + n)) n++; const id = "x" + n; S.x.push({ id, nom: "", no: "", musee: S.musee }); S.cur = id; S.onglet = "calc"; coches = {}; retour = null; dessiner(); },
-  annuler: () => { if (retour.tout) { const ici = page(); S = JSON.parse(retour.tout); S.onglet = ici; retour = null; avis = ""; return dessiner(); } if (retour.x) S.x.push(retour.x); for (const [k, r] of retour.l) S.g[k] = r; retour = null; dessiner(); },
-  remettre: () => { const r = cur(); if (r.done && r.done.n !== null) r.tm = { acc: r.done.d || 0, run: null, s: r.done.s }; Object.assign(r, { done: null, abs: "", ok: false }); dessiner(); }, // l'heure d'arrivée reste
-  type: k => { const r = cur(); if (r.type !== k) { r.main = true;
+  annuler: () => { if (retour.tout) { const ici = page(); S = JSON.parse(retour.tout); if (retour.bil) { bilans = retour.bil; B.garder(localStorage, bilans); } S.onglet = ici; retour = null; avis = ""; return dessiner(); } if (retour.x) S.x.push(retour.x); for (const [k, r] of retour.l) S.g[k] = r; retour = null; dessiner(); },
+  remettre: () => { const r = cur(); if (r.done && r.done.n !== null) r.tm = { acc: r.done.d || 0, run: null, s: r.done.s, x: r.done.x }; Object.assign(r, { done: null, abs: "", ok: false }); dessiner(); }, // l'heure d'arrivée reste
+  type: k => { const r = cur(); if (r.type !== k) { r.main = true; const de = r.type, res = () => { const c = calc(r); return !c.classesConnues ? "entre le nombre de classes" : !c.base ? "" : c.tarif ? pl(c.gratuits, "gratuité") : "pas de tarif de groupe"; }, vieux = de && J.total(r) ? res() : ""; avis = "";
       if (r.type === "sc" && r.prof) { avis = `${pl(r.prof, "professeur")} : maintenant compté${r.prof > 1 ? "s" : ""} avec les adultes.`; r.n.ad = Math.min(999, r.n.ad + r.prof); }
       else if (r.hote && !(r.type === "to" && r.hote === 1)) avis = `${pl(r.hote, TYPES[r.type].hote[2])} : ajoute-les à la main s’ils entrent.`;
-      r.prof = r.cl = 0; r.type = k; r.hote = k === "to" ? 1 : 0; if (r.tm || J.total(r)) change(); } fermer(); const vierge = r.tm && !J.total(r); dessiner(); if (vierge) pavePour(premiere(r)); },
+      r.prof = r.cl = 0; r.type = k; r.hote = k === "to" ? 1 : 0; if (vieux) { const neuf = res(); avis = `${TYPES[de].nom} devient ${TYPES[k].nom}${neuf ? ` : ${neuf}${neuf === vieux ? ", comme avant" : `. Avant : ${vieux}`}` : ""}.${avis ? " " + avis : ""}${r.done ? " Le groupe est déjà passé : corrige aussi dans Galaxy." : ""}`; }
+      if (r.tm || J.total(r)) change(); } fermer(); const vierge = r.tm && !J.total(r); dessiner(); if (vierge) pavePour(premiere(r)); },
   vis: v => { const [m, x] = v.split("|"), r = cur(); if (x) r.vis[m] = x; else delete r.vis[m]; r.ok = false; r.main = true; dessiner(); }, divise: () => { const r = cur(); r.divise = !r.divise; r.ok = false; r.main = true; dessiner(); },
   moins: k => { const o = boite(cur(), k); if (!o[k]) return; o[k]--; change(); premier = true; dessiner(); }, plus: k => { const o = boite(cur(), k); o[k] = Math.min(999, o[k] + 1); change(); premier = true; dessiner(); },
   frais: () => { cur().frais = !cur().frais; change(); dessiner(); }, effacer: () => { const r = cur(), garde = JSON.stringify(Object.fromEntries(QTES.map(k => [k, r[k]]))); Object.assign(r, { n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0 }, prof: 0, cl: 0, aut: 0, ch: 0, acc: 0, hote: r.type === "to" ? 1 : 0, frais: false }); pave = null; change(); zero = { id: S.cur, garde }; dessiner(); dessinerFeuille(); },
@@ -290,10 +346,14 @@ const A = {
     else { o[pave] = x === "⌫" ? Math.floor(o[pave] / 10) : premier ? +x : o[pave] > 99 ? o[pave] : o[pave] * 10 + +x; premier = false; change(); } dessiner(); },
   pause: () => { const t = cur().tm; t.run ? J.arreter(t) : demarrer(); dessiner(); },
   etape: e => { const r = cur(); if (e === "Commencer") { demarrer(); J.total(r) ? dessiner() : pavePour(premiere(r)); } else if (e === "Classes") pavePour("cl"); else if (e === "Comparer") A.f("comparer");
-    else { const t = r.tm; const avantFin = { ...t }; J.arreter(t); marquer(S.cur, { s: t.s, m: maintenant(), n: J.total(r), d: Math.max(1, t.acc) }, "", "passé à la caisse"); retour.l[0][1].tm = avantFin; avis = ""; { const g = groupe(), c = calc(r); retour.fin = { nom: nom(g), d: r.done.d, quoi: `${pl(r.done.n, "personne")}${c.classesConnues ? `, ${pl(c.gratuits, "gratuité")}${c.profG ? ` et ${c.profG > 1 ? `${c.profG} professeurs gratuits` : "1 professeur gratuit"}` : ""}` : ""}. Rien d’autre à faire : le groupe est rangé dans « Passés ».` }; } versListe(); dessiner(); } },
+    else { const t = r.tm; const avantFin = { ...t }; J.arreter(t); marquer(S.cur, { s: t.s, m: maintenant(), n: J.total(r), d: Math.max(1, t.acc), ...(t.x ? { x: true } : {}) }, "", "passé à la caisse"); retour.l[0][1].tm = avantFin; avis = ""; { const g = groupe(), c = calc(r); retour.fin = { id: g.id, nom: nom(g), d: r.done.d, quoi: `${pl(r.done.n, "personne")}${c.classesConnues ? `, ${pl(c.gratuits, "gratuité")}${c.profG ? ` et ${c.profG > 1 ? `${c.profG} professeurs gratuits` : "1 professeur gratuit"}` : ""}` : ""}. Rien d’autre à faire : le groupe est rangé dans « Passés ».` }; } versListe(); dessiner(); } },
+  exigeant: id => { const d = F(J.tous(S).find(g => g.id === id)).done; d.x = !d.x; dessiner(); },
+  histri: v => { triH = v; dessinerFeuille(); }, reunir: v => { H.reunir(histo, ...v.split("|")); garder(true); dessinerFeuille(); }, differents: v => { H.differents(histo, ...v.split("|")); garder(true); dessinerFeuille(); }, separer: c => { H.separer(histo, c); garder(true); ouvrir("historique"); },
+  imprimer: id => donnerPdf(bilanDe(id), false), telecharger: id => donnerPdf(bilanDe(id), durees), durees: () => { durees = !durees; dessinerFeuille(); }, oublibilan: id => { bilans = bilans.filter(x => x.id !== id); B.garder(localStorage, bilans); ouvrir("bilans"); },
+  "oublier-histo": c => { if (c === "*") { histo = H.neuf(); } else H.effacer(histo, c); H.oublier(histo, S); garder(true); ouvrir("historique"); },
   suivant: () => { retour = null; dessiner(); }, coche: k => { coches[k] = !coches[k]; dessinerFeuille(); }, ecart: () => { ecart = true; dessinerFeuille(); $("feuille").scrollTop = 1e6; },
   pareil: () => { const r = cur(); fermer(); if (r.done) { r.done = { ...r.done, m: r.done.m ?? maintenant(), s: r.done.s ?? maintenant(), n: J.total(r) }; versListe(); } else r.ok = true; dessiner(); },
-  vers: v => { const [k, id] = v.split("|"); fermer(); if (k === "enlever") { const x = S.x.find(x => x.id === id), cle = `${S.musee}|${id}`; retour = { txt: `${nom(x)} : enlevé de la liste`, x, l: [[cle, S.g[cle]]] }; S.x = S.x.filter(y => y !== x); delete S.g[cle]; } else if (k === "dur") delete F(J.tous(S).find(g => g.id === id)).done.d; else marquer(id, k === "autre" ? { s: maintenant(), m: maintenant(), n: null } : null, k === "np" || k === "an" ? k : "", { at: "de nouveau attendu", autre: "passé à une autre caisse", np: "non présenté", an: "annulé" }[k]); dessiner(); },
+  vers: v => { const [k, id] = v.split("|"); fermer(); if (k === "cat" || k === "rouvrir") { A.groupe(id); return k === "cat" ? cur().type && ouvrir("types") : A.remettre(); } if (k === "enlever") { const x = S.x.find(x => x.id === id), cle = `${S.musee}|${id}`; retour = { txt: `${nom(x)} : enlevé de la liste`, x, l: [[cle, S.g[cle]]] }; S.x = S.x.filter(y => y !== x); delete S.g[cle]; } else if (k === "exi") { const d = F(J.tous(S).find(g => g.id === id)).done; d.x = !d.x; } else if (k === "dur") delete F(J.tous(S).find(g => g.id === id)).done.d; else marquer(id, k === "autre" ? { s: maintenant(), m: maintenant(), n: null } : null, k === "np" || k === "an" ? k : "", { at: "de nouveau attendu", autre: "passé à une autre caisse", np: "non présenté", an: "annulé" }[k]); dessiner(); },
   cloturer: () => { const L = J.tous(S).filter(g => ["attendu", "retard"].includes(etat(g))); retour = { txt: `${pl(L.length, "groupe")} : non présenté${L.length > 1 ? "s" : ""}`, l: L.map(g => [`${S.musee}|${g.id}`, { ...F(g) }]) }; for (const g of L) F(g).abs = "np"; fermer(); dessiner(); $("vue").scrollTop = 0; },
   choix: v => { const i = v.lastIndexOf("|"); const x = v.slice(i + 1); choisis[v.slice(0, i)] = /^\d+$/.test(x) ? +x : x; dessinerFeuille(); },
   remplir: () => { const { q, reste, choix, frais, partis } = lireDit(), r = cur(); if (reste.length) { $("dit").blur(); $("compris").querySelector(".question")?.scrollIntoView({ block: "center" }); return; }
