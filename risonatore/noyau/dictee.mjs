@@ -5,7 +5,7 @@ const U = { zero: 0, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 
 const D = { vingt: 20, vingts: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60, septante: 70, huitante: 80, nonante: 90 };
 const NOMS = { ad: "adultes", ai: "aînés", et: "étudiants", en: "enfants", bb: "enfants de moins de 5 ans", prof: "professeurs", cl: "classes", hote: "accompagnateurs ou guides", aut: "autochtones", acc: "accompagnateurs de personnes handicapées", ch: "chauffeurs" };
 const MOTS = [[/^adultes?$|^parents?$/, "ad"], [/^aine?e?s?$|^seniors?$|^retraite?e?s?$/, "ai"], [/^etudiante?s?$/, "et"], [/^enfants?$|^eleves?$|^jeunes?$|^ados?$|^adolescente?s?$|^ecolier?e?s?$/, "en"],
-  [/^petits?$|^bebes?$|^poupons?$|^bambins?$/, "bb"], [/^profs?$|^professeure?s?$|^enseignante?s?$/, "prof"], [/^classes?$/, "cl"], [/^guides?$/, "guide"], [/^accph$/, "accph"], [/^autochtones?$/, "aut"], [/^accompagnat(eur|rice)s?$|^accompagnante?s?$/, "acc"], [/^chauffeure?s?$|^conduct(eur|rice)s?$/, "ch"]];
+  [/^petits?$|^bebes?$|^poupons?$|^bambins?$/, "bb"], [/^profs?$|^professeure?s?$|^enseignante?s?$/, "prof"], [/^classes?$/, "cl"], [/^guides?$/, "guide"], [/^accph$/, "accph"], [/^autochtones?$/, "aut"], [/^educat(eur|rice)s?$/, "educ"], [/^accompagnat(eur|rice)s?$|^accompagnante?s?$/, "acc"], [/^chauffeure?s?$|^conduct(eur|rice)s?$/, "ch"]];
 
 // Mots qui changent le sens des nombres : « 25 chacune », « 3 de plus », « y compris 2 »... On ne calcule pas, on demande les totaux.
 const PIEGE = /\b(chacune?s?|chaque|par (classe|groupe|autobus|bus)|(de|en) plus|plus de|moins|r?ajoute[rsz]?|enleve[rsz]?|retire[rsz]?|encore|absente?s?|manquante?s?|manque(nt)?|incluant|inclue?s?|inclut|compris|comprenant|dont|parmi|sauf|excepte|sans compter|pas(?! (de|d)\b)|double|moitie|environ|presque|a peu pres|entre|peut etre|ou)\b/;
@@ -180,6 +180,7 @@ function analyser(texte, type) {
   const cle = c => { // où ranger chaque mot selon la catégorie du groupe
     if (c === "accph") return type === "bp" ? "hote" : "acc";
     if (c === "guide" || c === "acc") return (type === "to" && c === "guide") || (type === "bp" && c === "acc") ? "hote" : c === "acc" ? "ad" : null;
+    if (c === "educ") return "ad";
     if (c === "prof") return type === "sc" ? "prof" : "ad";
     if (c === "cl") return type === "sc" ? "cl" : null;
     return c;

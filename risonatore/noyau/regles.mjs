@@ -43,10 +43,13 @@ export function calculer({ type, n, prof = 0, cl = 0, hote = 0, aut = 0, frais =
 }
 
 const nu = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// Éducateurs des tout-petits : leur règle est à vérifier par Saheb. En attendant, ce sont des adultes, ni guides ni professeurs.
+export const petiteEnfance = nom => /\bcpe\b|petite enfance|garderie/.test(nu(nom));
 /* Catégorie d'après le nom. « sur » : mot clair ; sinon la personne choisit, « pistes » d'abord. */
 export function deviner(nom) {
-  const t = nu(nom), to = /\bvoyages?\b|\btours?\b|tourist|\btravel/.test(t), sc = /\becoles?\b|\bcolleges?\b|\bschools?\b|\bcegep\b|universit|scolaire/.test(t), peutEtre = /academi|classe/.test(t), camp = /\bcamps?\b|\bcdj\b/.test(t), garde = /\bcpe\b|petite enfance|garderie|service de garde/.test(t);
+  const t = nu(nom), to = /\bvoyages?\b|\btours?\b|tourist|\btravel/.test(t), sc = /\becoles?\b|\bcolleges?\b|\bschools?\b|\bcegep\b|universit|scolaire/.test(t), peutEtre = /academi|classe/.test(t), camp = /\bcamps?\b|\bcdj\b/.test(t), garde = petiteEnfance(nom) || /service de garde/.test(t);
   if (/residence|habitation|chsld|(troisieme|3e|3eme|bel) age|\baine?e?s\b/.test(t)) return { type: null, sur: false, pistes: ["st"] };
+  if (petiteEnfance(nom) && !camp) return { type: null, sur: false, pistes: ["st"] };
   if (to && !sc && !camp && !garde) return { type: "to", sur: true, pistes: ["to"] };
   if (sc && !to && !camp && !garde) return { type: "sc", sur: true, pistes: ["sc"] };
   return { type: null, sur: false, pistes: [...(camp ? ["cj", "cv"] : []), ...(to ? ["to"] : []), ...(sc || garde || peutEtre ? ["sc"] : []), ...(garde ? ["st"] : [])] };

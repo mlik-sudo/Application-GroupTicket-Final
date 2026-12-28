@@ -1,5 +1,5 @@
 /* RISONATORE : l'écran. Les règles sont dans noyau/, la lecture du Master dans lecture/. Rien ne quitte l'appareil. */
-import { MUSEES, RETARD, AGES, PAR_AGE, TYPES, calculer } from "./noyau/regles.mjs";
+import { MUSEES, RETARD, AGES, PAR_AGE, TYPES, calculer, petiteEnfance } from "./noyau/regles.mjs";
 import { comprendre } from "./noyau/dictee.mjs";
 import * as J from "./noyau/journee.mjs";
 import { assembler } from "./lecture/lire-master.mjs";
@@ -145,14 +145,15 @@ function ecranGroupe() {
   const ruban = r.done ? `<div class="fait"><span><b>${r.done.n === null ? "Passé à une autre caisse" : "Passé à la caisse"}</b>${r.done.n === null ? "" : ` à ${hm(r.done.m)}, ${pl(r.done.n, "personne")}${r.done.n !== t ? ". Quantités changées depuis." : ""}`}</span>${b("remettre", "Annuler")}</div>` : r.abs ? `<div class="fait"><b>${r.abs === "an" ? "Réservation annulée" : "Groupe non présenté"}</b>${b("remettre", "Remettre")}</div>` : "";
   const double = g.extra && g.no ? J.tous(S).find(x => x.id !== g.id && x.no === g.no) : null;
   const tete = avisHtml() + rubanJour() + ruban + idf + `<div id="double">${double ? doubleHtml(double) : ""}</div>`;
-  if (!r.type) { $("vue").innerHTML = tete + `<h2 class="ask">${r.pistes?.includes("cv") ? "Camp de jour : de la Ville ou non ?" : "Quelle catégorie de groupe ?"}</h2>${typesHtml(r)}`; return; }
+  const petits = petiteEnfance(nom(g)), avisPetits = petits ? `<p class="note"><b>Petite enfance : règle à confirmer.</b> Compte les éducateurs avec les adultes : ni guide, ni professeur gratuit.${r.type === "sc" || r.type === "to" ? " Choisis plutôt la catégorie Groupe standard." : ""}</p>` : "";
+  if (!r.type) { $("vue").innerHTML = tete + avisPetits + `<h2 class="ask">${r.pistes?.includes("cv") ? "Camp de jour : de la Ville ou non ?" : "Quelle catégorie de groupe ?"}</h2>${typesHtml(r)}`; return; }
   const c = calc(r), av = avant(r), mus = autres().filter(m => r.vis[m]);
   const notes = [];
   if (c.classesConnues && c.base && !c.tarif) notes.push(`<b>${pl(c.base, "payant")}, il en faut ${c.T.seuil}.</b> Le tarif de groupe ne s’applique pas.`);
   if (c.classesConnues && c.base) notes.push(...c.doutes.map(esc));
-  const rang = ([k, l]) => { const aide = k === "cl" ? "« Combien de classes avez-vous, comme à l’école ? »" : k === "prof" ? r.prof && r.cl ? `${pl(c.profG, "gratuit")}${c.profA ? `, ${c.profA} compté${c.profA > 1 ? "s" : ""} adulte${c.profA > 1 ? "s" : ""}` : ""}` : "1 gratuit par classe" : { ai: "65 ans et plus", et: "18 ans et plus", en: r.type === "sc" ? "les élèves" : "", ad: r.type === "sc" ? "parents, autres accompagnateurs" : "" }[k] || "";
+  const rang = ([k, l]) => { const aide = k === "cl" ? "« Combien de classes avez-vous, comme à l’école ? »" : k === "prof" ? r.prof && r.cl ? `${pl(c.profG, "gratuit")}${c.profA ? `, ${c.profA} compté${c.profA > 1 ? "s" : ""} adulte${c.profA > 1 ? "s" : ""}` : ""}` : "1 gratuit par classe" : { ai: "65 ans et plus", et: "18 ans et plus", en: r.type === "sc" ? "les élèves" : "", ad: petits ? "éducateurs, parents" : r.type === "sc" ? "parents, autres accompagnateurs" : "" }[k] || "";
     return `<div class="row" id="r-${k}"><div><h2>${l}</h2>${aide ? `<p>${aide}</p>` : ""}</div>${pas(k, boite(r, k)[k], l, 1)}</div>` + (k === "bb" && r.n.bb ? `<div class="row"><div><h2>Dîner en salle ou spectacle</h2><p>${r.frais ? "Frais de service : ils comptent comme payants" : "Sans frais : ils ne comptent pas"}</p></div><button class="sw" data-a="frais" role="switch" aria-checked="${r.frais}" aria-label="Dîner en salle ou spectacle"></button></div>` : ""); };
-  $("vue").innerHTML = tete + `<div class="ctx">${b("f", `<span>Catégorie</span><b>${c.T.nom}</b>`, "", "types")}${b("f", `<span>Autres musées du jour</span><b>${mus.length > 1 ? mus.length + " musées" : mus.length ? `${mus[0]}, ${r.vis[mus[0]] === "?" ? "ordre à préciser" : r.vis[mus[0]]}` : "Aucun"}</b>`, "", "musees")}</div>`
+  $("vue").innerHTML = tete + avisPetits + `<div class="ctx">${b("f", `<span>Catégorie</span><b>${c.T.nom}</b>`, "", "types")}${b("f", `<span>Autres musées du jour</span><b>${mus.length > 1 ? mus.length + " musées" : mus.length ? `${mus[0]}, ${r.vis[mus[0]] === "?" ? "ordre à préciser" : r.vis[mus[0]]}` : "Aucun"}</b>`, "", "musees")}</div>`
     + (av.length ? `<p class="xt"><b>XTRA</b> Prévu avant ici : ${av.join(", ")}</p>` : "")
     + `<div class="sum"><strong>${pl(t, "personne")}</strong>${b("f", MICRO + "Dictée", "sec", "dictee")}</div>${zeroHtml()}`
     + lignes(r).map(rang).join("")

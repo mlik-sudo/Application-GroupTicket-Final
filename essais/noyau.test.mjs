@@ -124,3 +124,6 @@ test("dictée : l'ordre fixe propose, sans décider", () => {
   assert.deepEqual(p("9 zut, 31 adultes, 6 étudiants"), [[9, ["ai"]]]); assert.deepEqual(p("9 aînés, 31 adultes, 14 enfants, 3 zut"), [[3, ["bb"]]]); assert.deepEqual(p("31 adultes, 6 zut, 3 enfants de moins de 5 ans"), [[6, ["et", "en"]]]);
   assert.deepEqual(p("9, 31 adultes"), [[9, ["ai"]]]); assert.deepEqual(p("9 zut"), [[9, []]]); assert.deepEqual(p("14 enfants, 3 zut, 31 adultes"), [[3, []]]); assert.deepEqual(dit("9 zut, 31 adultes").q, { ad: 31 });
   assert.deepEqual(dit("9 adultes, 31 aînés").q, { ad: 9, ai: 31 }); assert.deepEqual(dit("9 aînés, 14 enfants").inconnus, []); });
+test("petite enfance : standard en premier, éducateurs avec les adultes", () => {
+  for (const n of ["CPE La Coccinelle", "Centre de la petite enfance Les Petits Tours", "Garderie Voyage", "CPE de l’école verte"]) assert.deepEqual(deviner(n), { type: null, sur: false, pistes: ["st"] }, n);
+  assert.deepEqual(deviner("Service de garde École du Lac").pistes, ["sc", "st"]); const r = dit("4 éducatrices, 20 enfants de moins de 5 ans", "st"); assert.deepEqual(r.q, { ad: 4, bb: 20 }); assert.match(r.alertes[0], /avec les adultes/); });
