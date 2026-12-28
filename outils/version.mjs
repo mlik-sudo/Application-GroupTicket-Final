@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 const R = new URL("../risonatore/", import.meta.url), lire = f => readFileSync(new URL(f, R));
-const LOURDS = /\.(wasm|onnx)$|alphabet\.json$|^sw\.js$|LICENSE|licences\//; // le lecteur de photos a sa propre réserve (lecture/lecteur.mjs)
+const LOURDS = /\.(wasm|onnx)$|alphabet\.json$|^sw\.js$|LICENSE|licences\/|^bassin\/(decor|modeles)\//; // le lecteur de photos et le décor du bassin ont leur propre réserve (lecture/lecteur.mjs, bassin/reserve.mjs)
 const F = readdirSync(R, { recursive: true, withFileTypes: true }).filter(d => d.isFile()).map(d => (d.parentPath + "/" + d.name).slice(R.pathname.length).replace(/^\//, "")).filter(f => !LOURDS.test(f)).sort();
 const avant = lire("sw.js").toString(), liste = F.map(f => f === "index.html" ? "./" : f), h = createHash("sha256");
 for (const f of F) h.update(f).update(lire(f));

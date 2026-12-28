@@ -1,5 +1,5 @@
 /* JOURNÉE. Les groupes attendus, ce qui s'est passé à la caisse, et la sauvegarde sur l'appareil.
-   Gardé : numéro, nom, musées et heures du Master, catégorie, quantités, heures de passage. Jamais de coordonnées ni de document. */
+   Gardé : numéro, nom, musées, heures et repas du Master, catégorie, quantités, heures de passage. Jamais de coordonnées ni de document. */
 import { MUSEES, RETARD, TYPES, deviner } from "./regles.mjs";
 
 export const VERSION = 1, CLE = "risonatore-journee";
@@ -10,8 +10,11 @@ export const neuve = (musee = null, jour = isoJour()) => ({ v: VERSION, jour, mu
 const minutes = h => { const m = /^(\d{1,2}):(\d\d)$/.exec(h || ""); return m ? +m[1] * 60 + +m[2] : null; };
 export const isoMaster = j => { const m = /^(\d{1,2})-(\d\d)-(20\d\d)$/.exec(j || ""); return m ? `${m[3]}-${m[2]}-${m[1].padStart(2, "0")}` : null; };
 
+// Salle de dîner ou de boîte à lunch, d'après la colonne « Ressource » : « Bio_Dîn_Poly B1 », « PLA_Dîner P14 Boîte à Lunch », « Dîner | Salle B5 »
+const mots = a => `${a.ressource || ""} ${a.activite || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const estRepas = a => a.repas ?? /(^|[^a-z])d[il1]n(er)?([^a-z]|$)|lunch|repas/.test(mots(a)), estAccueil = a => a.accueil ?? /accueil/.test(mots(a)); // l'accueil précède la visite ou le spectacle
 /* Ne garde d'une page lue que l'utile : notes, contact et nombre prévu disparaissent ici. */
-export const alleger = p => ({ numero: p.numero, total: p.total, totaux: p.totaux, morceaux: p.morceaux.map(m => ({ no: m.no, nom: m.nom, notes: [], douteux: m.douteux, activites: m.activites.map(({ date, heure, site, douteux }) => ({ date, heure, site, douteux })) })) });
+export const alleger = p => ({ numero: p.numero, total: p.total, totaux: p.totaux, morceaux: p.morceaux.map(m => ({ no: m.no, nom: m.nom, notes: [], douteux: m.douteux, activites: m.activites.map(a => ({ date: a.date, heure: a.heure, site: a.site, douteux: a.douteux, ...(estRepas(a) ? { repas: true } : {}), ...(estAccueil(a) ? { accueil: true } : {}) })) })) });
 
 /* r : sortie d'assembler(). corr : corrections faites à la relecture, par clé de fiche. */
 export function groupesDuMaster(r, corr = {}) {
@@ -27,7 +30,9 @@ export function groupesDuMaster(r, corr = {}) {
     }
     if (!visites.size && ailleurs) return [];
     if (!visites.size) visites.set(null, { site: null, m: null, flou: true });
-    const g = { cle, page: f.page, no: f.no, nom: f.nom || "", visites: [...visites.values()], doute: f.douteux.filter(d => d === "no" || d === "nom") }, c = corr[cle];
+    // tout ce que le groupe fait ce jour-là, pour estimer sa sortie ; une heure mal lue n'y entre pas
+    const suite = f.activites.filter(a => (!a.date || a.date === r.jour) && !a.douteux.includes("heure") && minutes(a.heure) !== null).map(a => ({ m: minutes(a.heure), site: a.site, repas: estRepas(a), ...(estAccueil(a) ? { accueil: true } : {}) })).sort((a, b) => a.m - b.m);
+    const g = { cle, page: f.page, no: f.no, nom: f.nom || "", visites: [...visites.values()], suite, doute: f.douteux.filter(d => d === "no" || d === "nom") }, c = corr[cle];
     if (c?.retire) return [];
     if (c) { for (const k of ["no", "nom"]) if (c[k] !== undefined) g[k] = c[k]; if (c.vu) { g.doute = []; g.visites.forEach(v => v.flou = false); } }
     const heures = () => { for (const [s, m] of Object.entries(c?.m || {})) { const v = g.visites.find(v => String(v.site) === s); if (v) { v.m = m; v.main = true; } } };

@@ -5,6 +5,8 @@ import * as J from "./noyau/journee.mjs";
 import { chercher } from "./noyau/recherche.mjs";
 import * as H from "./noyau/historique.mjs";
 import * as B from "./noyau/bilan.mjs";
+import { sejours, presents, personnes, peupler, code, ESPECES, PAR_ETOILE, PAR_ANEMONE, AFFLUENCE } from "./noyau/bassin.mjs";
+import * as reserveBassin from "./bassin/reserve.mjs";
 import { assembler } from "./lecture/lire-master.mjs";
 import * as lecteur from "./lecture/lecteur.mjs";
 
@@ -51,7 +53,7 @@ const assemblage = () => { const r = assembler(S.imp.pages.map(p => p.page)); re
 const b = (a, txt, cl = "", v = "", plus = "") => `<button data-a="${a}" ${v !== "" ? `data-v="${esc(v)}"` : ""} class="${cl}" ${plus}>${txt}</button>`;
 const PDFI = '<svg viewBox="0 0 52 60" aria-hidden="true"><path d="M6 4h28l12 12v40H6z" fill="#fff" stroke="#0d4550" stroke-width="2.5" stroke-linejoin="round"/><path d="M34 4v12h12" fill="#a9d0d1" stroke="#0d4550" stroke-width="2.5" stroke-linejoin="round"/><path d="M13 25h26M13 32h26M13 39h17" stroke="#0d4550" stroke-width="2.5"/><path d="M13 45h15v5H13z" fill="#ff7a45"/></svg>';
 const CAM = '<svg viewBox="0 0 52 60" aria-hidden="true"><path d="M4 18h12l4-7h12l4 7h12v32H4z" fill="#0d4550" stroke="#a9d0d1" stroke-width="2" stroke-linejoin="round"/><circle cx="26" cy="33" r="11" fill="#fff"/><circle cx="26" cy="33" r="7" fill="#ff7a45"/></svg>';
-const ICONES = { calc: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="2.500" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 17h.01M12 17h.01M16 17h.01"/></svg>', master: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.500h8l5 5v14H6z"/><path d="M9 12h7M9 16h7"/></svg>' };
+const ICONES = { calc: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="2.500" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 17h.01M12 17h.01M16 17h.01"/></svg>', bassin: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 12C6 6.500 13 6 17 12c-4 6-11 5.500-14.500 0zM17 12l4.500-4v8z"/><path d="M7 11h.01"/></svg>', master: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.500h8l5 5v14H6z"/><path d="M9 12h7M9 16h7"/></svg>' };
 const MICRO = '<svg viewBox="0 0 16 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="1" width="6" height="12" rx="3" fill="currentColor"/><path d="M1.500 10a6.500 6.500 0 0 0 13 0M8 17v4"/></svg>';
 const pas = (k, v, titre, touche) => `<div class="step">${b("moins", "−", "", k, `aria-label="Un de moins, ${titre}"`)}<button class="n ${pave === k ? "on" : ""} ${v ? "" : "zero"}" ${touche ? `data-a="pave" data-v="${k}"` : 'tabindex="-1"'} aria-label="${titre} : ${v}${touche ? ", taper le nombre" : ""}">${v}</button>${b("plus", "+", "", k, `aria-label="Un de plus, ${titre}"`)}</div>`;
 const typesHtml = r => { const pistes = r.pistes || [], cles = [...pistes, ...Object.keys(TYPES).filter(k => !pistes.includes(k))];
@@ -64,7 +66,8 @@ function dessiner() { $("vue").classList.remove("cherche");
   const v = $("vue"), y = v.scrollTop, cle = `${page()}|${S.ph}|${S.cur}|${S.musee}`;
   if (S.cur && !groupe()) S.cur = null;
   $("bas").innerHTML = "";
-  if (!S.musee) ecranMusee(); else if (page() === "calc") S.cur ? ecranGroupe() : ecranListe(); else if (S.ph === "pages") ecranPages(); else if (S.ph === "relire") ecranRelire(); else ecranMaster();
+  const dedans = !!S.musee && page() === "bassin"; $("app").classList.toggle("eau", dedans); $("bassin").hidden = !dedans; if (!dedans) quitterBassin();
+  if (!S.musee) ecranMusee(); else if (dedans) ecranBassin(); else if (page() === "calc") S.cur ? ecranGroupe() : ecranListe(); else if (S.ph === "pages") ecranPages(); else if (S.ph === "relire") ecranRelire(); else ecranMaster();
   dessinerOnglets();
   v.scrollTop = dessiner.cle === cle ? y : 0; dessiner.cle = cle;
   if (feuille) dessinerFeuille();
@@ -76,7 +79,7 @@ const etapes = n => `<ol class="etapes">${["Lire", "Vérifier", "Caisse"].map((t
 // Deux pages séparées : la calculatrice pour la caisse, le Master pour préparer la liste
 function dessinerOnglets() {
   const o = $("onglets"), lit = file.some(f => f.etat !== "ratee") || !!pdfEtat; o.hidden = !S.musee || (page() === "calc" && !!S.cur);
-  const h = [["calc", "Calculatrice", ""], ["master", "Master", lit ? "lecture…" : echec ? "échec" : lecture() ? "à vérifier" : ""]].map(([v, l, p]) => `<button data-a="onglet" data-v="${v}" ${page() === v ? 'aria-current="page"' : ""}>${ICONES[v]}<span>${l}${p ? ` <i>${p}</i>` : ""}</span></button>`).join("");
+  const h = [["calc", "Calculatrice", ""], ["bassin", "Bassin", ""], ["master", "Master", lit ? "lecture…" : echec ? "échec" : lecture() ? "à vérifier" : ""]].map(([v, l, p]) => `<button data-a="onglet" data-v="${v}" ${page() === v ? 'aria-current="page"' : ""}>${ICONES[v]}<span>${l}${p ? ` <i>${p}</i>` : ""}</span></button>`).join("");
   if (o.dataset.h !== h) { o.innerHTML = h; o.dataset.h = h; } // ne pas recréer un bouton qu'on est en train de toucher
 }
 const suivreLecture = () => { if (page() === "master") dessiner(); else { garder(); dessinerOnglets(); } }; // la lecture continue sans déranger la caisse
@@ -184,6 +187,50 @@ function ecranGroupe() {
     + (pave ? `<div class="pav" style="background:var(--deep)">${["1", "2", "3", "⌫", "4", "5", "6", "Fermer", "7", "8", "9", "Suivant", "0"].map(x => b("touche", x, x === "Suivant" ? "w ok" : x === "Fermer" ? "w" : "", x, `${x === "0" ? 'style="grid-column:1/4"' : ""} ${x === "⌫" ? 'aria-label="Effacer un chiffre"' : ""}`)).join("")}</div>` : "");
 }
 
+/* ---- Le bassin : les groupes passés à la caisse, vus comme des poissons ----
+   Plein écran : seulement l'eau, aucun chiffre. Sinon, l'aquarium en haut et les détails en bas. */
+let moteur = null, plein = false, choisi = null, son = null, sonOn = false; // moteur : promesse du dessin 3D, chargé à la première visite
+const hj = ms => { const d = new Date(ms); return hm(d.getHours() * 60 + d.getMinutes()); }, MINUTE = 60000;
+const pourquoi = g => g.avant === "repas" ? "pour le dîner" : g.avant ? `avant ${g.avant}` : "";
+function etatBassin(t) { const tout = peupler(S, sejours(S)), la = presents(tout, t); return { tout, la, n: personnes(la), code: code(personnes(la)) }; }
+function lancerBassin() {
+  const dire = (x, bouton = "") => { $("attente").innerHTML = x && `<span>${x}</span>${bouton}`; }; dire("L’eau se remplit");
+  // une toile neuve à chaque fois : celle d'avant a rendu sa mémoire au téléphone
+  const vieille = $("eau"), toile = vieille.cloneNode(); toile.classList.remove("pret"); vieille.replaceWith(toile);
+  const p = moteur = import("./bassin/bassin.mjs").then(m => m.creerBassin({ boite: $("bassin"), toile, etiquette: $("etiquette"), avance: x => { if (moteur === p) dire(`L’eau se remplit : ${Math.round(x * 100)} %`); },
+    toucher: id => { if (plein) A.plein("non"); else if (id) { A.poisson(id); $("panneau").querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" }); } else A.plein("oui"); },
+    perdu: () => { if (moteur !== p) return; rangerBassin(); if (page() === "bassin") ecranBassin(); } }))
+    .then(m => { if (moteur !== p) { m.fermer(); return null; } dire(""); toile.classList.add("pret"); return m; }, e => { if (moteur === p) dire(e.code === "reseau" ? esc(e.message) : "Les poissons ne peuvent pas s’afficher ici. Les chiffres restent justes.", b("refaire-bassin", "Réessayer", "txt")); return null; });
+}
+function quitterBassin() { if (sonOn) { son(); sonOn = false; } plein = false; choisi = null; $("app").classList.remove("plein"); $("onglets").inert = false; moteur?.then(m => { if (page() !== "bassin") m?.marche(false); }); }
+function rangerBassin() { const p = moteur; moteur = null; p?.then(m => m?.fermer()); } // rend la mémoire, par exemple pendant la lecture de photos
+function ecranBassin() {
+  const t = Date.now(), B = etatBassin(t); $("app").classList.toggle("plein", plein); $("onglets").inert = $("panneau").inert = plein; $("sortir-plein").hidden = !plein;
+  if (!B.la.some(g => g.id === choisi)) choisi = null;
+  const h = panneauBassin(B, Math.floor(t / MINUTE) * MINUTE + MINUTE - 1), P = $("panneau"); if (P.dataset.h !== h) { const y = P.querySelector(".defile")?.scrollTop || 0; P.innerHTML = h; P.dataset.h = h; P.querySelector(".defile").scrollTop = y; } // ne pas recréer un bouton qu'on est en train de toucher
+  if (!moteur) lancerBassin();
+  const p = moteur; p.then(m => { if (!m || moteur !== p || page() !== "bassin") return; const x = etatBassin(Date.now()); m.montrer(x.la, x.code, Date.now()); m.choisir(choisi); m.plein(plein); m.marche(true); });
+}
+function panneauBassin({ tout, la, n, code: c }, t) {
+  const sortis = tout.filter(g => g.sortie <= t).length, vg = f => `<img alt="" src="bassin/vignettes/${f}.webp">`, moment = g => g.sortie - t < 10 * MINUTE ? 2 : t - g.entree < 10 * MINUTE ? 0 : 1;
+  const lu = [c.a && pl(c.a, "anémone"), c.e && pl(c.e, "étoile")].filter(Boolean).join(" et ");
+  const ligne = g => `<button class="po" data-a="poisson" data-v="${esc(g.id)}" aria-pressed="${choisi === g.id}">${vg(ESPECES[g.esp].f)}<span><b>${esc(nom(g))}</b>${TYPES[g.type]?.nom || "Groupe"}, ${ESPECES[g.esp].nom}<i><u style="width:${Math.min(100, Math.max(0, Math.round((t - g.entree) / (g.sortie - g.entree) * 100)))}%"></u></i></span><span>${g.n ? `<b>${g.n}</b>` : "<b>…</b>"}${g.encours ? "à la caisse" : `sort ≈${NB}${hj(g.sortie)}`}${pourquoi(g) && !g.encours ? `<br>${pourquoi(g)}` : ""}</span></button>`;
+  return `<div class="ph"><div><p><b>${pl(n, "personne")}</b> ${pl(la.length, "groupe")}, estimation</p></div><time>${hj(t)}</time>${b("plein", '<svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3h5v5M8 17H3v-5M17 3l-6 6M3 17l6-6"/></svg>', "", "oui", 'aria-label="Plein écran"')}</div>
+<div class="defile">${avisHtml()}${la.length || tout.length ? courbe(tout, t) : ""}<div class="cle"><span>${vg("cle-etoile")}<b>${PAR_ETOILE}</b></span><span>${vg("cle-anemone")}<b>${PAR_ANEMONE}</b></span><p>${lu ? `${lu} : environ ${c.a * PAR_ANEMONE + c.e * PAR_ETOILE} personnes, ${AFFLUENCE[Math.min(2, c.a)]}` : "Ni étoile ni anémone : personne"}</p></div>
+${la.length ? ["Viennent d’entrer", "Dans l’écosystème", "En train de sortir"].map((x, k) => { const l = la.filter(g => moment(g) === k).sort((p, q) => p.sortie - q.sortie); return l.length ? `<h2>${x}</h2>${l.map(ligne).join("")}` : ""; }).join("") : `<p class="petit">Le bassin est calme. Commence le calcul d’un groupe dans la Calculatrice : son poisson entrera ici.</p>`}
+${sortis ? `<p class="petit">${pl(sortis, "groupe")} déjà ${sortis > 1 ? "sortis" : "sorti"} aujourd’hui, selon l’estimation.</p>` : ""}
+${b("son", sonOn ? "Couper le son de l’eau" : "Son de l’eau", "sec plein", "", `aria-pressed="${sonOn}"`)}
+<p class="petit">Un grand poisson, ou un banc, est un groupe passé à ta caisse. Il entre quand tu commences sa facturation. Sa sortie est estimée : un peu avant sa prochaine activité au Master, à l’heure de son dîner, sinon après 1 h 15.</p></div>`;
+}
+// Personnes présentes depuis 1 h 40, puis l'estimation pour la prochaine heure
+function courbe(L, t) {
+  const w = 340, h = 56, a = t - 100 * MINUTE, z = t + 60 * MINUTE, combien = x => personnes(presents(L, x)), pts = Array.from({ length: 81 }, (_, i) => a + i * 2 * MINUTE).map(x => [x, combien(x)]), mx = Math.max(50, ...pts.map(p => p[1])) * 1.1;
+  const X = x => ((x - a) / (z - a) * w).toFixed(1), Y = v => (h - v / mx * h).toFixed(1), trait = l => l.map((p, i) => `${i ? "L" : "M"}${X(p[0])} ${Y(p[1])}`).join(""), passe = pts.filter(p => p[0] <= t), futur = pts.filter(p => p[0] >= t);
+  return `<svg class="courbe" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Personnes présentes, puis estimation pour la prochaine heure"><path d="${trait(passe)}L${X(t)} ${h}L0 ${h}Z" fill="currentColor" opacity=".15"/><path d="${trait(passe)}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="${trait(futur)}" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 4" opacity=".7" vector-effect="non-scaling-stroke"/></svg><div class="axe"><span>Depuis 1 h 40</span><span>Prochaine heure</span></div>`;
+}
+setInterval(() => { if (S.musee && page() === "bassin" && !document.hidden) ecranBassin(); }, 5000);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && plein) A.plein("non"); });
+
 /* ---- Feuilles (panneaux du bas) ---- */
 const titre = (t, plus = "") => `<div class="hd"><h2>${t}</h2>${plus}${b("fermer", "Fermer")}</div>`;
 // Le même bilan à l'écran, dans les bilans précédents et dans le PDF
@@ -289,7 +336,7 @@ const fermer = () => { feuille = null; if ($("feuille").open) $("feuille").close
 $("feuille").addEventListener("close", () => { if (!$("feuille").open) feuille = null; });
 
 /* ---- Gestes ---- */
-function demarrer() { const r = cur(); for (const x of Object.values(S.g)) if (x !== r && x.tm?.run) J.arreter(x.tm); r.abs = ""; r.tm ??= { acc: 0, run: null, s: maintenant() }; r.tm.run ??= Date.now(); }
+function demarrer() { const r = cur(); for (const x of Object.values(S.g)) if (x !== r && x.tm?.run) J.arreter(x.tm); r.abs = ""; r.tm ??= { acc: 0, run: null, s: maintenant(), e: Date.now() }; r.tm.run ??= Date.now(); }
 const QTES = ["n", "prof", "cl", "aut", "ch", "acc", "hote", "frais"];
 const change = () => { zero = null; coches = {}; ecart = false; cur().ok = false; if (!cur().done) demarrer(); };
 const pavePour = k => { pave = k; premier = true; dessiner(); $("r-" + k)?.scrollIntoView({ block: "nearest" }); };
@@ -312,6 +359,8 @@ const A = {
   f: v => { const [n, x] = v.split("|"); pave = null; if (n === "dictee") { dit = ""; choisis = {}; } if (n === "comparer") ecart = false; if (n === "bilan" || n === "ancien") durees = false; dessiner(); ouvrir(n, x); },
   fermer, avis: () => { avis = ""; dessiner(); },
   musee: m => { S.musee = m; S.cur = null; retour = null; fermer(); dessiner(); },
+  plein: v => { plein = v === "oui"; choisi = null; ecranBassin(); (plein ? $("sortir-plein") : $("panneau").querySelector('[data-a="plein"]'))?.focus({ preventScroll: true }); },
+  poisson: id => { choisi = choisi === id ? null : id; ecranBassin(); }, son: async () => { const { creerSon } = await import("./bassin/son.mjs"); son ??= creerSon(); sonOn = son(); ecranBassin(); }, "refaire-bassin": () => { moteur = null; ecranBassin(); },
   onglet: v => { S.onglet = v; retour = null; if (!echec) avis = ""; if (v === "master") echec = false; dessiner(); },
   sortir: id => { const g = J.tous(S).find(g => g.id === id), tout = JSON.stringify(S); if (g.extra) S.x = S.x.filter(x => x.id !== id); else { const h = S.groupes.find(x => x.id === id), v = J.visite(h, S.musee); h.visites = h.visites.filter(x => x !== v); if (!h.visites.length) S.groupes = S.groupes.filter(x => x !== h); } delete S.g[`${S.musee}|${id}`]; retour = { txt: `${nom(g)} : retiré de la liste`, tout }; dessiner(); }, liste: () => { avis = ""; retour = null; versListe(); dessiner(); },
   neuf: () => { const { imp, src, ph } = S, garde = lecture() || pdfEtat, tout = JSON.stringify(S), bil = bilans, plein = S.groupes.length || S.x.length; if (!mettreDeCote()) { fermer(); return dessiner(); } S = J.neuve(S.musee); if (garde) Object.assign(S, { imp, src, ph, onglet: "master" }); else file = []; retour = plein && !garde ? { txt: "Nouvelle journée commencée", tout, bil } : null; cherche = ""; filtre = "at"; fermer(); dessiner(); },
@@ -326,7 +375,7 @@ const A = {
   groupe: id => { avis = ""; S.cur = id; coches = {}; retour = null; dessiner(); },
   nouveau: () => { avis = ""; let n = Date.now(); while (S.x.some(x => x.id === "x" + n)) n++; const id = "x" + n; S.x.push({ id, nom: "", no: "", musee: S.musee }); S.cur = id; S.onglet = "calc"; coches = {}; retour = null; dessiner(); },
   annuler: () => { if (retour.tout) { const ici = page(); S = JSON.parse(retour.tout); if (retour.bil) { bilans = retour.bil; B.garder(localStorage, bilans); } S.onglet = ici; retour = null; avis = ""; return dessiner(); } if (retour.x) S.x.push(retour.x); for (const [k, r] of retour.l) S.g[k] = r; retour = null; dessiner(); },
-  remettre: () => { const r = cur(); if (r.done && r.done.n !== null) r.tm = { acc: r.done.d || 0, run: null, s: r.done.s, x: r.done.x }; Object.assign(r, { done: null, abs: "", ok: false }); dessiner(); }, // l'heure d'arrivée reste
+  remettre: () => { const r = cur(); if (r.done && r.done.n !== null) r.tm = { acc: r.done.d || 0, run: null, s: r.done.s, e: r.done.e, x: r.done.x }; Object.assign(r, { done: null, abs: "", ok: false }); dessiner(); }, // l'heure d'arrivée reste
   type: k => { const r = cur(); if (r.type !== k) { r.main = true; const de = r.type, res = () => { const c = calc(r); return !c.classesConnues ? "entre le nombre de classes" : !c.base ? "" : c.tarif ? pl(c.gratuits, "gratuité") : "pas de tarif de groupe"; }, vieux = de && J.total(r) ? res() : ""; avis = "";
       if (r.type === "sc" && r.prof) { avis = `${pl(r.prof, "professeur")} : maintenant compté${r.prof > 1 ? "s" : ""} avec les adultes.`; r.n.ad = Math.min(999, r.n.ad + r.prof); }
       else if (r.hote && !(r.type === "to" && r.hote === 1)) avis = `${pl(r.hote, TYPES[r.type].hote[2])} : ajoute-les à la main s’ils entrent.`;
@@ -346,7 +395,7 @@ const A = {
     else { o[pave] = x === "⌫" ? Math.floor(o[pave] / 10) : premier ? +x : o[pave] > 99 ? o[pave] : o[pave] * 10 + +x; premier = false; change(); } dessiner(); },
   pause: () => { const t = cur().tm; t.run ? J.arreter(t) : demarrer(); dessiner(); },
   etape: e => { const r = cur(); if (e === "Commencer") { demarrer(); J.total(r) ? dessiner() : pavePour(premiere(r)); } else if (e === "Classes") pavePour("cl"); else if (e === "Comparer") A.f("comparer");
-    else { const t = r.tm; const avantFin = { ...t }; J.arreter(t); marquer(S.cur, { s: t.s, m: maintenant(), n: J.total(r), d: Math.max(1, t.acc), ...(t.x ? { x: true } : {}) }, "", "passé à la caisse"); retour.l[0][1].tm = avantFin; avis = ""; { const g = groupe(), c = calc(r); retour.fin = { id: g.id, nom: nom(g), d: r.done.d, quoi: `${pl(r.done.n, "personne")}${c.classesConnues ? `, ${pl(c.gratuits, "gratuité")}${c.profG ? ` et ${c.profG > 1 ? `${c.profG} professeurs gratuits` : "1 professeur gratuit"}` : ""}` : ""}. Rien d’autre à faire : le groupe est rangé dans « Passés ».` }; } versListe(); dessiner(); } },
+    else { const t = r.tm; const avantFin = { ...t }; J.arreter(t); marquer(S.cur, { s: t.s, e: t.e, m: maintenant(), n: J.total(r), d: Math.max(1, t.acc), ...(t.x ? { x: true } : {}) }, "", "passé à la caisse"); retour.l[0][1].tm = avantFin; avis = ""; { const g = groupe(), c = calc(r); retour.fin = { id: g.id, nom: nom(g), d: r.done.d, quoi: `${pl(r.done.n, "personne")}${c.classesConnues ? `, ${pl(c.gratuits, "gratuité")}${c.profG ? ` et ${c.profG > 1 ? `${c.profG} professeurs gratuits` : "1 professeur gratuit"}` : ""}` : ""}. Rien d’autre à faire : le groupe est rangé dans « Passés ».` }; } versListe(); dessiner(); } },
   exigeant: id => { const d = F(J.tous(S).find(g => g.id === id)).done; d.x = !d.x; dessiner(); },
   histri: v => { triH = v; dessinerFeuille(); }, reunir: v => { H.reunir(histo, ...v.split("|")); garder(true); dessinerFeuille(); }, differents: v => { H.differents(histo, ...v.split("|")); garder(true); dessinerFeuille(); }, separer: c => { H.separer(histo, c); garder(true); ouvrir("historique"); },
   imprimer: id => donnerPdf(bilanDe(id), false), telecharger: id => donnerPdf(bilanDe(id), durees), durees: () => { durees = !durees; dessinerFeuille(); }, oublibilan: id => { bilans = bilans.filter(x => x.id !== id); B.garder(localStorage, bilans); ouvrir("bilans"); },
@@ -385,7 +434,7 @@ document.addEventListener("keydown", e => { if (["dit", "q"].includes(e.target.i
 
 /* ---- Import ---- */
 let importNo = 0, photoNo = 0;
-function commencerImport(src) { if (!lecture()) { S.imp = { pages: [], corr: {} }; file = []; photoNo = 0; importNo++; } S.src = src; S.ph = "pages"; S.onglet = "master"; avis = ""; retour = null; }
+function commencerImport(src) { if (!lecture()) { S.imp = { pages: [], corr: {} }; file = []; photoNo = 0; importNo++; } S.src = src; S.ph = "pages"; S.onglet = "master"; rangerBassin(); avis = ""; retour = null; }
 $("f-pdf").addEventListener("change", async e => {
   const f = e.target.files[0]; if (!f) return;
   commencerImport("pdf"); const no = importNo; pdfEtat = { i: 1, n: 0 }; dessiner();
@@ -429,15 +478,17 @@ async function copiePrete(reparer) {
   if (!("serviceWorker" in navigator)) return false;
   let r = await navigator.serviceWorker.getRegistration();
   if (!r?.active) { if (!reparer) return false; await navigator.serviceWorker.register("sw.js"); r = await attendre(navigator.serviceWorker.ready, 60000); }
-  const la = async () => { for (const k of await caches.keys()) if (k.startsWith("risonatore-app-")) { const c = await caches.open(k); if (await c.match("./") && await c.match("app.mjs") && await c.match("lecture/ouvrier.mjs")) return true; } return false; };
+  const la = async () => { for (const k of await caches.keys()) if (k.startsWith("risonatore-app-")) { const c = await caches.open(k); if (await c.match("./") && await c.match("app.mjs") && await c.match("lecture/ouvrier.mjs") && await c.match("bassin/bassin.mjs")) return true; } return false; };
   if (await la()) return true; if (!reparer) return false;
   await attendre(new Promise((ok, non) => { const c = new MessageChannel(); c.port1.onmessage = e => e.data ? ok() : non(new Error("copie")); r.active.postMessage("refaire", [c.port2]); }), 60000);
   return la();
 }
 async function preparerHorsLigne() {
-  if (await lecteur.pret().catch(() => false) && await copiePrete().catch(() => false)) { hors = "pret"; return montrerHors(); }
+  const tout = async () => await lecteur.pret() && await reserveBassin.pret();
+  if (await tout().catch(() => false) && await copiePrete().catch(() => false)) { hors = "pret"; return montrerHors(); }
   hors = 0; montrerHors();
-  try { await lecteur.preparer(p => { hors = p; const e = $("hors"); if (e) e.textContent = `Préparation du mode sans internet : ${Math.round(p * 100)} %. Garde l’app ouverte.`; }); hors = await copiePrete(true) && await lecteur.pret() ? "pret" : "echec"; } catch { hors = "echec"; }
+  const dire = p => { hors = p; const e = $("hors"); if (e) e.textContent = `Préparation du mode sans internet : ${Math.round(p * 100)} %. Garde l’app ouverte.`; };
+  try { await lecteur.preparer(p => dire(p * .82)); await reserveBassin.preparer(p => dire(.82 + p * .18)); hors = await copiePrete(true) && await tout() ? "pret" : "echec"; } catch { hors = "echec"; }
   montrerHors();
 }
 if ("serviceWorker" in navigator) {
