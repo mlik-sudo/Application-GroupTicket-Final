@@ -170,3 +170,10 @@ test("toute entrée gratuite : à part, ou incluse dans un âge", () => { // exe
   for (const [t, ty, q, d] of [["25 adultes dont 5 autochtones", "st", { ad: 25, aut: 5 }, { aut: "ad" }], ["10 adultes, 30 élèves dont cinq autochtones", "sc", { ad: 10, en: 30, aut: 5 }, { aut: "en" }], ["25 aînés dont 10 accompagnateurs", "bp", { ai: 25, hote: 10 }, { hote: "ai" }], ["20 adultes dont 2 guides", "to", { ad: 20, hote: 2 }, { hote: "ad" }]]) { const c = comprendre(t, ty); assert.deepEqual([c.q, c.dans], [q, d], t); }
   assert.deepEqual(comprendre("20 enfants dont 1 chauffeur", "st").q, {});
 });
+test("groupe ordinaire : 21 adultes et l'accompagnateur d'une personne à mobilité réduite", () => { // exemple de Saheb
+  const x = dans => { const r = { type: "st", n: { ad: 21, ai: 0, et: 0, en: 0, bb: 0 }, prof: 0, cl: 0, hote: 0, ch: 0, acc: 1, aut: 0, dans }, c = calculer(r); return [c.gratuits, c.payants]; };
+  assert.deepEqual([x({}), x({ acc: "ad" })], [[1, 20], [0, 20]]);
+  for (const t of ["21 adultes dont 1 accompagnateur d'une personne à mobilité réduite", "21 adultes dont un accompagnateur de personne handicapée"]) { const c = comprendre(t, "st"); assert.deepEqual([c.q, c.dans], [{ ad: 21, acc: 1 }, { acc: "ad" }], t); }
+  assert.deepEqual(comprendre("21 adultes, 1 accompagnateur d'une personne à mobilité réduite", "st").q, { ad: 21, acc: 1 });
+  assert.deepEqual(comprendre("21 adultes dont 1 accompagnateur", "st").q, {}); // lequel ? on ne devine pas
+});

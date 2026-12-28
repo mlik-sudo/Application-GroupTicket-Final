@@ -129,13 +129,14 @@ function lexemes(prepare) {
 }
 
 // « 18 adultes dont 3 professeurs » : la seule tournure de ce genre qui est claire. Les autres restent refusées (PIEGE).
+const HANDICAP = /^[^,.;\d]*(handicap|mobilit[ée] r[ée]duite|fauteuil)/i;
 const DONT = new RegExp(`(?<![a-zà-ÿ])(adultes?|a[iî]n[ée]e?s?|[ée]tudiante?s?|enfants?|[ée]l[èe]ves?|jeunes?)[ ,.]+(?:dont|incluant|comprenant|y compris|compris|inclus)(?: les)? ((?:\\d+|${[...Object.keys(U), ...Object.keys(D)].join("|")}) (professeure?s?|profs?|enseignante?s?|guides?|accompagnat(?:eur|rice)s?|autochtones?|chauffeure?s?))(?![a-zà-ÿ])`, "gi"), VERBE = /ajout|encore|enl[eè]v|retir|(de|en) plus/i;
 
 /* type : catégorie du groupe ; deja : quantités déjà entrées, pour « ajoute 5 aînés ».
    Renvoie { q: {clé: nombre}, choix: [{ cle, texte, options }], alertes: [texte], entendus: [mots corrigés], inconnus: [{ n, texte, alerte, probables: [clés] }] } */
 export function comprendre(texte, type, deja = null) {
-  const entendus = [], dans = {}, t = ecouter(texte, entendus).replace(DONT, (tout, mot, libres, qui) => { // null : pas prévu pour ce groupe, donc refusé plus loin
-    const a = /^ad/i.test(mot) ? "ad" : /^a/i.test(mot) ? "ai" : /^[ée]t/i.test(mot) ? type === "sc" ? null : "et" : "en", k = /^(p|e)/i.test(qui) ? type === "sc" && "prof" : /^g/i.test(qui) ? type === "to" && "hote" : /^ac/i.test(qui) ? type === "bp" && "hote" : /^au/i.test(qui) ? "aut" : "ch";
+  const entendus = [], dans = {}, t = ecouter(texte, entendus).replace(DONT, (tout, mot, libres, qui, ou) => { // null : pas prévu pour ce groupe, donc refusé plus loin
+    const a = /^ad/i.test(mot) ? "ad" : /^a/i.test(mot) ? "ai" : /^[ée]t/i.test(mot) ? type === "sc" ? null : "et" : "en", k = /^(p|e)/i.test(qui) ? type === "sc" && "prof" : /^g/i.test(qui) ? type === "to" && "hote" : /^ac/i.test(qui) ? type === "bp" ? "hote" : HANDICAP.test(texte.slice(ou + tout.length)) && "acc" : /^au/i.test(qui) ? "aut" : "ch";
     if (!a || !k || dans[k] || VERBE.test(texte) || (a !== "ad" && a !== "ai" && (k === "prof" || k === "ch" || (k === "hote" && type === "to")))) return tout;
     dans[k] = a; return `${mot}, ${libres}`; });
   return { ...(Object.keys(dans).length ? { dans } : {}), inconnus: [], ...((deja && ajuster(t, type, deja, entendus)) || analyser(t, type, entendus)), entendus: [...new Set(entendus)] };
@@ -247,7 +248,7 @@ function analyser(texte, type, entendus) {
     if (n > 999) return alertes.push(`${n} ${dit} : trop grand. Un nombre a 3 chiffres au maximum.`);
     if (n >= 300) alertes.push(`${n} ${dit} : c’est rare. Vérifie bien le nombre.`);
     if (!k) return alertes.push(c === "cl" ? "Les classes ne comptent que pour un groupe scolaire." : `« ${n} ${dit} » : pas prévu pour cette catégorie de groupe.`);
-    if (k === "ad" && c !== "ad") alertes.push(`${n} ${dit} : compté${n > 1 ? "s" : ""} avec les adultes.`);
+    if (k === "ad" && c !== "ad") alertes.push(`${n} ${dit} : compté${n > 1 ? "s" : ""} avec les adultes.${/^accompagnat/.test(dit) ? " S’il est là pour une personne handicapée, il est gratuit : utilise plutôt sa case." : ""}`);
     (vus[k] ??= []).push({ n, c });
   };
   const pris = new Set();
