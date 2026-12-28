@@ -2,6 +2,7 @@
 import { MUSEES, RETARD, AGES, PAR_AGE, TYPES, calculer, petiteEnfance } from "./noyau/regles.mjs";
 import { comprendre } from "./noyau/dictee.mjs";
 import * as J from "./noyau/journee.mjs";
+import { chercher } from "./noyau/recherche.mjs";
 import { assembler } from "./lecture/lire-master.mjs";
 import * as lecteur from "./lecture/lecteur.mjs";
 
@@ -46,7 +47,7 @@ const haut = (h, p, droite = "") => { $("haut").innerHTML = `<div><h1>${h}</h1><
 const avisHtml = () => avis ? `<p class="note" role="status">${esc(avis)} ${b("avis", "D’accord", "txt")}</p>` : "";
 
 /* ---- Écrans ---- */
-function dessiner() {
+function dessiner() { $("vue").classList.remove("cherche");
   const v = $("vue"), y = v.scrollTop, cle = `${page()}|${S.ph}|${S.cur}|${S.musee}`;
   if (S.cur && !groupe()) S.cur = null;
   $("bas").innerHTML = "";
@@ -120,21 +121,21 @@ function ecranListe() {
   const L = J.tous(S).sort((p, q) => (p.m ?? 1e4) - (q.m ?? 1e4)), t = heure();
   haut(S.musee, `${aujourdhui() ? "" : jourDit(S.jour) + ". "}<b>${pl(entres(L), "personne")}</b> à ta caisse`, b("f", "Musée", "pil", "musee"));
   $("vue").innerHTML = avisHtml() + rubanJour()
-    + `<div class="find"><input id="q" type="search" autocomplete="off" autocorrect="off" enterkeyhint="search" placeholder="Chercher un groupe : nom ou numéro" aria-label="Chercher un groupe par nom ou numéro" value="${esc(cherche)}"><div class="seg" role="group" aria-label="Filtrer" id="flt"></div><div class="tri" role="group" aria-label="Ranger la liste">Ranger par${[["h", "heure"], ["c", "catégorie"]].map(([v, l]) => b("tri", l, "", v, `aria-pressed="${v === S.tri}"`)).join("")}</div></div>
+    + `<div class="find"><input id="q" type="search" autocomplete="off" autocorrect="off" enterkeyhint="search" placeholder="Chercher un groupe : nom ou numéro" aria-label="Chercher un groupe par nom ou numéro" value="${esc(cherche)}"><p class="indice">Écris les premières lettres, ou touche le micro du clavier.</p><div class="seg" role="group" aria-label="Filtrer" id="flt"></div><div class="tri" role="group" aria-label="Ranger la liste">Ranger par${[["h", "heure"], ["c", "catégorie"]].map(([v, l]) => b("tri", l, "", v, `aria-pressed="${v === S.tri}"`)).join("")}</div></div>
 <div role="status">${annulerHtml()}</div>${L.filter(g => etat(g) === "fact").map(g => { const c = calc(F(g)); return `<button class="encours" data-a="groupe" data-v="${esc(g.id)}"><span><b>${esc(nom(g))}</b>${c.base && c.classesConnues ? `Calculé : ${pl(c.gratuits, "gratuité")}, ${pl(c.payants, "payant")}` : "Calcul commencé"}</span><i>À terminer ›</i></button>`; }).join("")}${L.length && !L.some(g => J.trace(F(g))) ? '<p class="petit">Touche le groupe qui arrive à la caisse pour calculer ses gratuités.</p>' : ""}<div id="gl"></div>
 ${b("nouveau", "Ajouter un groupe imprévu", "sec plein")}${b("f", "Bilan du jour", "sec plein", "bilan")}${horsLigne()}`;
   remplirListe(L, t);
 }
 function remplirListe(L, t) {
-  const par = k => L.filter(g => famille(g) === k), q = nu(cherche.trim());
+  const par = k => L.filter(g => famille(g) === k), q = nu(cherche.trim()), trouve = chercher(L, cherche); $("vue").classList.toggle("cherche", !!q); // en cherchant, les propositions montent juste sous le champ
   $("flt").innerHTML = [["at", "Attendus", par("at")], ["ok", "Passés", par("ok")], ["no", "Absents", par("no")], ["", "Tous", L]].map(([v, l, x]) => b("filtre", `<b>${x.length}</b>${l}`, "", v || "tous", `aria-pressed="${v === filtre}"`)).join("");
-  const montre = L.filter(g => q ? nu(g.nom + " " + g.no).includes(q) : !filtre || famille(g) === filtre);
+  const montre = L.filter(g => !filtre || famille(g) === filtre);
   const ligne = g => { const r = F(g), e = etat(g), k = J.FAMILLE[e], fl = J.douteux(g, S.musee);
     const txt = e === "heure" || e === "tard" ? `Passé à ${hm(r.done.m)}, ${pl(r.done.n, "personne")}${e === "tard" ? `, <span class="koi">${retardDit(r.done.s - g.m)}</span>` : ""}` : { fact: `<b class="koi">En facturation</b>${r.tm?.run ? "" : ", en pause"}`, retard: `<span class="koi">${retardDit(t - g.m)}</span>`, autre: "Passé à une autre caisse", an: "Annulé", np: "Non présenté" }[e] || "";
     const det = [r.type ? (S.tri === "c" ? "" : TYPES[r.type].nom) : '<span class="koi">catégorie à choisir</span>', g.extra ? "imprévu" : "", avant(r).length ? "XTRA" : "", r.divise ? "divisé" : "", r.done?.n && r.done.n !== J.total(r) ? '<span class="koi">quantités changées depuis</span>' : "", fl.length ? `<span class="koi">${fl.map(x => ({ no: "numéro" }[x] || x)).join(", ")} à vérifier</span>` : ""].filter(Boolean).join(" · ");
     return `<div class="gr ${k}" ${e === "fact" ? 'aria-current="true"' : ""}><button class="g" data-a="groupe" data-v="${esc(g.id)}"><span>${g.extra ? "+" : hm(g.m)}</span><span><b>${esc(nom(g))}</b>${g.no ? "nº " + esc(g.no) : "sans numéro"}${det ? " · " + det : ""}${txt ? "<br>" + txt : ""}</span></button>${b("f", `<i>${k === "ok" ? "✓" : k === "no" ? "×" : "⋯"}</i>`, "tk", "etat|" + g.id, `aria-label="Changer l’état de ${esc(nom(g))}"`)}</div>`; };
-  const paquets = S.tri === "c" ? [...Object.keys(TYPES), null].map(k => [k, montre.filter(g => F(g).type === k)]).filter(x => x[1].length) : [["", montre]];
-  $("gl").innerHTML = paquets.map(([k, x]) => (S.tri === "c" ? `<h2 class="cat"><span>${k ? TYPES[k].nom : "Catégorie à choisir"}</span><span>${x.length}</span></h2>` : "") + x.map(ligne).join("")).join("") || `<p class="petit">${q ? "Aucun groupe trouvé. Tu peux l’ajouter comme imprévu." : L.length ? "Aucun groupe ici." : "Aucun groupe attendu. Touche « Ajouter un groupe imprévu » pour calculer, ou importe le Master dans l’autre page."}</p>`;
+  const paquets = q ? [["", trouve.l]] : S.tri === "c" ? [...Object.keys(TYPES), null].map(k => [k, montre.filter(g => F(g).type === k)]).filter(x => x[1].length) : [["", montre]];
+  $("gl").innerHTML = (q && !trouve.exact && trouve.l.length ? '<p class="petit" role="status">Rien d’exact. Peut-être :</p>' : "") + (paquets.map(([k, x]) => (S.tri === "c" && !q ? `<h2 class="cat"><span>${k ? TYPES[k].nom : "Catégorie à choisir"}</span><span>${x.length}</span></h2>` : "") + x.map(ligne).join("")).join("") || `<p class="petit">${q ? "Aucun groupe trouvé. Tu peux l’ajouter comme imprévu." : L.length ? "Aucun groupe ici." : "Aucun groupe attendu. Touche « Ajouter un groupe imprévu » pour calculer, ou importe le Master dans l’autre page."}</p>`);
 }
 
 const doubleHtml = d => `<p class="note"><b>Ce numéro est déjà dans la liste :</b> ${esc(nom(d))}. ${b("groupe", "Ouvrir ce groupe", "txt", d.id)}</p>`;
@@ -293,7 +294,7 @@ document.addEventListener("click", e => {
   if (!x.isConnected && a !== "f") (dans ? $("feuille") : document).querySelector(`[data-a="${a}"]${v !== undefined ? `[data-v="${CSS.escape(v)}"]` : ""}`)?.focus({ preventScroll: true });
 });
 document.addEventListener("input", e => { const { i, v } = e.target.dataset, val = e.target.value;
-  if (e.target.id === "q") { cherche = val; return remplirListe(J.tous(S).sort((p, q) => (p.m ?? 1e4) - (q.m ?? 1e4)), heure()); }
+  if (e.target.id === "q") { cherche = val; remplirListe(J.tous(S).sort((p, q) => (p.m ?? 1e4) - (q.m ?? 1e4)), heure()); $("vue").scrollTop = 0; return; }
   if (!i) return;
   if (i === "dit") { dit = val; return dessinerFeuille(); }
   if (i === "no" || i === "xno") e.target.value = val.replace(/\D/g, "");
@@ -307,7 +308,7 @@ document.addEventListener("input", e => { const { i, v } = e.target.dataset, val
 // La feuille de dictée tient au-dessus du clavier
 const placer = () => document.documentElement.style.setProperty("--vv", `${Math.round(visualViewport.height)}px`);
 if (window.visualViewport) { for (const e of ["resize", "scroll"]) visualViewport.addEventListener(e, placer); document.addEventListener("focusin", () => { for (const d of [100, 400, 900]) setTimeout(placer, d); }); placer(); }
-document.addEventListener("keydown", e => { if (e.target.id === "dit" && e.key === "Enter") { e.preventDefault(); e.target.blur(); } }); // ✓ ferme le clavier au lieu d'aller à la ligne
+document.addEventListener("keydown", e => { if (["dit", "q"].includes(e.target.id) && e.key === "Enter") { e.preventDefault(); e.target.blur(); } }); // ✓ ferme le clavier au lieu d'aller à la ligne
 
 /* ---- Import ---- */
 let importNo = 0, photoNo = 0;

@@ -87,3 +87,5 @@ dialog.en-haut{margin:0 auto auto;padding-top:env(safe-area-inset-top);padding-b
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:350px){.step button{width:44px}.step .n{width:48px}.sum strong{font-size:17px;white-space:nowrap}.sum .sec{padding:0 10px}}
 @media(max-height:600px){dialog.en-haut .hd{padding-block:6px 4px}dialog.en-haut textarea{height:60px;font-size:17px;padding-block:6px}dialog.en-haut #aide{display:none}dialog.en-haut .act{padding-block:4px 8px}dialog.en-haut .dit{padding-block:4px;min-height:0}}
+.indice{display:none;font-size:14px;color:var(--soft)}#q:focus:placeholder-shown~.indice{display:block}
+#vue.cherche>:not(.find):not(#gl):not([data-a=nouveau]),#vue.cherche .find .seg,#vue.cherche .find .tri{display:none}
