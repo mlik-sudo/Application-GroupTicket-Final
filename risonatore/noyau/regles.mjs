@@ -22,15 +22,18 @@ export const TYPES = {
 
 /* Les quantités sont les personnes PRÉSENTES. n = { ad, ai, et, en, bb } ; prof et cl (classes) : scolaire seulement ;
    frais : les 0 à 4 ans paient des frais de service (dîner en salle, spectacle) ; divise : le groupe se sépare entre musées. */
-// Le responsable compte parfois les professeurs (ou les accompagnateurs, besoins particuliers) avec les adultes : « 18 adultes », dont 3 professeurs.
-// melables : ceux qui peuvent s'y cacher. r.dans : vrai = il faut les en sortir.
-export const melables = r => r.type === "sc" ? r.prof : r.type === "bp" ? r.hote : 0;
-export const adultes = r => Math.max(0, r.n.ad - (r.dans ? melables(r) : 0));
+// Le responsable annonce parfois un nombre qui comprend déjà des entrées gratuites : « 18 adultes », dont 3 professeurs ; « 25 adultes », dont 5 autochtones.
+// r.dans[k] = l'âge où elles se cachent ; absent = à part. LIBRES : celles du groupe. lieux : les âges possibles, adultes d'abord.
+export const LIBRES = r => ["prof", "hote", "aut", "ch", "acc"].filter(k => r[k] && (k === "prof" ? r.type === "sc" : k === "hote" ? TYPES[r.type]?.hote : k !== "acc" || r.type !== "bp"));
+export const lieux = (r, k) => (k === "aut" || k === "acc" || (k === "hote" && r.type === "bp") ? ["ad", "ai", "et", "en", "bb"] : ["ad", "ai"]).filter(a => r.n[a]);
+export const lieu = (r, k) => { const L = r.dans?.[k] ? lieux(r, k) : []; return L.includes(r.dans?.[k]) ? r.dans[k] : L[0] || null; };
+export const incluses = (r, a) => LIBRES(r).filter(k => lieu(r, k) === a);
+export const net = r => Object.fromEntries(Object.entries(r.n).map(([a, x]) => [a, Math.max(0, x - incluses(r, a).reduce((s, k) => s + r[k], 0))])); // les âges sans ces entrées gratuites
 
 export function calculer(r) {
-  const { type, prof = 0, cl = 0, hote = 0, aut = 0, frais = false, divise = false } = r, n = { ...r.n, ad: adultes(r) };
+  const { type, prof = 0, cl = 0, hote = 0, aut = 0, frais = false, divise = false } = r, n = net(r);
   const T = TYPES[type], ecole = type === "sc", doutes = [];
-  if (r.dans && melables(r) > r.n.ad) doutes.push(`Plus ${ecole ? "de professeurs" : "d’accompagnateurs"} (${melables(r)}) que d’adultes annoncés (${r.n.ad}) : vérifie les nombres.`);
+  for (const [a, , mot] of AGES) { const x = incluses(r, a).reduce((s, k) => s + r[k], 0); if (x > r.n[a]) doutes.push(`Plus d’entrées gratuites incluses (${x}) que de personnes annoncées (${r.n[a]}, « ${mot} ») : vérifie les nombres.`); }
   // Scolaire, règle stricte : 1 professeur gratuit par classe, les autres comptent comme adultes
   const profG = ecole ? Math.min(prof, cl) : 0, profA = ecole ? prof - profG : 0, N = { ...n, ad: n.ad + profA };
   const comptes = AGES.filter(([k]) => k !== "bb" || frais), base = comptes.reduce((s, [k]) => s + N[k], 0);

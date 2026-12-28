@@ -88,7 +88,7 @@ test("mots de la caisse", () => {
 test("étudiants d'une école : total annoncé et classes", () => { assert.ok(dit("25 étudiants, 3 professeurs, 30 en tout", "sc").alertes.some(a => /30 en tout/.test(a))); assert.deepEqual(dit("2 classes de 25 étudiants", "sc").q, {}); });
 test("autochtones : gratuits, comptés à part", () => {
   const r = c("st", { ad: 20 }, { aut: 5 }); assert.equal(r.gratuits, 0); assert.equal(r.base, 20); assert.ok(r.doutes.some(d => /Autochtones/.test(d))); assert.equal(c("st", { ad: 14 }, { aut: 5 }).tarif, false);
-  assert.deepEqual(dit("2 aînés, 10 adultes, 3 autochtones, 15 en tout"), { q: { ai: 2, ad: 10, aut: 3 }, choix: [], alertes: [], entendus: [], inconnus: [] }); assert.deepEqual(dit("20 adultes, 3 enfants autochtones").q, { ad: 20, aut: 3 }); assert.deepEqual(dit("20 adultes dont 3 autochtones").q, {});
+  assert.deepEqual(dit("2 aînés, 10 adultes, 3 autochtones, 15 en tout"), { q: { ai: 2, ad: 10, aut: 3 }, choix: [], alertes: [], entendus: [], inconnus: [] }); assert.deepEqual(dit("20 adultes, 3 enfants autochtones").q, { ad: 20, aut: 3 }); assert.deepEqual([dit("20 adultes dont 3 autochtones").q, dit("20 adultes dont 3 autochtones").dans], [{ ad: 20, aut: 3 }, { aut: "ad" }]);
 });
 test("dictée : mots mal entendus, corrigés et montrés", () => {
   for (const t of ["16 ans nés", "16 est né", "16 et nés", "16 années", "16 Énée", "16 ennés", "16 nez", "seize ans nés"]) { const r = dit(t); assert.deepEqual(r.q, { ai: 16 }, t); assert.equal(r.entendus.length, 1, t); assert.ok(r.entendus[0].includes(t), t); assert.match(r.entendus[0], /aînés/); }
@@ -148,16 +148,25 @@ test("jamais plus de 3 chiffres : 1 à 999 écrits en morceaux, 1000 et plus ref
 });
 test("professeurs à part, ou déjà dans les adultes", () => { // demandé par Saheb : 18 adultes, dont 3 professeurs, 4 classes
   const r = dans => ({ type: "sc", n: { ad: 18, ai: 0, et: 0, en: 30, bb: 0 }, prof: 3, cl: 4, hote: 0, ch: 0, acc: 0, aut: 0, dans });
-  assert.deepEqual([calculer(r(true)).base, calculer(r(true)).profG, J.total(r(true))], [45, 3, 48]);
-  for (const d of [false, undefined]) assert.deepEqual([calculer(r(d)).base, calculer(r(d)).profG, J.total(r(d))], [48, 3, 51]);
-  assert.deepEqual([calculer({ ...r(true), cl: 2 }).base, J.total({ ...r(true), cl: 2 })], [46, 48]); // le 3e professeur, sans classe, reste un adulte payant
-  assert.match(calculer({ ...r(true), prof: 20, cl: 20 }).doutes.join(), /vérifie les nombres/);
-  assert.equal(calculer({ ...r(true), type: "st" }).base, 48);
-  for (const t of ["18 adultes dont 3 professeurs, 30 élèves, 4 classes", "18 adultes, incluant trois profs. 30 élèves, 4 classes"]) { const c = comprendre(t, "sc"); assert.deepEqual([c.q, c.dans], [{ ad: 18, prof: 3, en: 30, cl: 4 }, true], t); }
+  assert.deepEqual([calculer(r({ prof: "ad" })).base, calculer(r({ prof: "ad" })).profG, J.total(r({ prof: "ad" }))], [45, 3, 48]);
+  for (const d of [{}, undefined, false]) assert.deepEqual([calculer(r(d)).base, calculer(r(d)).profG, J.total(r(d))], [48, 3, 51]);
+  assert.deepEqual([calculer({ ...r({ prof: "ad" }), cl: 2 }).base, J.total({ ...r({ prof: "ad" }), cl: 2 })], [46, 48]); // le 3e professeur, sans classe, reste un adulte payant
+  assert.match(calculer({ ...r({ prof: "ad" }), prof: 20, cl: 20 }).doutes.join(), /vérifie les nombres/);
+  assert.equal(calculer({ ...r({ prof: "ad" }), type: "st" }).base, 48);
+  for (const t of ["18 adultes dont 3 professeurs, 30 élèves, 4 classes", "18 adultes, incluant trois profs. 30 élèves, 4 classes"]) { const c = comprendre(t, "sc"); assert.deepEqual([c.q, c.dans], [{ ad: 18, prof: 3, en: 30, cl: 4 }, { prof: "ad" }], t); }
   for (const [t, ty] of [["18 adultes dont 3 professeurs", "st"], ["30 élèves dont 3 professeurs", "sc"], ["ajoute 5 adultes dont 3 professeurs", "sc"]]) assert.deepEqual([comprendre(t, ty).q, comprendre(t, ty).dans], [{}, undefined], t);
 });
 test("besoins particuliers : accompagnateurs à part, ou inclus dans les adultes", () => { // exemple de Saheb : 25 et 10 accompagnateurs
   const r = dans => ({ type: "bp", n: { ad: 25, ai: 0, et: 0, en: 0, bb: 0 }, prof: 0, cl: 0, hote: 10, ch: 0, acc: 0, aut: 0, dans }), x = d => { const c = calculer(r(d)); return [c.base, c.gratuits, c.payants, J.total(r(d))]; };
-  assert.deepEqual(x(false), [25, 1, 24, 25]); assert.deepEqual(x(true), [15, 0, 15, 15]);
-  const c = comprendre("25 adultes dont 10 accompagnateurs", "bp"); assert.deepEqual([c.q, c.dans], [{ ad: 25, hote: 10 }, true]); assert.deepEqual(comprendre("25 adultes dont 10 accompagnateurs", "sc").q, {});
+  assert.deepEqual(x({}), [25, 1, 24, 25]); assert.deepEqual(x({ hote: "ad" }), [15, 0, 15, 15]);
+  const c = comprendre("25 adultes dont 10 accompagnateurs", "bp"); assert.deepEqual([c.q, c.dans], [{ ad: 25, hote: 10 }, { hote: "ad" }]); assert.deepEqual(comprendre("25 adultes dont 10 accompagnateurs", "sc").q, {});
+});
+test("toute entrée gratuite : à part, ou incluse dans un âge", () => { // exemple de Saheb : 25 adultes et 5 autochtones
+  const r = (dans, plus = {}) => ({ type: "st", n: { ad: 25, ai: 0, et: 0, en: 0, bb: 0 }, prof: 0, cl: 0, hote: 0, ch: 0, acc: 0, aut: 5, dans, ...plus }), x = o => { const c = calculer(o); return [c.base, c.gratuits, c.payants, J.total(o)]; };
+  assert.deepEqual(x(r({})), [25, 1, 24, 30]); assert.deepEqual(x(r({ aut: "ad" })), [20, 0, 20, 25]);
+  const mixte = { ad: 25, ai: 0, et: 0, en: 30, bb: 0 }; assert.deepEqual(calculer(r({ aut: "en" }, { n: mixte })).payes.ad + calculer(r({ aut: "en" }, { n: mixte })).gratuits, 25); assert.equal(J.total(r({ aut: "en" }, { n: mixte })), 55);
+  assert.deepEqual(x(r({ aut: "en" })), [20, 0, 20, 25]); // l'âge choisi n'a plus personne : on revient aux adultes
+  assert.deepEqual(x(r({ aut: "ad", ch: "ad" }, { ch: 1 })), [19, 0, 19, 24]); assert.match(calculer(r({ aut: "ad" }, { aut: 30 })).doutes.join(), /vérifie les nombres/);
+  for (const [t, ty, q, d] of [["25 adultes dont 5 autochtones", "st", { ad: 25, aut: 5 }, { aut: "ad" }], ["10 adultes, 30 élèves dont cinq autochtones", "sc", { ad: 10, en: 30, aut: 5 }, { aut: "en" }], ["25 aînés dont 10 accompagnateurs", "bp", { ai: 25, hote: 10 }, { hote: "ai" }], ["20 adultes dont 2 guides", "to", { ad: 20, hote: 2 }, { hote: "ad" }]]) { const c = comprendre(t, ty); assert.deepEqual([c.q, c.dans], [q, d], t); }
+  assert.deepEqual(comprendre("20 enfants dont 1 chauffeur", "st").q, {});
 });

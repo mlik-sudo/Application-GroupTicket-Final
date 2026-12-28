@@ -129,13 +129,16 @@ function lexemes(prepare) {
 }
 
 // « 18 adultes dont 3 professeurs » : la seule tournure de ce genre qui est claire. Les autres restent refusées (PIEGE).
-const DONT = new RegExp(`\\b(adultes?)[ ,.]+(?:dont|incluant|comprenant|y compris|compris|inclus)(?: les)? ((?:\\d+|${[...Object.keys(U), ...Object.keys(D)].join("|")}) (?:professeure?s?|profs?|enseignante?s?|accompagnat(?:eur|rice)s?))(?![a-zà-ÿ])`, "gi"), VERBE = /ajout|encore|enl[eè]v|retir|(de|en) plus/i;
+const DONT = new RegExp(`(?<![a-zà-ÿ])(adultes?|a[iî]n[ée]e?s?|[ée]tudiante?s?|enfants?|[ée]l[èe]ves?|jeunes?)[ ,.]+(?:dont|incluant|comprenant|y compris|compris|inclus)(?: les)? ((?:\\d+|${[...Object.keys(U), ...Object.keys(D)].join("|")}) (professeure?s?|profs?|enseignante?s?|guides?|accompagnat(?:eur|rice)s?|autochtones?|chauffeure?s?))(?![a-zà-ÿ])`, "gi"), VERBE = /ajout|encore|enl[eè]v|retir|(de|en) plus/i;
 
 /* type : catégorie du groupe ; deja : quantités déjà entrées, pour « ajoute 5 aînés ».
    Renvoie { q: {clé: nombre}, choix: [{ cle, texte, options }], alertes: [texte], entendus: [mots corrigés], inconnus: [{ n, texte, alerte, probables: [clés] }] } */
 export function comprendre(texte, type, deja = null) {
-  const entendus = []; let dans = false; const t = ecouter(texte, entendus).replace(DONT, (tout, ad, profs) => { if (type !== (/ acc/i.test(profs) ? "bp" : "sc") || VERBE.test(texte)) return tout; dans = true; return `${ad}, ${profs}`; });
-  return { ...(dans ? { dans } : {}), inconnus: [], ...((deja && ajuster(t, type, deja, entendus)) || analyser(t, type, entendus)), entendus: [...new Set(entendus)] };
+  const entendus = [], dans = {}, t = ecouter(texte, entendus).replace(DONT, (tout, mot, libres, qui) => { // null : pas prévu pour ce groupe, donc refusé plus loin
+    const a = /^ad/i.test(mot) ? "ad" : /^a/i.test(mot) ? "ai" : /^[ée]t/i.test(mot) ? type === "sc" ? null : "et" : "en", k = /^(p|e)/i.test(qui) ? type === "sc" && "prof" : /^g/i.test(qui) ? type === "to" && "hote" : /^ac/i.test(qui) ? type === "bp" && "hote" : /^au/i.test(qui) ? "aut" : "ch";
+    if (!a || !k || dans[k] || VERBE.test(texte) || (a !== "ad" && a !== "ai" && (k === "prof" || k === "ch" || (k === "hote" && type === "to")))) return tout;
+    dans[k] = a; return `${mot}, ${libres}`; });
+  return { ...(Object.keys(dans).length ? { dans } : {}), inconnus: [], ...((deja && ajuster(t, type, deja, entendus)) || analyser(t, type, entendus)), entendus: [...new Set(entendus)] };
 }
 
 /* « ajoute 5 aînés », « enlève 2 adultes », « 5 aînés de plus » : le nouveau total est proposé, jamais appliqué seul. */
