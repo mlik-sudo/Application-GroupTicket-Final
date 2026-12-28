@@ -146,3 +146,13 @@ test("jamais plus de 3 chiffres : 1 à 999 écrits en morceaux, 1000 et plus ref
   for (const t of ["1000", "1 000", "1234", "1500", "10000"]) { const r = comprendre(t + " adultes, 5 enfants", "st"); assert.deepEqual(r.q, { en: 5 }, t); assert.match(r.alertes[0], /3 chiffres/); }
   assert.deepEqual(comprendre("100 20 adultes", "st").choix[0].options, [120, 20]); assert.match(comprendre("320 adultes", "st").alertes[0], /rare/); assert.deepEqual(comprendre("150 adultes", "st").alertes, []);
 });
+test("professeurs à part, ou déjà dans les adultes", () => { // demandé par Saheb : 18 adultes, dont 3 professeurs, 4 classes
+  const r = dans => ({ type: "sc", n: { ad: 18, ai: 0, et: 0, en: 30, bb: 0 }, prof: 3, cl: 4, hote: 0, ch: 0, acc: 0, aut: 0, dans });
+  assert.deepEqual([calculer(r(true)).base, calculer(r(true)).profG, J.total(r(true))], [45, 3, 48]);
+  for (const d of [false, undefined]) assert.deepEqual([calculer(r(d)).base, calculer(r(d)).profG, J.total(r(d))], [48, 3, 51]);
+  assert.deepEqual([calculer({ ...r(true), cl: 2 }).base, J.total({ ...r(true), cl: 2 })], [46, 48]); // le 3e professeur, sans classe, reste un adulte payant
+  assert.match(calculer({ ...r(true), prof: 20, cl: 20 }).doutes.join(), /vérifie les nombres/);
+  assert.equal(calculer({ ...r(true), type: "st" }).base, 48);
+  for (const t of ["18 adultes dont 3 professeurs, 30 élèves, 4 classes", "18 adultes, incluant trois profs. 30 élèves, 4 classes"]) { const c = comprendre(t, "sc"); assert.deepEqual([c.q, c.dans], [{ ad: 18, prof: 3, en: 30, cl: 4 }, true], t); }
+  for (const [t, ty] of [["18 adultes dont 3 professeurs", "st"], ["30 élèves dont 3 professeurs", "sc"], ["ajoute 5 adultes dont 3 professeurs", "sc"]]) assert.deepEqual([comprendre(t, ty).q, comprendre(t, ty).dans], [{}, undefined], t);
+});

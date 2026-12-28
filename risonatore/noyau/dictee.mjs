@@ -128,11 +128,14 @@ function lexemes(prepare) {
   return out;
 }
 
+// « 18 adultes dont 3 professeurs » : la seule tournure de ce genre qui est claire. Les autres restent refusées (PIEGE).
+const DONT = new RegExp(`\\b(adultes?)[ ,.]+(?:dont|incluant|comprenant|y compris|compris|inclus)(?: les)? ((?:\\d+|${[...Object.keys(U), ...Object.keys(D)].join("|")}) (?:professeure?s?|profs?|enseignante?s?))(?![a-zà-ÿ])`, "gi"), VERBE = /ajout|encore|enl[eè]v|retir|(de|en) plus/i;
+
 /* type : catégorie du groupe ; deja : quantités déjà entrées, pour « ajoute 5 aînés ».
    Renvoie { q: {clé: nombre}, choix: [{ cle, texte, options }], alertes: [texte], entendus: [mots corrigés], inconnus: [{ n, texte, alerte, probables: [clés] }] } */
 export function comprendre(texte, type, deja = null) {
-  const entendus = [], t = ecouter(texte, entendus);
-  return { inconnus: [], ...((deja && ajuster(t, type, deja, entendus)) || analyser(t, type, entendus)), entendus: [...new Set(entendus)] };
+  const entendus = []; let dans = false; const t = ecouter(texte, entendus).replace(DONT, (tout, ad, profs) => { if (type !== "sc" || VERBE.test(texte)) return tout; dans = true; return `${ad}, ${profs}`; });
+  return { ...(dans ? { dans } : {}), inconnus: [], ...((deja && ajuster(t, type, deja, entendus)) || analyser(t, type, entendus)), entendus: [...new Set(entendus)] };
 }
 
 /* « ajoute 5 aînés », « enlève 2 adultes », « 5 aînés de plus » : le nouveau total est proposé, jamais appliqué seul. */
