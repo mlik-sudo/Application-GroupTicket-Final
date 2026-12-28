@@ -17,7 +17,7 @@ const maintenant = () => { const d = new Date(); return d.getHours() * 60 + d.ge
 const nu = t => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 const { S: depart, abimee } = J.charger(localStorage);
-let S = depart, filtre = "at", cherche = "", pave = null, premier = true, coches = {}, ecart = false, retour = null, ouverte = null, feuille = null, dit = "", choisis = {}, zero = null;
+let S = depart, filtre = "at", cherche = "", pave = null, premier = true, coches = {}, ecart = false, retour = null, ouverte = null, feuille = null, dit = "", choisis = {}, zero = null, derniere = null, gardee = false;
 let avis = abimee ? "La journée enregistrée était illisible : l’app repart à neuf." : "", file = [], pdfEtat = null, hors = null, nouvelleVersion = null, echec = false; // échec d'un import pendant qu'on est à la calculatrice
 const garder = () => { if (!J.garder(localStorage, S)) avis = "Le téléphone refuse d’enregistrer : la journée sera perdue si tu fermes l’app."; };
 
@@ -204,23 +204,29 @@ const FEUILLES = {
   dictee: () => `<div class="hd dhd"><h2 class="vh">Dictée</h2>${b("fermer", "‹ Retour")}${b("remplir", "Remplir les cases", "go", "", 'id="remplir"')}</div><div style="padding:0 16px"><textarea id="dit" data-i="dit" enterkeyhint="done" aria-label="Ce que tu dictes" placeholder="${cur().type === "sc" ? "50 élèves, 3 professeurs, 2 classes" : "2 aînés, 10 adultes, 15 enfants"}">${esc(dit)}</textarea></div><div class="aide"><p id="aide" aria-live="polite">${aideDit()}</p><span id="zero">${zeroCourt()}</span></div><div id="compris" aria-live="polite">${comprisHtml()}</div>`
 };
 const nomCase = k => k === "hote" ? TYPES[cur().type].hote[0] : k === "ch" ? "Chauffeur" : k === "aut" ? "Autochtones" : k === "acc" ? "Accompagnateur, personne handicapée" : lignes(cur()).find(l => l[0] === k)?.[1];
-function lireDit() { const f = cur(), r = comprendre(dit, f.type, Object.fromEntries([...lignes(f).map(l => l[0]), "aut", "hote", "ch", "acc"].map(k => [k, boite(f, k)[k]]))), q = { ...r.q }, reste = []; for (const c of r.choix) { const v = choisis[c.texte]; if (v === undefined) reste.push(c); else if (c.cles) { delete q[c.cles[1 - c.cles.indexOf(v)]]; q[v] = c.n; } else q[c.cle] = v; } for (const x of r.inconnus) if (choisis[x.texte]) q[choisis[x.texte]] = (q[choisis[x.texte]] || 0) + x.n; return { ...r, q, reste }; }
+// Une nouvelle dictée remplace la dernière : ce qu'elle seule avait mis repart, sauf « ajoute… » ou « Garder ». Un nombre corrigé au doigt reste.
+const CLES = ["ai", "ad", "et", "en", "bb", "prof", "cl", "aut", "ch", "acc", "hote", "frais"], valeurs = r => Object.fromEntries(CLES.map(k => [k, boite(r, k)[k]])), AJOUT = /ajout|encore|enl[eè]v|retir|(de|en) plus/i;
+const deDictee = () => { const r = cur(), d = derniere; return d?.id === S.cur && d.type === r.type && !r.done ? CLES.filter(k => d.mis[k] !== d.avant[k] && boite(r, k)[k] === d.mis[k]) : []; };
+function lireDit() { const f = cur(), r = comprendre(dit, f.type, Object.fromEntries([...lignes(f).map(l => l[0]), "aut", "hote", "ch", "acc"].map(k => [k, boite(f, k)[k]]))), q = { ...r.q }, reste = []; for (const c of r.choix) { const v = choisis[c.texte]; if (v === undefined) reste.push(c); else if (c.cles) { delete q[c.cles[1 - c.cles.indexOf(v)]]; q[v] = c.n; } else q[c.cle] = v; } for (const x of r.inconnus) if (choisis[x.texte]) q[choisis[x.texte]] = (q[choisis[x.texte]] || 0) + x.n;
+  const vises = [...Object.keys(q), ...reste.flatMap(c => c.cles || [c.cle]), ...(r.frais === undefined ? [] : ["frais"])], partis = Object.keys(q).length && !AJOUT.test(dit) ? deDictee().filter(k => !vises.includes(k)) : [];
+  return { ...r, q, reste, partis }; }
 function comprisHtml() {
-  const { q, choix, alertes: al, entendus, inconnus, frais } = lireDit(), alertes = [...entendus, ...al.filter(a => !inconnus.some(x => x.alerte === a))], f = cur(), qui = [...lignes(f).map(l => [l[0], l[1]]), ["aut", "Autochtones"]];
+  const { q, choix, alertes: al, entendus, inconnus, frais, partis } = lireDit(), alertes = [...entendus, ...al.filter(a => !inconnus.some(x => x.alerte === a))], f = cur(), qui = [...lignes(f).map(l => [l[0], l[1]]), ["aut", "Autochtones"]];
   return (alertes.length ? `<div class="note"><ul>${alertes.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : "")
     + inconnus.map(x => `<div class="note"><b>${esc(x.texte)} : pas compris.</b> ${x.probables.length === 1 ? `${x.oreille ? "Ça ressemble à" : "D’après l’ordre, sans doute"} : <b>${nomCase(x.probables[0])}</b>. ` : ""}C’est qui ? Sans réponse, ce n’est pas compté.<div class="bt">${[...qui.filter(([k]) => x.probables.includes(k)), ...qui.filter(([k]) => !x.probables.includes(k))].map(([k, l]) => b("choix", l, "", `${x.texte}|${k}`, `aria-pressed="${choisis[x.texte] === k}"`)).join("")}</div></div>`).join("")
     + choix.map(c => `<div class="note${choisis[c.texte] === undefined ? " question" : ""}"><b>${c.texte}.</b> ${c.question || "Combien en tout ?"}<div class="bt">${c.options.map((o, i) => b("choix", c.noms?.[i] ?? o, "", `${c.texte}|${o}`, `aria-pressed="${choisis[c.texte] === o}"`)).join("")}</div></div>`).join("")
-    + `<div class="dit">${Object.entries(q).map(([k, n]) => { const la = boite(f, k)[k]; return `<span><b>${n}</b>${nomCase(k)}${la && la !== n ? ` <small>au lieu de ${la}</small>` : ""}</span>`; }).join("")}${frais === undefined ? "" : `<span>Moins de 5 ans <b>${frais ? "avec" : "sans"}</b> service : ${frais ? "payants" : "gratuits"}</span>`}</div>`;
+    + `<div class="dit">${Object.entries(q).map(([k, n]) => { const la = boite(f, k)[k]; return `<span><b>${n}</b>${nomCase(k)}${la && la !== n ? ` <small>au lieu de ${la}</small>` : ""}</span>`; }).join("")}${frais === undefined ? "" : `<span>Moins de 5 ans <b>${frais ? "avec" : "sans"}</b> service : ${frais ? "payants" : "gratuits"}</span>`}</div>`
+    + (partis.length ? `<div class="note"><b>${gardee ? "Gardé de la dictée d’avant" : "Cette dictée remplace la dernière. Sera enlevé"} :</b> ${partis.map(k => k === "frais" ? "le service des moins de 5 ans" : `${boite(f, k)[k]} ${nomCase(k)}`).join(", ")}.<div class="bt">${b("gardee", gardee ? "Enlever" : "Garder")}</div></div>` : "");
 }
 // Une seule touche pour tout recommencer, et une pour revenir
-const zeroHtml = () => { const r = cur(); return zero?.id === S.cur ? `<div class="fait zero"><span>Tout est à 0.</span>${b("dezero", "Annuler")}</div>` : J.total(r) || r.cl || r.ch || r.acc ? b("effacer", "Tout remettre à 0", "sec zero") : ""; };
+const zeroHtml = () => { const r = cur(); return zero?.id === S.cur ? `<div class="fait zero"><span>${zero.mot || "Tout est à 0."}</span>${b("dezero", "Annuler")}</div>` : J.total(r) || r.cl || r.ch || r.acc ? `<div class="deux">${deDictee().length ? b("refaire", "Refaire la dictée", "sec") : ""}${b("effacer", "Tout remettre à 0", "sec")}</div>` : ""; };
 const zeroCourt = () => { const r = cur(); return zero?.id === S.cur ? b("dezero", "Remettre les nombres", "txt") : J.total(r) || r.cl || r.ch || r.acc ? b("effacer", "Tout remettre à 0", "txt") : ""; }; // en haut : le clavier cache le bas
 function etatRemplir() { const r = lireDit(), n = r.reste.length, x = $("remplir"); x.disabled = !Object.keys(r.q).length && !n; x.textContent = n ? n > 1 ? `Répondre à ${n} questions` : "Répondre à la question" : "Remplir les cases"; }
-const aideDit = () => dit.trim() ? "Vérifie, puis touche le bouton orange." : "Touche le micro du clavier et parle, ou écris.";
+const aideDit = () => dit.trim() ? b("refaire", "Refaire la dictée", "txt") : "Touche le micro du clavier et parle, ou écris.";
 function dessinerFeuille() {
   if (!feuille) return;
   const d = $("feuille"), [n, v] = feuille, y = d.scrollTop; d.classList.toggle("en-haut", n === "dictee");
-  if (d.open && n === "dictee" && $("dit")) { $("compris").innerHTML = comprisHtml(); $("zero").innerHTML = zeroCourt(); $("aide").textContent = aideDit(); return etatRemplir(); } // ne jamais redessiner le champ : iOS couperait la dictée
+  if (d.open && n === "dictee" && $("dit")) { $("compris").innerHTML = comprisHtml(); $("zero").innerHTML = zeroCourt(); $("aide").innerHTML = aideDit(); return etatRemplir(); } // ne jamais redessiner le champ : iOS couperait la dictée
   d.innerHTML = FEUILLES[n](v); if (!d.open) d.showModal(); d.scrollTop = y;
   if (n === "dictee") { etatRemplir(); $("dit").focus(); }
 }
@@ -248,7 +254,7 @@ const versListe = () => { S.onglet = "calc"; if (!S.imp) S.ph = "jour"; S.cur = 
 const corr = (cle, c) => { S.imp.corr[cle] = { ...S.imp.corr[cle], ...c }; };
 
 const A = {
-  f: v => { const [n, x] = v.split("|"); pave = null; if (n === "dictee") { dit = ""; choisis = {}; } if (n === "comparer") ecart = false; dessiner(); ouvrir(n, x); },
+  f: v => { const [n, x] = v.split("|"); pave = null; if (n === "dictee") { dit = ""; choisis = {}; gardee = false; } if (n === "comparer") ecart = false; dessiner(); ouvrir(n, x); },
   fermer, avis: () => { avis = ""; dessiner(); },
   musee: m => { S.musee = m; S.cur = null; retour = null; fermer(); dessiner(); },
   onglet: v => { S.onglet = v; retour = null; if (!echec) avis = ""; if (v === "master") echec = false; dessiner(); },
@@ -273,6 +279,10 @@ const A = {
   vis: v => { const [m, x] = v.split("|"), r = cur(); if (x) r.vis[m] = x; else delete r.vis[m]; r.ok = false; r.main = true; dessiner(); }, divise: () => { const r = cur(); r.divise = !r.divise; r.ok = false; r.main = true; dessiner(); },
   moins: k => { const o = boite(cur(), k); if (!o[k]) return; o[k]--; change(); premier = true; dessiner(); }, plus: k => { const o = boite(cur(), k); o[k] = Math.min(999, o[k] + 1); change(); premier = true; dessiner(); },
   frais: () => { cur().frais = !cur().frais; change(); dessiner(); }, effacer: () => { const r = cur(), garde = JSON.stringify(Object.fromEntries(QTES.map(k => [k, r[k]]))); Object.assign(r, { n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0 }, prof: 0, cl: 0, aut: 0, ch: 0, acc: 0, hote: r.type === "to" ? 1 : 0, frais: false }); pave = null; change(); zero = { id: S.cur, garde }; dessiner(); dessinerFeuille(); },
+  gardee: () => { gardee = !gardee; dessinerFeuille(); },
+  // dans la feuille : vider le texte ; sur la calculatrice : reprendre les nombres d'avant la dictée, puis redicter
+  refaire: () => { dit = ""; choisis = {}; gardee = false; if (feuille) { const c = $("dit"); c.blur(); c.value = ""; dessinerFeuille(); return c.focus(); }
+    const r = cur(), garde = JSON.stringify(Object.fromEntries(QTES.map(k => [k, r[k]]))); for (const k of deDictee()) boite(r, k)[k] = derniere.avant[k]; pave = null; change(); zero = { id: S.cur, garde, mot: "Dictée annulée." }; dessiner(); ouvrir("dictee"); },
   dezero: () => { const { garde } = zero; Object.assign(cur(), JSON.parse(garde)); change(); dessiner(); dessinerFeuille(); },
   pave: k => { if (pave === k) { pave = null; dessiner(); } else pavePour(k); },
   touche: x => { const r = cur(), o = boite(r, pave), Q = lignes(r).map(l => l[0]);
@@ -286,7 +296,9 @@ const A = {
   vers: v => { const [k, id] = v.split("|"); fermer(); if (k === "enlever") { const x = S.x.find(x => x.id === id), cle = `${S.musee}|${id}`; retour = { txt: `${nom(x)} : enlevé de la liste`, x, l: [[cle, S.g[cle]]] }; S.x = S.x.filter(y => y !== x); delete S.g[cle]; } else if (k === "dur") delete F(J.tous(S).find(g => g.id === id)).done.d; else marquer(id, k === "autre" ? { s: maintenant(), m: maintenant(), n: null } : null, k === "np" || k === "an" ? k : "", { at: "de nouveau attendu", autre: "passé à une autre caisse", np: "non présenté", an: "annulé" }[k]); dessiner(); },
   cloturer: () => { const L = J.tous(S).filter(g => ["attendu", "retard"].includes(etat(g))); retour = { txt: `${pl(L.length, "groupe")} : non présenté${L.length > 1 ? "s" : ""}`, l: L.map(g => [`${S.musee}|${g.id}`, { ...F(g) }]) }; for (const g of L) F(g).abs = "np"; fermer(); dessiner(); $("vue").scrollTop = 0; },
   choix: v => { const i = v.lastIndexOf("|"); const x = v.slice(i + 1); choisis[v.slice(0, i)] = /^\d+$/.test(x) ? +x : x; dessinerFeuille(); },
-  remplir: () => { const { q, reste, choix, frais } = lireDit(), r = cur(); if (reste.length) { $("dit").blur(); $("compris").querySelector(".question")?.scrollIntoView({ block: "center" }); return; } for (const c of choix) if (c.cles) for (const k of c.cles) boite(r, k)[k] = 0; for (const [k, n] of Object.entries(q)) boite(r, k)[k] = Math.min(999, n); if (frais !== undefined) r.frais = frais; change(); fermer(); dessiner(); $("vue").scrollTop = 0; },
+  remplir: () => { const { q, reste, choix, frais, partis } = lireDit(), r = cur(); if (reste.length) { $("dit").blur(); $("compris").querySelector(".question")?.scrollIntoView({ block: "center" }); return; }
+    const avant = valeurs(r), seule = gardee || AJOUT.test(dit); if (!seule) for (const k of deDictee()) avant[k] = derniere.avant[k]; if (!seule) for (const k of partis) boite(r, k)[k] = avant[k];
+    for (const c of choix) if (c.cles) for (const k of c.cles) boite(r, k)[k] = 0; for (const [k, n] of Object.entries(q)) boite(r, k)[k] = Math.min(999, n); if (frais !== undefined) r.frais = frais; derniere = { id: S.cur, type: r.type, avant, mis: valeurs(r) }; change(); fermer(); dessiner(); $("vue").scrollTop = 0; },
   preparer: () => preparerHorsLigne(), maj: () => nouvelleVersion?.postMessage("prendre-la-suite")
 };
 document.addEventListener("click", e => {
