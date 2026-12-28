@@ -40,12 +40,13 @@ function corriger(texte, motif, entendus, juger) {
 }
 
 // L'iPhone met des points et des virgules où l'on respire : « trois enfants, de moins de cinq ans », « de 5. À 17 ans »
-const ponctuation = t => t.replace(/(^|[^\p{L}])(de|moins|entre|à|âgée?s?)[.,;]+ ?(?=[\p{L}\d])/giu, "$1$2 ")
+const ponctuation = t => t.replace(/\s*[.,;!?…][\s.,;!?…]*(?=[\p{L}\d])/gu, m => (/^\s*,/.test(m) ? "," : /^\s*;/.test(m) ? ";" : ".") + " ") // « 17.années », « 17 . Aînés », « 17… aînés » : une seule forme
+  .replace(/(^|[^\p{L}])(de|moins|entre|à|âgée?s?)[.,;]+ ?(?=[\p{L}\d])/giu, "$1$2 ")
   .replace(/(\d|\p{L})[.,;]+ ?(?=(?:ans|à (?:\d+|\p{L}+(?:-\p{L}+)?) ans)(?![\p{L}]))/giu, "$1 ")
   .replace(/(\p{L}|\d)[.,;]+ ?(?=(?:âgée?s? )?(?:de |entre )(?:moins|plus de \d|(?:\d+|\p{L}+) (?:à|et) (?:\d+|\p{L}+(?:-\p{L}+)?) ans))/giu, "$1 ");
 
 function ecouter(texte, entendus) {
-  let t = ponctuation(texte.normalize("NFC").replace(/\s+/g, " "));
+  let t = ponctuation(texte.normalize("NFC").replace(/\s+/g, " ").replace(/(?<![\d.,] ?)\b(\d{1,2}) (0\d\d)\b/g, "$1$2"));
   t = corriger(t, AGE_ENFANT, entendus, m => /^(5|cinq) ?(a|-) ?(17|dix[- ]sept)( ans)?$/.test(m[2]) || /^(10|dix) ?(a|-) ?(17|dix[- ]sept) ans$/.test(m[2]) ? null : { mot: m[2], bon: "5 à 17 ans" });
   t = corriger(t, AGE_COLLE, entendus, m => /^(5|10) ?- ?17$/.test(m[1]) ? null : { mot: m[0], bon: "5 à 17 ans" }); // « 10-17 ans » est déjà compris
   t = corriger(t, AGE_PETIT, entendus, m => /^moins de (5|cinq ans|5 ans)$/.test(m[2]) || (/5\d|cinquante/.test(m[2]) && !/^[a-z]+s? /.test(m[1])) ? null : { mot: m[2], bon: "moins de 5 ans" });
@@ -131,15 +132,15 @@ function lexemes(prepare) {
    Renvoie { q: {clé: nombre}, choix: [{ cle, texte, options }], alertes: [texte], entendus: [mots corrigés], inconnus: [{ n, texte, alerte, probables: [clés] }] } */
 export function comprendre(texte, type, deja = null) {
   const entendus = [], t = ecouter(texte, entendus);
-  return { inconnus: [], ...((deja && ajuster(t, type, deja)) || analyser(t, type)), entendus };
+  return { inconnus: [], ...((deja && ajuster(t, type, deja, entendus)) || analyser(t, type, entendus)), entendus: [...new Set(entendus)] };
 }
 
 /* « ajoute 5 aînés », « enlève 2 adultes », « 5 aînés de plus » : le nouveau total est proposé, jamais appliqué seul. */
-function ajuster(texte, type, deja) {
+function ajuster(texte, type, deja, entendus) {
   const plat = [...texte].map(c => c.length > 1 ? "  " : sansAccent(c)).join(""), verbes = [...plat.matchAll(/\b(?:(r?ajoute[rsz]?|encore)|enleve[rsz]?|retire[rsz]?)\b(?: (?:moi|encore|aussi)\b)*/g)], fin = plat.match(/ (?:de|en) plus[ .]*$/);
   if (verbes.length + (fin ? 1 : 0) !== 1) return null;
   const v = verbes[0], signe = !v || v[1] ? 1 : -1, avant = v ? texte.slice(0, v.index) : "", apres = v ? texte.slice(v.index + v[0].length) : texte.slice(0, fin.index);
-  const vide = !lexemes(preparer(avant, [], new Set())).some(x => x.c || x.n !== undefined), A = analyser(apres, type), B = vide ? { q: {}, choix: [], alertes: [], inconnus: [] } : analyser(avant, type), cles = Object.keys(A.q);
+  const vide = !lexemes(preparer(avant, [], new Set())).some(x => x.c || x.n !== undefined), entends = [], A = analyser(apres, type, entends), B = vide ? { q: {}, choix: [], alertes: [], inconnus: [] } : analyser(avant, type, entends), cles = Object.keys(A.q);
   if (!cles.length || A.choix.length || B.choix.length || (!vide && !Object.keys(B.q).length) || (fin && cles.length > 1)) return null;
   const q = { ...B.q }, choix = [], alertes = [...B.alertes, ...A.alertes];
   for (const k of cles) {
@@ -148,8 +149,42 @@ function ajuster(texte, type, deja) {
     else if (!la) q[k] = n;
     else { delete q[k]; choix.push({ cle: k, texte: `${NOMS[k][0].toUpperCase()}${NOMS[k].slice(1)} : ${la} ${signe > 0 ? "+" : "−"} ${n}`, options: [la + signe * n, signe > 0 ? n : la] }); }
   }
+  entendus.push(...entends);
   const frais = A.frais ?? B.frais;
   return { q, choix, alertes: [...new Set(alertes)], ...(frais === undefined ? {} : { frais }), inconnus: [...(B.inconnus || []), ...(A.inconnus || [])] };
+}
+
+/* L'iPhone écrit parfois un nombre en morceaux : « 60 10 » ou « 6010 » pour 70, « 4 20 12 » pour 92.
+   Renvoie le nombre, ou null si les morceaux ne se disent pas ainsi. */
+function recoller(l) {
+  const [a, b, ...reste] = l;
+  if (b === undefined) return a;
+  if (a === 4 && b === 20) return recoller([80, ...reste]);
+  if (a % 100 === 0 && a > 0 && a < 1000) { const x = recoller([b, ...reste]); return x !== null && x < 100 && x > 0 ? a + x : null; }
+  if (a > 1 && a < 10 && b === 100) return recoller([a * 100, ...reste]);
+  if ((a === 60 || a === 80) && b === 10 && reste.length === 1 && reste[0] > 6 && reste[0] < 10) return a + 10 + reste[0];
+  if (reste.length) return null;
+  return ((a === 60 || a === 80) && b > 9 && b < 20) || (a > 10 && a < 90 && a % 10 === 0 && b > 0 && b < 10) ? a + b : null;
+}
+// Collé en un seul nombre : 6010, 8012, 42010, 4205. Trop grand pour un groupe, donc une seule lecture. « 420 » reste possible : on demande.
+const decoller = n => { const m = /^(?:(60|80)(1\d)|4(20)([1-9]|1\d))$/.exec(n); return m ? m[1] ? +m[1] + +m[2] : 80 + +m[4] : null; };
+/* Seulement quand les morceaux se suivent juste devant leur mot. Deux morceaux peuvent aussi être deux nombres dont un mot s'est perdu : on demande. */
+const joli = x => NOMS_AGE[x.c] || NOMS[x.c] || x.dit;
+function nombresCasses(l, entendus) {
+  const out = [], pause = x => /^[,.;:]$/.test(x?.p || "") || /^(et|h)$/.test(x?.w || "");
+  for (let i = 0; i < l.length; i++) {
+    if (l[i].n === undefined) { out.push(l[i]); continue; }
+    const suite = [i]; let j = i + 1;
+    for (;;) { let k = j; while (pause(l[k])) k++; if (l[k]?.n === undefined) break; suite.push(k); j = k + 1; }
+    let c = j; while (/^[,.;]$/.test(l[c]?.p || "") || l[c]?.w === "de") c++;
+    const morceaux = suite.map(k => l[k].n), dit = suite.map(k => l[k].dit).join(" "), avant = out.filter(x => x.c || x.n !== undefined), seul = !(avant.at(-1)?.c && avant.at(-2)?.n === undefined); // « adultes 60, 10 enfants »
+    const n = l[c]?.c && seul ? suite.length > 1 ? recoller(morceaux) : decoller(morceaux[0]) : null;
+    if (n !== null && (suite.length > 2 || suite.length === 1)) { entendus.push(`« ${dit} ${joli(l[c])} » : compris ${n}. Corrige si ce n’est pas ça.`); out.push({ n, dit: String(n) }); i = j - 1; }
+    else if (n !== null) { out.push({ n, dit, options: [n, morceaux[1]] }); i = j - 1; }
+    else if (l[c]?.c && seul && suite.length === 1 && morceaux[0] === 420 && dit === "420") out.push({ n: 80, dit, options: [80, 420] });
+    else { for (let k = i; k < j; k++) out.push(l[k]); i = j - 1; }
+  }
+  return out;
 }
 
 const SERVICE = new RegExp(`\\b((?:petits?|bebes?|poupons?|bambins?)(?:[ ,.;]+(?:\\d+|(?:(?:${[...Object.keys(U), ...Object.keys(D), "quatrevingt", "cents?", "et"].join("|")})\\b[ -]?)+))?)[ ,.;]*\\b(avec|sans) (?:(?:le|la|les|l|un|une|du|des|de|frais) )*(?:services?|frais|diners?|repas|spectacles?|salle)\\b(?: (?:a|de) (?:manger|diner)| en salle)?`, "g"); // dîner en salle ou spectacle
@@ -169,7 +204,7 @@ function nombreApres(l) {
   return out;
 }
 
-function analyser(texte, type) {
+function analyser(texte, type, entendus) {
   const notes = [], sans = new Set(), refus = t => ({ q: {}, choix: [], alertes: [t] }), TOTAUX = "Dis plutôt le nombre total de chaque catégorie, par exemple « 50 élèves, 3 professeurs, 2 classes ».";
   let annonce = null; // « 25 en tout » sert à vérifier, pas à compter
   let frais; // « moins de 5 ans avec service » : ils deviennent payants
@@ -179,10 +214,10 @@ function analyser(texte, type) {
   const net = prepare.replace(/\b(\d+)\s+(personnes?\s+)?(en tout|au total)\b/g, (_, n) => { annonce = +n; return " "; }), piege = net.match(PIEGE);
   if (piege) return refus(`« ${piege[0].trim()} » : je pourrais me tromper. ${TOTAUX}`);
   // « Neuf. Aînés 31 adultes » : un point ou une virgule entre le nombre et son mot est une pause, sauf dans « adultes 10, enfants 15 ».
-  const brut = nombreApres(lexemes(net)), ordre = brut.filter(x => x.c || x.n !== undefined), direct = ordre.length > 1 && ordre.length % 2 === 0 && ordre.every((x, i) => i % 2 ? x.c : x.n !== undefined);
+  const brut = nombresCasses(nombreApres(lexemes(net)), entendus), ordre = brut.filter(x => x.c || x.n !== undefined), direct = ordre.length > 1 && ordre.length % 2 === 0 && ordre.every((x, i) => i % 2 ? x.c : x.n !== undefined);
   const tout = brut.filter((x, i, l) => !(/^[,.;]$/.test(x.p || "") && l[i - 1]?.n !== undefined && l[i + 1]?.c && (direct || ((i < 2 || /^[,.;]$/.test(l[i - 2].p || "") || /^(et|avec|puis)$/.test(l[i - 2].w || "")) && l[i + 2]?.n === undefined && l[i + 2]?.p !== ":"))));
   if (tout.some((x, i) => x.n !== undefined && /^(ont|sont|est|a|etaient|avaient|viennent)$/.test(tout[i + 1]?.w || ""))) return refus(`Une phrase comme « 5 ont plus de 65 ans » peut compter les gens deux fois. ${TOTAUX}`); // « 18 adultes, 5 ont plus de 65 ans »
-  const L = tout.filter(x => !NEUTRE.test(x.w || "") || /^(de|avec|et|groupes?|personnes?)$/.test(x.w)), q = {}, choix = [], alertes = [], inconnus = [], vus = {};
+  const L = tout.filter(x => !NEUTRE.test(x.w || "") || /^(de|avec|et|groupes?|personnes?)$/.test(x.w)), q = {}, choix = [], alertes = [], inconnus = [], vus = {}, casses = [];
   // « adultes 10, enfants 15 » : seulement si toute la phrase suit cet ordre
   const suite = L.filter(x => x.c || x.n !== undefined), inverse = suite.length > 1 && suite.length % 2 === 0 && suite.every((x, i) => i % 2 ? x.n !== undefined : x.c);
   if (inverse && L.some((x, i) => x.c && (x.dit === "classe" || L[i + 1]?.p === "," || L[i + 1]?.w))) return refus("Dis le nombre avant le mot, par exemple « 25 élèves, 2 professeurs, 1 classe »."); // « classe 201, élèves 25 »
@@ -209,6 +244,10 @@ function analyser(texte, type) {
     const v = L[j];
     if (!v || v.n === undefined || pris.has(j)) { alertes.push(`« ${x.dit} » : combien ?`); return; }
     pris.add(j);
+    if (v.options) { // « 60 10 adultes » : 70, ou 10 avec un mot perdu ?
+      const k = cle(x.c); if (!k) return poser(v.n, x.c, x.dit);
+      if (k === "ad" && x.c !== "ad") alertes.push(`${joli(x)[0].toUpperCase()}${joli(x).slice(1)} : comptés avec les adultes.`);
+      casses.push({ cle: k, texte: `« ${v.dit} ${joli(x)} »`, options: v.options }); return; }
     // « 3 classes de 20 élèves », « 3 classes 20 élèves » : 20 en tout, ou 20 par classe ?
     let a = j - 1; while (/^(de|avec)$/.test(L[a]?.w || "")) a--;
     const av = !inverse && (x.c === "en" || (x.c === "et" && type === "sc")) && L[a]?.c === "cl" ? L[a - 1]?.n : undefined;
@@ -222,6 +261,7 @@ function analyser(texte, type) {
     const probables = avant === undefined && apres === undefined ? [] : ORDRE.filter((k, o) => o > (avant ?? -1) && o < (apres ?? ORDRE.length) && !vus[k]);
     const sonne = s?.w && voisin(s.w, type), k0 = sonne && !vus[sonne] ? sonne : null;
     const nom = `« ${x.dit}${s?.w ? " " + s.w : ""} »`, fois = inconnus.filter(y => y.nom === nom).length; inconnus.push({ n: x.n, nom, texte: nom + (fois ? ` (${fois + 1})` : ""), alerte, probables: k0 ? [k0] : probables, oreille: !!k0 }); } });
+  if (casses.some((c, i) => vus[c.cle] || choix.some(d => d.cle === c.cle) || casses.findIndex(d => d.cle === c.cle) < i)) return refus(TOTAUX);
   if (choix.length && (choix.length > 1 || choix.some(c => vus[c.cle]) || (vus.cl || []).length > 1 || L.some((x, i) => x.n !== undefined && !pris.has(i)))) return refus(TOTAUX); // « 2 classes de 25 et 1 classe de 22 »
   if ((vus.cl || []).some(x => x.n > 40)) { alertes.push(`${vus.cl[0].n} classes : est-ce bien le nombre de classes ?`); delete vus.cl; }
   const etranges = L.filter((x, i) => x.w && !NEUTRE.test(x.w) && (inverse || L[i - 1]?.n === undefined)).map(x => `« ${x.w} »`);
@@ -238,6 +278,7 @@ function analyser(texte, type) {
   // à l'école, « étudiants » veut souvent dire « élèves » : deux tarifs différents, donc on demande
   if (type === "sc" && choix.some(c => c.cle === "et")) return refus(TOTAUX);
   if (type === "sc" && q.et && !q.en) choix.push({ cle: "et", cles: ["en", "et"], n: q.et, texte: `${q.et} étudiant${q.et > 1 ? "s" : ""}`, question: "Quel âge ?", options: ["en", "et"], noms: ["5 à 17 ans", "18 ans et plus"] });
+  choix.push(...casses);
   for (const c of choix) delete q[c.cle];
   const compte = ["ad", "ai", "et", "en", "bb", "prof", "aut"].reduce((s, k) => s + (q[k] || 0), 0) + choix.reduce((s, c) => s + (c.cles ? c.n : 0), 0);
   if (annonce !== null && choix.every(c => c.cles) && annonce !== compte) alertes.push(`Tu dis ${annonce} en tout, et j’en compte ${compte}.`);
