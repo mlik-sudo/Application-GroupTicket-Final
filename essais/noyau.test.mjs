@@ -156,3 +156,8 @@ test("professeurs à part, ou déjà dans les adultes", () => { // demandé par 
   for (const t of ["18 adultes dont 3 professeurs, 30 élèves, 4 classes", "18 adultes, incluant trois profs. 30 élèves, 4 classes"]) { const c = comprendre(t, "sc"); assert.deepEqual([c.q, c.dans], [{ ad: 18, prof: 3, en: 30, cl: 4 }, true], t); }
   for (const [t, ty] of [["18 adultes dont 3 professeurs", "st"], ["30 élèves dont 3 professeurs", "sc"], ["ajoute 5 adultes dont 3 professeurs", "sc"]]) assert.deepEqual([comprendre(t, ty).q, comprendre(t, ty).dans], [{}, undefined], t);
 });
+test("besoins particuliers : accompagnateurs à part, ou inclus dans les adultes", () => { // exemple de Saheb : 25 et 10 accompagnateurs
+  const r = dans => ({ type: "bp", n: { ad: 25, ai: 0, et: 0, en: 0, bb: 0 }, prof: 0, cl: 0, hote: 10, ch: 0, acc: 0, aut: 0, dans }), x = d => { const c = calculer(r(d)); return [c.base, c.gratuits, c.payants, J.total(r(d))]; };
+  assert.deepEqual(x(false), [25, 1, 24, 25]); assert.deepEqual(x(true), [15, 0, 15, 15]);
+  const c = comprendre("25 adultes dont 10 accompagnateurs", "bp"); assert.deepEqual([c.q, c.dans], [{ ad: 25, hote: 10 }, true]); assert.deepEqual(comprendre("25 adultes dont 10 accompagnateurs", "sc").q, {});
+});
