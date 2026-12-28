@@ -89,4 +89,4 @@ dialog.en-haut{margin:0 auto auto;padding-top:env(safe-area-inset-top);padding-b
 @media(max-width:350px){.step button{width:44px}.step .n{width:48px}.sum strong{font-size:17px;white-space:nowrap}.sum .sec{padding:0 10px}}
 @media(max-height:600px){dialog.en-haut .hd{padding-block:6px 4px}dialog.en-haut textarea{height:60px;font-size:17px;padding-block:6px}dialog.en-haut #aide{display:none}dialog.en-haut .act{padding-block:4px 8px}dialog.en-haut .dit{padding-block:4px;min-height:0}}
 #vue.cherche>:not(.find):not(#gl):not([data-a=nouveau]),#vue.cherche .find .seg,#vue.cherche .find .tri{display:none}
-.dans{padding:0 16px 12px}.dans .seg+.seg{margin-top:6px}.dans .seg button{padding:0 6px;line-height:1.2}.dans p b{display:block;color:var(--ink)}.dans p{margin:6px 0 0;font-size:14px;color:var(--soft)}
+.zone{padding:18px 16px 8px;border-top:1px solid var(--line)}.zone h2{font-size:19px;font-weight:700}.zone p{margin:2px 0 0;font-size:14px;color:var(--soft)}

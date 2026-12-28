@@ -1,6 +1,6 @@
 /* JOURNÉE. Les groupes attendus, ce qui s'est passé à la caisse, et la sauvegarde sur l'appareil.
    Gardé : numéro, nom, musées et heures du Master, catégorie, quantités, heures de passage. Jamais de coordonnées ni de document. */
-import { MUSEES, RETARD, TYPES, net, deviner } from "./regles.mjs";
+import { MUSEES, RETARD, TYPES, deviner } from "./regles.mjs";
 
 export const VERSION = 1, CLE = "risonatore-journee";
 export const isoJour = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -56,13 +56,13 @@ export function installer(S, nouveaux, ajouter = false) {
 }
 
 /* ---- Un groupe à la caisse ---- */
-export const total = r => Object.values(net(r)).reduce((s, x) => s + x, 0) + (r.type === "sc" ? r.prof : 0) + (r.aut || 0);
+export const total = r => Object.values(r.n).reduce((s, x) => s + x, 0) + (r.type === "sc" ? r.prof : 0) + (r.aut || 0);
 export function fiche(S, g) { // l'état du groupe dans le musée du moment
   const k = `${S.musee}|${g.id}`;
   if (S.g[k]) return S.g[k];
   const d = g.extra ? { type: null, sur: false, pistes: [] } : deviner(g.nom), vis = {}, ici = visite(g, S.musee);
   for (const v of g.visites || []) if (v.site && v !== ici) vis[v.site] = v.m === null || ici?.m == null ? "?" : v.m < ici.m ? "avant" : "après";
-  return S.g[k] = { n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0 }, type: d.type, pistes: d.pistes, prof: 0, cl: 0, hote: d.type === "to" ? 1 : 0, ch: 0, acc: 0, aut: 0, dans: {}, frais: false, vis, divise: false, main: false, done: null, abs: "", tm: null, ok: false };
+  return S.g[k] = { n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0 }, type: d.type, pistes: d.pistes, prof: 0, cl: 0, hote: d.type === "to" ? 1 : 0, ch: 0, acc: 0, aut: 0, frais: false, vis, divise: false, main: false, done: null, abs: "", tm: null, ok: false };
 }
 export const tous = S => [...duMusee(S.groupes, S.musee).map(g => ({ ...g, m: visite(g, S.musee).m })), ...S.x.filter(x => x.musee === S.musee).map(x => ({ ...x, m: null, extra: true }))];
 
@@ -91,7 +91,7 @@ export function valide(S) {
 }
 export function charger(mem) {
   let brut = null; // une journée illisible est abandonnée, sans en garder de copie
-  try { brut = mem.getItem(CLE); if (!brut) return { S: neuve() }; const S = JSON.parse(brut); if (valide(S)) { for (const r of Object.values(S.g)) { r.acc ??= 0; r.aut ??= 0; if (!r.dans || typeof r.dans !== "object") r.dans = {}; } return { S }; } } catch { /* illisible : on repart à neuf */ }
+  try { brut = mem.getItem(CLE); if (!brut) return { S: neuve() }; const S = JSON.parse(brut); if (valide(S)) { for (const r of Object.values(S.g)) { r.acc ??= 0; r.aut ??= 0; } return { S }; } } catch { /* illisible : on repart à neuf */ }
   return { S: neuve(), abimee: !!brut };
 }
 export function garder(mem, S) { try { mem.setItem(CLE, JSON.stringify(S)); return true; } catch { return false; } }

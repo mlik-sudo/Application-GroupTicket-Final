@@ -128,18 +128,11 @@ function lexemes(prepare) {
   return out;
 }
 
-// « 18 adultes dont 3 professeurs » : la seule tournure de ce genre qui est claire. Les autres restent refusées (PIEGE).
-const HANDICAP = /^[^,.;\d]*(handicap|mobilit[ée] r[ée]duite|fauteuil)/i;
-const DONT = new RegExp(`(?<![a-zà-ÿ])(adultes?|a[iî]n[ée]e?s?|[ée]tudiante?s?|enfants?|[ée]l[èe]ves?|jeunes?)[ ,.]+(?:dont|incluant|comprenant|y compris|compris|inclus)(?: les)? ((?:\\d+|${[...Object.keys(U), ...Object.keys(D)].join("|")}) (professeure?s?|profs?|enseignante?s?|guides?|accompagnat(?:eur|rice)s?|autochtones?|chauffeure?s?))(?![a-zà-ÿ])`, "gi"), VERBE = /ajout|encore|enl[eè]v|retir|(de|en) plus/i;
-
 /* type : catégorie du groupe ; deja : quantités déjà entrées, pour « ajoute 5 aînés ».
    Renvoie { q: {clé: nombre}, choix: [{ cle, texte, options }], alertes: [texte], entendus: [mots corrigés], inconnus: [{ n, texte, alerte, probables: [clés] }] } */
 export function comprendre(texte, type, deja = null) {
-  const entendus = [], dans = {}, t = ecouter(texte, entendus).replace(DONT, (tout, mot, libres, qui, ou) => { // null : pas prévu pour ce groupe, donc refusé plus loin
-    const a = /^ad/i.test(mot) ? "ad" : /^a/i.test(mot) ? "ai" : /^[ée]t/i.test(mot) ? type === "sc" ? null : "et" : "en", k = /^(p|e)/i.test(qui) ? type === "sc" && "prof" : /^g/i.test(qui) ? type === "to" && "hote" : /^ac/i.test(qui) ? type === "bp" ? "hote" : HANDICAP.test(texte.slice(ou + tout.length)) && "acc" : /^au/i.test(qui) ? "aut" : "ch";
-    if (!a || !k || dans[k] || VERBE.test(texte) || (a !== "ad" && a !== "ai" && (k === "prof" || k === "ch" || (k === "hote" && type === "to")))) return tout;
-    dans[k] = a; return `${mot}, ${libres}`; });
-  return { ...(Object.keys(dans).length ? { dans } : {}), inconnus: [], ...((deja && ajuster(t, type, deja, entendus)) || analyser(t, type, entendus)), entendus: [...new Set(entendus)] };
+  const entendus = [], t = ecouter(texte, entendus);
+  return { inconnus: [], ...((deja && ajuster(t, type, deja, entendus)) || analyser(t, type, entendus)), entendus: [...new Set(entendus)] };
 }
 
 /* « ajoute 5 aînés », « enlève 2 adultes », « 5 aînés de plus » : le nouveau total est proposé, jamais appliqué seul. */
@@ -219,7 +212,7 @@ function nombreApres(l) {
 }
 
 function analyser(texte, type, entendus) {
-  const notes = [], sans = new Set(), refus = t => ({ q: {}, choix: [], alertes: [t] }), TOTAUX = "Dis plutôt le nombre total de chaque catégorie, par exemple « 50 élèves, 3 professeurs, 2 classes ».";
+  const notes = [], sans = new Set(), refus = t => ({ q: {}, choix: [], alertes: [t] }), TOTAUX = "Dis seulement les payants, puis les non payants à part, par exemple « 20 adultes, 5 autochtones ».";
   let annonce = null; // « 25 en tout » sert à vérifier, pas à compter
   let frais; // « moins de 5 ans avec service » : ils deviennent payants
   const services = new Set(), prepare = preparer(texte, notes, sans).replace(SERVICE, (_, qui, mot) => { services.add(mot === "avec"); return qui + " "; });
@@ -248,7 +241,7 @@ function analyser(texte, type, entendus) {
     if (n > 999) return alertes.push(`${n} ${dit} : trop grand. Un nombre a 3 chiffres au maximum.`);
     if (n >= 300) alertes.push(`${n} ${dit} : c’est rare. Vérifie bien le nombre.`);
     if (!k) return alertes.push(c === "cl" ? "Les classes ne comptent que pour un groupe scolaire." : `« ${n} ${dit} » : pas prévu pour cette catégorie de groupe.`);
-    if (k === "ad" && c !== "ad") alertes.push(`${n} ${dit} : compté${n > 1 ? "s" : ""} avec les adultes.${/^accompagnat/.test(dit) ? " S’il est là pour une personne handicapée, il est gratuit : utilise plutôt sa case." : ""}`);
+    if (k === "ad" && c !== "ad") alertes.push(`${n} ${dit} : compté${n > 1 ? "s" : ""} avec les adultes.${/^accompagnat/.test(dit) ? " S’il est là pour une personne handicapée, il est gratuit : utilise plutôt sa case, dans Non payants." : ""}`);
     (vus[k] ??= []).push({ n, c });
   };
   const pris = new Set();

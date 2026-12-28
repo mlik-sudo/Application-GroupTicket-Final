@@ -1,5 +1,5 @@
 /* RISONATORE : l'écran. Les règles sont dans noyau/, la lecture du Master dans lecture/. Rien ne quitte l'appareil. */
-import { MUSEES, RETARD, AGES, PAR_AGE, TYPES, LIBRES, lieux, lieu, incluses, net, calculer, petiteEnfance } from "./noyau/regles.mjs";
+import { MUSEES, RETARD, AGES, PAR_AGE, TYPES, calculer, petiteEnfance } from "./noyau/regles.mjs";
 import { comprendre } from "./noyau/dictee.mjs";
 import * as J from "./noyau/journee.mjs";
 import { chercher } from "./noyau/recherche.mjs";
@@ -30,8 +30,11 @@ const nom = g => g.nom || "Groupe sans nom", autres = () => MUSEES.filter(m => m
 const avant = r => autres().filter(m => r.vis[m] === "avant"), calc = r => calculer({ ...r, type: r.type });
 const vide = g => g.extra && !F(g).type && !g.nom && !g.no;
 const SCO = [...PAR_AGE, ["prof", "Professeurs"], ["cl", "Classes"]];
+// une seule façon de compter, voulue par Saheb : les payants en haut, tous les autres en bas (les moins de 5 ans aussi, sauf s'ils ont des frais de service)
+const PAYANTS = ["ai", "ad", "et", "en"], zone = (t, x) => `<div class="zone"><h2>${t}</h2><p>${x}</p></div>`;
 // la première case du pavé : les élèves pour une école, sinon la première de la liste
 const lignes = r => r.type === "sc" ? SCO : PAR_AGE, premiere = r => r.type === "sc" ? "en" : lignes(r)[0][0], boite = (r, k) => k in r.n ? r.n : r;
+const entier = r => J.total(r) + (TYPES[r.type]?.hote ? r.hote : 0) + r.ch + (r.type === "bp" ? 0 : r.acc || 0); // tous ceux qui sont là, non payants compris
 const assemblage = () => { const r = assembler(S.imp.pages.map(p => p.page)); return { ...r, groupes: J.groupesDuMaster(r, S.imp.corr) }; };
 
 /* ---- Morceaux d'écran ---- */
@@ -138,11 +141,6 @@ function remplirListe(L, t) {
   $("gl").innerHTML = (q && !trouve.exact && trouve.l.length ? '<p class="petit" role="status">Rien d’exact. Peut-être :</p>' : "") + (paquets.map(([k, x]) => (S.tri === "c" && !q ? `<h2 class="cat"><span>${k ? TYPES[k].nom : x.some(g => famille(g) === "at") ? "Catégorie à choisir" : "Sans catégorie"}</span><span>${x.length}</span></h2>` : "") + x.map(ligne).join("")).join("") || `<p class="petit">${q ? "Aucun groupe trouvé. Tu peux l’ajouter comme imprévu." : L.length ? "Aucun groupe ici." : "Aucun groupe attendu. Touche « Ajouter un groupe imprévu » pour calculer, ou importe le Master dans l’autre page."}</p>`);
 }
 
-// Le responsable compte parfois les professeurs ou les accompagnateurs avec les adultes : rien à choisir tant qu'il n'y en a pas
-const entier = r => J.total(r) && J.total(r) + (TYPES[r.type]?.hote ? r.hote : 0) + r.ch + (r.type === "bp" ? 0 : r.acc || 0); // tous ceux qui sont là, entrées gratuites comprises
-const LIBRE = { prof: "professeur", aut: "autochtone", ch: "chauffeur", acc: "accompagnateur" }, motLibre = (r, k) => LIBRE[k] || TYPES[r.type].hote[2], liste = l => l.join(", ").replace(/, ([^,]*)$/, " et $1");
-const dansHtml = k => { const r = cur(), L = lieux(r, k); if (!LIBRES(r).includes(k) || !L.length) return ""; const a = lieu(r, k), mot = motLibre(r, k), M = mot[0].toUpperCase() + mot.slice(1) + (r[k] > 1 ? "s" : ""), age = x => AGES.find(y => y[0] === x);
-  return `<div class="dans" id="r-dans-${k}"><div class="seg" role="group" aria-label="${M}, à part ou inclus">${[["", "à part"], [a || L[0], "inclus"]].map(([v, l]) => b("dans", `${M} ${l}`, "", `${k}|${v}`, `aria-pressed="${!!a === !!v}"`)).join("")}</div>${a && L.length > 1 ? `<div class="seg" role="group" aria-label="${M}, inclus dans quel âge">${L.map(x => b("dans", `dans les ${age(x)[2].replace(/^(\S+)/, "$1s")}`, "", `${k}|${x}`, `aria-pressed="${x === a}"`)).join("")}</div>` : ""}<p>${a ? `${pl(r.n[a], age(a)[2])}, dont ${liste(incluses(r, a).map(x => pl(r[x], motLibre(r, x))))} : il en reste ${net(r)[a]}` : `${pl(r[k], mot)} en plus des autres`}. <b>Groupe : ${pl(entier(r), "personne")} en tout.</b></p></div>`; };
 const doubleHtml = d => `<p class="note"><b>Ce numéro est déjà dans la liste :</b> ${esc(nom(d))}. ${b("groupe", "Ouvrir ce groupe", "txt", d.id)}</p>`;
 function ecranGroupe() {
   const g = groupe(), r = cur(), t = J.total(r);
@@ -158,13 +156,14 @@ function ecranGroupe() {
   if (c.classesConnues && c.base && !c.tarif) notes.push(`<b>${pl(c.base, "payant")}, il en faut ${c.T.seuil}.</b> Le tarif de groupe ne s’applique pas.`);
   if (c.classesConnues && c.base) notes.push(...c.doutes.map(esc));
   const rang = ([k, l]) => { const aide = k === "cl" ? "« Combien de classes avez-vous, comme à l’école ? »" : k === "prof" ? r.prof && r.cl ? `${pl(c.profG, "gratuit")}${c.profA ? `, ${c.profA} compté${c.profA > 1 ? "s" : ""} adulte${c.profA > 1 ? "s" : ""}` : ""}` : "1 gratuit par classe" : { ai: "65 ans et plus", et: "18 ans et plus", en: r.type === "sc" ? "les élèves" : "", ad: petits ? "éducateurs, parents" : r.type === "sc" ? "parents, autres accompagnateurs" : "" }[k] || "";
-    return `<div class="row" id="r-${k}"><div><h2>${l}</h2>${aide ? `<p>${aide}</p>` : ""}</div>${pas(k, boite(r, k)[k], l, 1)}</div>` + (k === "bb" && r.n.bb ? `<div class="row"><div><h2>Dîner en salle ou spectacle</h2><p>${r.frais ? "Frais de service : ils comptent comme payants" : "Sans frais : ils ne comptent pas"}</p></div><button class="sw" data-a="frais" role="switch" aria-checked="${r.frais}" aria-label="Dîner en salle ou spectacle"></button></div>` : "") + (k === "prof" ? dansHtml(k) : ""); };
+    return `<div class="row" id="r-${k}"><div><h2>${l}</h2>${aide ? `<p>${aide}</p>` : ""}</div>${pas(k, boite(r, k)[k], l, 1)}</div>` + (k === "bb" && r.n.bb ? `<div class="row"><div><h2>Dîner en salle ou spectacle</h2><p>${r.frais ? "Frais de service : ils comptent comme payants" : "Sans frais : ils ne comptent pas"}</p></div><button class="sw" data-a="frais" role="switch" aria-checked="${r.frais}" aria-label="Dîner en salle ou spectacle"></button></div>` : ""); };
   $("vue").innerHTML = tete + avisPetits + `<div class="ctx">${b("f", `<span>Catégorie, <u>changer</u></span><b>${c.T.nom}</b>`, "", "types")}${b("f", `<span>Autres musées du jour</span><b>${mus.length > 1 ? mus.length + " musées" : mus.length ? `${mus[0]}, ${r.vis[mus[0]] === "?" ? "ordre à préciser" : r.vis[mus[0]]}` : "Aucun"}</b>`, "", "musees")}</div>`
     + (av.length ? `<p class="xt"><b>XTRA</b> Prévu avant ici : ${av.join(", ")}</p>` : "")
-    + `<div class="sum"><strong>${pl(entier(r), "personne")}</strong>${b("f", MICRO + "Dictée", "sec", "dictee")}</div>${zeroHtml()}`
-    + lignes(r).map(rang).join("")
-    + `<p class="cap">Toujours gratuits</p><div class="row" id="r-aut"><div><h2>Autochtones</h2><p>de tout âge</p></div>${pas("aut", r.aut, "Autochtones", 1)}</div>${dansHtml("aut")}` + (c.T.hote ? `<div class="row"><div><h2>${c.T.hote[0]}</h2><p>${c.T.hote[1]}</p></div>${pas("hote", r.hote, c.T.hote[0])}</div>${dansHtml("hote")}` : "")
-    + `<div class="row"><div><h2>Chauffeur d’autobus</h2><p>seulement s’il entre</p></div>${pas("ch", r.ch, "Chauffeur d’autobus")}</div>${dansHtml("ch")}` + (r.type === "bp" ? "" : `<div class="row"><div><h2>Accompagnateur</h2><p>d’une personne handicapée, 1 pour 1</p></div>${pas("acc", r.acc, "Accompagnateur d’une personne handicapée")}</div>${dansHtml("acc")}`) + notes.map(n => `<p class="note">${n}</p>`).join("");
+    + `<div class="sum"><strong>${pl(t && entier(r), "personne")} en tout</strong>${b("f", MICRO + "Dictée", "sec", "dictee")}</div>${zeroHtml()}`
+    + zone("Personnes payantes", "Entre ici seulement ceux qui paient. L’app retire elle-même la gratuité de groupe.") + lignes(r).filter(([k]) => PAYANTS.includes(k)).map(rang).join("")
+    + zone("Non payants", "Entre-les ici, sans les compter plus haut.") + lignes(r).filter(([k]) => !PAYANTS.includes(k)).map(rang).join("")
+    + `<div class="row" id="r-aut"><div><h2>Autochtones</h2><p>de tout âge</p></div>${pas("aut", r.aut, "Autochtones", 1)}</div>` + (c.T.hote ? `<div class="row"><div><h2>${c.T.hote[0]}</h2><p>${c.T.hote[1]}</p></div>${pas("hote", r.hote, c.T.hote[0])}</div>` : "")
+    + `<div class="row"><div><h2>Chauffeur d’autobus</h2><p>seulement s’il entre</p></div>${pas("ch", r.ch, "Chauffeur d’autobus")}</div>` + (r.type === "bp" ? "" : `<div class="row"><div><h2>Accompagnateur</h2><p>d’une personne handicapée, 1 pour 1</p></div>${pas("acc", r.acc, "Accompagnateur d’une personne handicapée")}</div>`) + notes.map(n => `<p class="note">${n}</p>`).join("");
   // bas : le résultat et une seule prochaine étape
   const etape = !r.done && !r.tm ? "Commencer" : !c.classesConnues ? "Classes" : r.ok && !r.done ? "Terminer" : "Comparer", qui = AGES.filter(([k]) => c.retires[k]).map(([k, , m]) => pl(c.retires[k], m)).join(", ");
   const [gros, sous] = !c.classesConnues ? [`Combien de classes${NB}?`, r.tm ? "Il le faut pour les professeurs gratuits" : "Commencer démarre le chronomètre"] : !c.base ? [pl(0, "gratuité"), t ? "Que des entrées gratuites" : r.tm ? "Ajoute les personnes présentes" : "Commencer démarre le chronomètre"] : !c.tarif ? ["Pas de tarif de groupe", "Tarif régulier"] : [pl(c.gratuits, "gratuité"), `${qui ? `Retirée${c.gratuits > 1 ? "s" : ""} à : <b>${qui}</b><br>` : ""}${pl(c.payants, "payant")}${c.doutes.length ? ", règle à confirmer" : ""}`];
@@ -218,11 +217,11 @@ function lireDit() { const f = cur(), r = comprendre(dit, f.type, Object.fromEnt
   const vises = [...Object.keys(q), ...reste.flatMap(c => c.cles || [c.cle]), ...(r.frais === undefined ? [] : ["frais"])], partis = Object.keys(q).length && !AJOUT.test(dit) ? deDictee().filter(k => !vises.includes(k)) : [];
   return { ...r, q, reste, partis }; }
 function comprisHtml() {
-  const { q, choix, alertes: al, entendus, inconnus, frais, partis, dans } = lireDit(), alertes = [...entendus, ...al.filter(a => !inconnus.some(x => x.alerte === a))], f = cur(), qui = [...lignes(f).map(l => [l[0], l[1]]), ["aut", "Autochtones"]];
+  const { q, choix, alertes: al, entendus, inconnus, frais, partis } = lireDit(), alertes = [...entendus, ...al.filter(a => !inconnus.some(x => x.alerte === a))], f = cur(), qui = [...lignes(f).map(l => [l[0], l[1]]), ["aut", "Autochtones"]];
   return (alertes.length ? `<div class="note"><ul>${alertes.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : "")
     + inconnus.map(x => `<div class="note"><b>${esc(x.texte)} : pas compris.</b> ${x.probables.length === 1 ? `${x.oreille ? "Ça ressemble à" : "D’après l’ordre, sans doute"} : <b>${nomCase(x.probables[0])}</b>. ` : ""}C’est qui ? Sans réponse, ce n’est pas compté.<div class="bt">${[...qui.filter(([k]) => x.probables.includes(k)), ...qui.filter(([k]) => !x.probables.includes(k))].map(([k, l]) => b("choix", l, "", `${x.texte}|${k}`, `aria-pressed="${choisis[x.texte] === k}"`)).join("")}</div></div>`).join("")
     + choix.map(c => `<div class="note${choisis[c.texte] === undefined ? " question" : ""}"><b>${c.texte}.</b> ${c.question || "Combien en tout ?"}<div class="bt">${c.options.map((o, i) => b("choix", c.noms?.[i] ?? o, "", `${c.texte}|${o}`, `aria-pressed="${choisis[c.texte] === o}"`)).join("")}</div></div>`).join("")
-    + `<div class="dit">${Object.entries(q).map(([k, n]) => { const la = boite(f, k)[k]; return `<span><b>${n}</b>${nomCase(k)}${la && la !== n ? ` <small>au lieu de ${la}</small>` : ""}${dans?.[k] ? ` <small>inclus dans les ${AGES.find(x => x[0] === dans[k])[2]}s</small>` : ""}</span>`; }).join("")}${frais === undefined ? "" : `<span>Moins de 5 ans <b>${frais ? "avec" : "sans"}</b> service : ${frais ? "payants" : "gratuits"}</span>`}</div>`
+    + `<div class="dit">${Object.entries(q).map(([k, n]) => { const la = boite(f, k)[k]; return `<span><b>${n}</b>${nomCase(k)}${la && la !== n ? ` <small>au lieu de ${la}</small>` : ""}</span>`; }).join("")}${frais === undefined ? "" : `<span>Moins de 5 ans <b>${frais ? "avec" : "sans"}</b> service : ${frais ? "payants" : "gratuits"}</span>`}</div>`
     + (partis.length ? `<div class="note"><b>${gardee ? "Gardé de la dictée d’avant" : "Cette dictée remplace la dernière. Sera enlevé"} :</b> ${partis.map(k => k === "frais" ? "le service des moins de 5 ans" : `${boite(f, k)[k]} ${nomCase(k)}`).join(", ")}.<div class="bt">${b("gardee", gardee ? "Enlever" : "Garder")}</div></div>` : "");
 }
 // Une seule touche pour tout recommencer, et une pour revenir
@@ -243,7 +242,7 @@ $("feuille").addEventListener("close", () => { if (!$("feuille").open) feuille =
 
 /* ---- Gestes ---- */
 function demarrer() { const r = cur(); for (const x of Object.values(S.g)) if (x !== r && x.tm?.run) J.arreter(x.tm); r.abs = ""; r.tm ??= { acc: 0, run: null, s: maintenant() }; r.tm.run ??= Date.now(); }
-const QTES = ["n", "prof", "cl", "aut", "ch", "acc", "hote", "frais", "dans"];
+const QTES = ["n", "prof", "cl", "aut", "ch", "acc", "hote", "frais"];
 const change = () => { zero = null; coches = {}; ecart = false; cur().ok = false; if (!cur().done) demarrer(); };
 const pavePour = k => { pave = k; premier = true; dessiner(); $("r-" + k)?.scrollIntoView({ block: "nearest" }); };
 function marquer(id, done, abs, txt) { const g = J.tous(S).find(g => g.id === id), r = F(g); retour = { txt: `${nom(g)} : ${txt}`, l: [[`${S.musee}|${id}`, { ...r }]] }; if (done && heure() === null) done.hors = true; Object.assign(r, { done, abs, tm: null, ok: false }); }
@@ -280,18 +279,17 @@ const A = {
   annuler: () => { if (retour.tout) { const ici = page(); S = JSON.parse(retour.tout); S.onglet = ici; retour = null; avis = ""; return dessiner(); } if (retour.x) S.x.push(retour.x); for (const [k, r] of retour.l) S.g[k] = r; retour = null; dessiner(); },
   remettre: () => { const r = cur(); if (r.done && r.done.n !== null) r.tm = { acc: r.done.d || 0, run: null, s: r.done.s }; Object.assign(r, { done: null, abs: "", ok: false }); dessiner(); }, // l'heure d'arrivée reste
   type: k => { const r = cur(); if (r.type !== k) { r.main = true; const de = r.type, res = () => { const c = calc(r); return !c.classesConnues ? "entre le nombre de classes" : !c.base ? "" : c.tarif ? pl(c.gratuits, "gratuité") : "pas de tarif de groupe"; }, vieux = de && J.total(r) ? res() : ""; avis = "";
-      if (r.type === "sc" && r.prof && lieu(r, "prof")) avis = `${pl(r.prof, "professeur")} : déjà inclus dans les adultes.`; else if (r.type === "sc" && r.prof) { avis = `${pl(r.prof, "professeur")} : maintenant compté${r.prof > 1 ? "s" : ""} avec les adultes.`; r.n.ad = Math.min(999, r.n.ad + r.prof); }
-      else if (r.hote && lieu(r, "hote")) avis = `${pl(r.hote, TYPES[r.type].hote[2])} : déjà inclus dans les adultes.`; else if (r.hote && !(r.type === "to" && r.hote === 1)) avis = `${pl(r.hote, TYPES[r.type].hote[2])} : ajoute-les à la main s’ils entrent.`;
-      r.prof = r.cl = 0; r.dans = { ...r.dans }; delete r.dans.prof; delete r.dans.hote; r.type = k; r.hote = k === "to" ? 1 : 0; if (vieux) { const neuf = res(); avis = `${TYPES[de].nom} devient ${TYPES[k].nom}${neuf ? ` : ${neuf}${neuf === vieux ? ", comme avant" : `. Avant : ${vieux}`}` : ""}.${avis ? " " + avis : ""}${r.done ? " Le groupe est déjà passé : corrige aussi dans Galaxy." : ""}`; }
+      if (r.type === "sc" && r.prof) { avis = `${pl(r.prof, "professeur")} : maintenant compté${r.prof > 1 ? "s" : ""} avec les adultes.`; r.n.ad = Math.min(999, r.n.ad + r.prof); }
+      else if (r.hote && !(r.type === "to" && r.hote === 1)) avis = `${pl(r.hote, TYPES[r.type].hote[2])} : ajoute-les à la main s’ils entrent.`;
+      r.prof = r.cl = 0; r.type = k; r.hote = k === "to" ? 1 : 0; if (vieux) { const neuf = res(); avis = `${TYPES[de].nom} devient ${TYPES[k].nom}${neuf ? ` : ${neuf}${neuf === vieux ? ", comme avant" : `. Avant : ${vieux}`}` : ""}.${avis ? " " + avis : ""}${r.done ? " Le groupe est déjà passé : corrige aussi dans Galaxy." : ""}`; }
       if (r.tm || J.total(r)) change(); } fermer(); const vierge = r.tm && !J.total(r); dessiner(); if (vierge) pavePour(premiere(r)); },
   vis: v => { const [m, x] = v.split("|"), r = cur(); if (x) r.vis[m] = x; else delete r.vis[m]; r.ok = false; r.main = true; dessiner(); }, divise: () => { const r = cur(); r.divise = !r.divise; r.ok = false; r.main = true; dessiner(); },
   moins: k => { const o = boite(cur(), k); if (!o[k]) return; o[k]--; change(); premier = true; dessiner(); }, plus: k => { const o = boite(cur(), k); o[k] = Math.min(999, o[k] + 1); change(); premier = true; dessiner(); },
-  frais: () => { cur().frais = !cur().frais; change(); dessiner(); }, effacer: () => { const r = cur(), garde = JSON.stringify(Object.fromEntries(QTES.map(k => [k, r[k]]))); Object.assign(r, { n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0 }, prof: 0, cl: 0, aut: 0, ch: 0, acc: 0, hote: r.type === "to" ? 1 : 0, frais: false, dans: {} }); pave = null; change(); zero = { id: S.cur, garde }; dessiner(); dessinerFeuille(); },
-  dans: v => { const [k, a] = v.split("|"), r = cur(); r.dans = { ...r.dans, [k]: a }; change(); dessiner(); },
+  frais: () => { cur().frais = !cur().frais; change(); dessiner(); }, effacer: () => { const r = cur(), garde = JSON.stringify(Object.fromEntries(QTES.map(k => [k, r[k]]))); Object.assign(r, { n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0 }, prof: 0, cl: 0, aut: 0, ch: 0, acc: 0, hote: r.type === "to" ? 1 : 0, frais: false }); pave = null; change(); zero = { id: S.cur, garde }; dessiner(); dessinerFeuille(); },
   gardee: () => { gardee = !gardee; dessinerFeuille(); },
   // dans la feuille : vider le texte ; sur la calculatrice : reprendre les nombres d'avant la dictée, puis redicter
   refaire: () => { dit = ""; choisis = {}; gardee = false; if (feuille) { const c = $("dit"); c.blur(); c.value = ""; dessinerFeuille(); return c.focus(); }
-    const r = cur(), garde = JSON.stringify(Object.fromEntries(QTES.map(k => [k, r[k]]))); for (const k of deDictee()) boite(r, k)[k] = derniere.avant[k]; if (derniere?.id === S.cur) r.dans = derniere.dans; pave = null; change(); zero = { id: S.cur, garde, mot: "Dictée annulée." }; dessiner(); ouvrir("dictee"); },
+    const r = cur(), garde = JSON.stringify(Object.fromEntries(QTES.map(k => [k, r[k]]))); for (const k of deDictee()) boite(r, k)[k] = derniere.avant[k]; pave = null; change(); zero = { id: S.cur, garde, mot: "Dictée annulée." }; dessiner(); ouvrir("dictee"); },
   dezero: () => { const { garde } = zero; Object.assign(cur(), JSON.parse(garde)); change(); dessiner(); dessinerFeuille(); },
   pave: k => { if (pave === k) { pave = null; dessiner(); } else pavePour(k); },
   touche: x => { const r = cur(), o = boite(r, pave), Q = lignes(r).map(l => l[0]);
@@ -305,9 +303,9 @@ const A = {
   vers: v => { const [k, id] = v.split("|"); fermer(); if (k === "cat" || k === "rouvrir") { A.groupe(id); return k === "cat" ? cur().type && ouvrir("types") : A.remettre(); } if (k === "enlever") { const x = S.x.find(x => x.id === id), cle = `${S.musee}|${id}`; retour = { txt: `${nom(x)} : enlevé de la liste`, x, l: [[cle, S.g[cle]]] }; S.x = S.x.filter(y => y !== x); delete S.g[cle]; } else if (k === "dur") delete F(J.tous(S).find(g => g.id === id)).done.d; else marquer(id, k === "autre" ? { s: maintenant(), m: maintenant(), n: null } : null, k === "np" || k === "an" ? k : "", { at: "de nouveau attendu", autre: "passé à une autre caisse", np: "non présenté", an: "annulé" }[k]); dessiner(); },
   cloturer: () => { const L = J.tous(S).filter(g => ["attendu", "retard"].includes(etat(g))); retour = { txt: `${pl(L.length, "groupe")} : non présenté${L.length > 1 ? "s" : ""}`, l: L.map(g => [`${S.musee}|${g.id}`, { ...F(g) }]) }; for (const g of L) F(g).abs = "np"; fermer(); dessiner(); $("vue").scrollTop = 0; },
   choix: v => { const i = v.lastIndexOf("|"); const x = v.slice(i + 1); choisis[v.slice(0, i)] = /^\d+$/.test(x) ? +x : x; dessinerFeuille(); },
-  remplir: () => { const { q, reste, choix, frais, partis, dans } = lireDit(), r = cur(); if (reste.length) { $("dit").blur(); $("compris").querySelector(".question")?.scrollIntoView({ block: "center" }); return; }
+  remplir: () => { const { q, reste, choix, frais, partis } = lireDit(), r = cur(); if (reste.length) { $("dit").blur(); $("compris").querySelector(".question")?.scrollIntoView({ block: "center" }); return; }
     const avant = valeurs(r), seule = gardee || AJOUT.test(dit); if (!seule) for (const k of deDictee()) avant[k] = derniere.avant[k]; if (!seule) for (const k of partis) boite(r, k)[k] = avant[k];
-    for (const c of choix) if (c.cles) for (const k of c.cles) boite(r, k)[k] = 0; for (const [k, n] of Object.entries(q)) boite(r, k)[k] = Math.min(999, n); if (frais !== undefined) r.frais = frais; const d0 = r.dans; if (dans) r.dans = { ...r.dans, ...dans }; derniere = { id: S.cur, type: r.type, dans: d0, avant, mis: valeurs(r) }; change(); fermer(); dessiner(); $("vue").scrollTop = 0; },
+    for (const c of choix) if (c.cles) for (const k of c.cles) boite(r, k)[k] = 0; for (const [k, n] of Object.entries(q)) boite(r, k)[k] = Math.min(999, n); if (frais !== undefined) r.frais = frais; derniere = { id: S.cur, type: r.type, avant, mis: valeurs(r) }; change(); fermer(); dessiner(); $("vue").scrollTop = 0; },
   preparer: () => preparerHorsLigne(), maj: () => nouvelleVersion?.postMessage("prendre-la-suite")
 };
 document.addEventListener("click", e => {
