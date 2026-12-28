@@ -161,13 +161,20 @@ function recoller(l) {
   if (b === undefined) return a;
   if (a === 4 && b === 20) return recoller([80, ...reste]);
   if (a % 100 === 0 && a > 0 && a < 1000) { const x = recoller([b, ...reste]); return x !== null && x < 100 && x > 0 ? a + x : null; }
+  if (a > 100 && a < 1000) { const x = recoller([a % 100, b, ...reste]); return x !== null && x < 100 ? a - a % 100 + x : null; } // « 160 10 »
+  if (a < 10 && b > 100 && b < 1000 && !reste.length) return decoller(a * 1000 + b); // « 1 205 »
   if (a > 1 && a < 10 && b === 100) return recoller([a * 100, ...reste]);
   if ((a === 60 || a === 80) && b === 10 && reste.length === 1 && reste[0] > 6 && reste[0] < 10) return a + 10 + reste[0];
   if (reste.length) return null;
   return ((a === 60 || a === 80) && b > 9 && b < 20) || (a > 10 && a < 90 && a % 10 === 0 && b > 0 && b < 10) ? a + b : null;
 }
-// Collé en un seul nombre : 6010, 8012, 42010, 4205. Trop grand pour un groupe, donc une seule lecture. « 420 » reste possible : on demande.
-const decoller = n => { const m = /^(?:(60|80)(1\d)|4(20)([1-9]|1\d))$/.exec(n); return m ? m[1] ? +m[1] + +m[2] : 80 + +m[4] : null; };
+// Collé en un seul nombre : 6010, 42012, 10020, 16010, 1205. Règle de Saheb : jamais plus de 3 chiffres, donc une seule lecture.
+function decoller(n) {
+  const t = String(n), m = /^(?:(60|80)(1\d)|4(20)([1-9]|1\d))$/.exec(t); if (m) return m[1] ? +m[1] + +m[2] : 80 + +m[4];
+  if (t.length < 4) return null;
+  const c = /^([1-9])00([1-9]\d*)$/.exec(t); if (c) { const x = c[2].length < 3 ? +c[2] : c[2] === "420" ? 80 : /^[2-68]0[1-9]$/.test(c[2]) ? +c[2][0] * 10 + +c[2][2] : decoller(c[2]); return x && x < 100 ? c[1] * 100 + x : null; }
+  const d = /^([1-9])(?:([2-68]0)([1-9])|(60|80)(1\d))$/.exec(t); return d ? d[1] * 100 + (d[2] ? +d[2] + +d[3] : +d[4] + +d[5]) : null; // 120|5, 160|10
+}
 /* Seulement quand les morceaux se suivent juste devant leur mot. Deux morceaux peuvent aussi être deux nombres dont un mot s'est perdu : on demande. */
 const joli = x => NOMS_AGE[x.c] || NOMS[x.c] || x.dit;
 function nombresCasses(l, entendus) {
@@ -231,7 +238,8 @@ function analyser(texte, type, entendus) {
   };
   const poser = (n, c, dit) => {
     const k = cle(c);
-    if (n > 999) return alertes.push(`${n} ${dit} : ce nombre est trop grand.`);
+    if (n > 999) return alertes.push(`${n} ${dit} : trop grand. Un nombre a 3 chiffres au maximum.`);
+    if (n >= 300) alertes.push(`${n} ${dit} : c’est rare. Vérifie bien le nombre.`);
     if (!k) return alertes.push(c === "cl" ? "Les classes ne comptent que pour un groupe scolaire." : `« ${n} ${dit} » : pas prévu pour cette catégorie de groupe.`);
     if (k === "ad" && c !== "ad") alertes.push(`${n} ${dit} : compté${n > 1 ? "s" : ""} avec les adultes.`);
     (vus[k] ??= []).push({ n, c });

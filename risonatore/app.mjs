@@ -277,7 +277,7 @@ const A = {
   pave: k => { if (pave === k) { pave = null; dessiner(); } else pavePour(k); },
   touche: x => { const r = cur(), o = boite(r, pave), Q = lignes(r).map(l => l[0]);
     if (x === "Fermer") pave = null; else if (x === "Suivant") { const s = Q[Q.indexOf(pave) + 1]; if (s && Q.includes(pave)) return pavePour(s); pave = null; }
-    else { o[pave] = x === "⌫" ? Math.floor(o[pave] / 10) : premier ? +x : Math.min(999, o[pave] * 10 + +x); premier = false; change(); } dessiner(); },
+    else { o[pave] = x === "⌫" ? Math.floor(o[pave] / 10) : premier ? +x : o[pave] > 99 ? o[pave] : o[pave] * 10 + +x; premier = false; change(); } dessiner(); },
   pause: () => { const t = cur().tm; t.run ? J.arreter(t) : demarrer(); dessiner(); },
   etape: e => { const r = cur(); if (e === "Commencer") { demarrer(); J.total(r) ? dessiner() : pavePour(premiere(r)); } else if (e === "Classes") pavePour("cl"); else if (e === "Comparer") A.f("comparer");
     else { const t = r.tm; const avantFin = { ...t }; J.arreter(t); marquer(S.cur, { s: t.s, m: maintenant(), n: J.total(r), d: Math.max(1, t.acc) }, "", "passé à la caisse"); retour.l[0][1].tm = avantFin; avis = ""; { const g = groupe(), c = calc(r); retour.fin = { nom: nom(g), d: r.done.d, quoi: `${pl(r.done.n, "personne")}${c.classesConnues ? `, ${pl(c.gratuits, "gratuité")}${c.profG ? ` et ${c.profG > 1 ? `${c.profG} professeurs gratuits` : "1 professeur gratuit"}` : ""}` : ""}. Rien d’autre à faire : le groupe est rangé dans « Passés ».` }; } versListe(); dessiner(); } },
