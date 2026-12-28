@@ -66,10 +66,11 @@ export function fiche(S, g) { // l'état du groupe dans le musée du moment
 }
 export const tous = S => [...duMusee(S.groupes, S.musee).map(g => ({ ...g, m: visite(g, S.musee).m })), ...S.x.filter(x => x.musee === S.musee).map(x => ({ ...x, m: null, extra: true }))];
 
-/* attendu, retard (pas arrivé), fact(uration), heure, tard (venu en retard), autre (caisse), an(nulé), np (non présenté).
+/* done.hors : passage noté un autre jour que celui du Master, donc jamais « en retard ».
+   attendu, retard (pas arrivé), fact(uration), heure, tard (venu en retard), autre (caisse), an(nulé), np (non présenté).
    t : minutes depuis minuit, ou null si la journée affichée n'est pas aujourd'hui */
 export function etat(g, r, t) {
-  if (r.done) return r.done.n === null ? "autre" : g.m !== null && r.done.s - g.m > RETARD ? "tard" : "heure";
+  if (r.done) return r.done.n === null ? "autre" : !r.done.hors && g.m !== null && r.done.s - g.m > RETARD ? "tard" : "heure";
   if (r.tm) return "fact";
   if (r.abs) return r.abs;
   return g.m !== null && t !== null && t - g.m > RETARD ? "retard" : "attendu";

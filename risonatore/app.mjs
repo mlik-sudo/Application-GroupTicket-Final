@@ -22,7 +22,7 @@ let avis = abimee ? "La journée enregistrée était illisible : l’app repart 
 const garder = () => { if (!J.garder(localStorage, S)) avis = "Le téléphone refuse d’enregistrer : la journée sera perdue si tu fermes l’app."; };
 
 /* ---- Petites lectures de l'état ---- */
-const aujourdhui = () => S.jour === J.isoJour(), passee = () => S.jour < J.isoJour(), heure = () => aujourdhui() ? maintenant() : null;
+const aujourdhui = () => S.jour === J.isoJour(), passee = () => S.jour < J.isoJour(), autreMaster = () => S.jm && S.jm !== S.jour, heure = () => aujourdhui() && !autreMaster() ? maintenant() : null; // sans le bon jour, l'heure du Master ne se compare pas : jamais de retard
 const groupe = () => J.tous(S).find(g => g.id === S.cur), F = g => J.fiche(S, g), cur = () => F(groupe());
 const page = () => S.onglet || (S.groupes.length || S.x.length ? "calc" : "master"), lecture = () => S.imp && ["pages", "relire"].includes(S.ph);
 const etat = g => J.etat(g, F(g), heure()), famille = g => J.FAMILLE[etat(g)];
@@ -114,7 +114,7 @@ function ecranRelire() {
   $("bas").innerHTML = `<div class="pied">${remplace ? `<p>Ta liste du ${jourDit(S.jour)}, avec ${pl(remplace, "groupe")} déjà traité${remplace > 1 ? "s" : ""}, sera remplacée.</p>` : ""}${b("installer", L.length ? `Commencer avec ${L.length > 1 ? `ces ${L.length} groupes` : "ce groupe"}` : "Continuer vers la liste", "go")}<div class="duo">${b("pages", S.src === "photo" ? "Ajouter une page" : "Revoir les pages", "txt")}${remplace ? b("meme-jour", "Garder l’ancienne liste", "txt") : ""}</div></div>`;
 }
 
-const rubanJour = () => passee() ? `<div class="fait"><span>Journée du ${jourDit(S.jour)}</span>${b("f", "Nouvelle journée", "", "neuf")}</div>` : "";
+const rubanJour = () => passee() ? `<div class="fait"><span>Journée du ${jourDit(S.jour)}</span>${b("f", "Nouvelle journée", "", "neuf")}</div>` : autreMaster() ? `<p class="petit">Master du ${jourDit(S.jm)} : ce n’est pas celui d’aujourd’hui, donc aucun retard n’est compté.</p>` : "";
 const entres = L => L.reduce((s, g) => s + (F(g).done?.n || 0), 0);
 function ecranListe() {
   S.x = S.x.filter(x => x.musee !== S.musee || !vide({ ...x, extra: true }));
@@ -132,10 +132,10 @@ function remplirListe(L, t) {
   const montre = L.filter(g => !filtre || famille(g) === filtre);
   const ligne = g => { const r = F(g), e = etat(g), k = J.FAMILLE[e], fl = J.douteux(g, S.musee);
     const txt = e === "heure" || e === "tard" ? `Passé à ${hm(r.done.m)}, ${pl(r.done.n, "personne")}${e === "tard" ? `, <span class="koi">${retardDit(r.done.s - g.m)}</span>` : ""}` : { fact: `<b class="koi">En facturation</b>${r.tm?.run ? "" : ", en pause"}`, retard: `<span class="koi">${retardDit(t - g.m)}</span>`, autre: "Passé à une autre caisse", an: "Annulé", np: "Non présenté" }[e] || "";
-    const det = [r.type ? (S.tri === "c" ? "" : TYPES[r.type].nom) : '<span class="koi">catégorie à choisir</span>', g.extra ? "imprévu" : "", avant(r).length ? "XTRA" : "", r.divise ? "divisé" : "", r.done?.n && r.done.n !== J.total(r) ? '<span class="koi">quantités changées depuis</span>' : "", fl.length ? `<span class="koi">${fl.map(x => ({ no: "numéro" }[x] || x)).join(", ")} à vérifier</span>` : ""].filter(Boolean).join(" · ");
+    const det = [r.type ? (S.tri === "c" ? "" : TYPES[r.type].nom) : k === "at" ? '<span class="koi">catégorie à choisir</span>' : "", g.extra ? "imprévu" : "", avant(r).length ? "XTRA" : "", r.divise ? "divisé" : "", r.done?.n && r.done.n !== J.total(r) ? '<span class="koi">quantités changées depuis</span>' : "", fl.length ? `<span class="koi">${fl.map(x => ({ no: "numéro" }[x] || x)).join(", ")} à vérifier</span>` : ""].filter(Boolean).join(" · ");
     return `<div class="gr ${k}" ${e === "fact" ? 'aria-current="true"' : ""}><button class="g" data-a="groupe" data-v="${esc(g.id)}"><span>${g.extra ? "+" : hm(g.m)}</span><span><b>${esc(nom(g))}</b>${g.no ? "nº " + esc(g.no) : "sans numéro"}${det ? " · " + det : ""}${txt ? "<br>" + txt : ""}</span></button>${b("f", `<i>${k === "ok" ? "✓" : k === "no" ? "×" : "⋯"}</i>`, "tk", "etat|" + g.id, `aria-label="Changer l’état de ${esc(nom(g))}"`)}</div>`; };
   const paquets = q ? [["", trouve.l]] : S.tri === "c" ? [...Object.keys(TYPES), null].map(k => [k, montre.filter(g => F(g).type === k)]).filter(x => x[1].length) : [["", montre]];
-  $("gl").innerHTML = (q && !trouve.exact && trouve.l.length ? '<p class="petit" role="status">Rien d’exact. Peut-être :</p>' : "") + (paquets.map(([k, x]) => (S.tri === "c" && !q ? `<h2 class="cat"><span>${k ? TYPES[k].nom : "Catégorie à choisir"}</span><span>${x.length}</span></h2>` : "") + x.map(ligne).join("")).join("") || `<p class="petit">${q ? "Aucun groupe trouvé. Tu peux l’ajouter comme imprévu." : L.length ? "Aucun groupe ici." : "Aucun groupe attendu. Touche « Ajouter un groupe imprévu » pour calculer, ou importe le Master dans l’autre page."}</p>`);
+  $("gl").innerHTML = (q && !trouve.exact && trouve.l.length ? '<p class="petit" role="status">Rien d’exact. Peut-être :</p>' : "") + (paquets.map(([k, x]) => (S.tri === "c" && !q ? `<h2 class="cat"><span>${k ? TYPES[k].nom : x.some(g => famille(g) === "at") ? "Catégorie à choisir" : "Sans catégorie"}</span><span>${x.length}</span></h2>` : "") + x.map(ligne).join("")).join("") || `<p class="petit">${q ? "Aucun groupe trouvé. Tu peux l’ajouter comme imprévu." : L.length ? "Aucun groupe ici." : "Aucun groupe attendu. Touche « Ajouter un groupe imprévu » pour calculer, ou importe le Master dans l’autre page."}</p>`);
 }
 
 const doubleHtml = d => `<p class="note"><b>Ce numéro est déjà dans la liste :</b> ${esc(nom(d))}. ${b("groupe", "Ouvrir ce groupe", "txt", d.id)}</p>`;
@@ -208,7 +208,7 @@ function lireDit() { const f = cur(), r = comprendre(dit, f.type, Object.fromEnt
 function comprisHtml() {
   const { q, choix, alertes: al, entendus, inconnus, frais } = lireDit(), alertes = [...entendus, ...al.filter(a => !inconnus.some(x => x.alerte === a))], f = cur(), qui = [...lignes(f).map(l => [l[0], l[1]]), ["aut", "Autochtones"]];
   return (alertes.length ? `<div class="note"><ul>${alertes.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : "")
-    + inconnus.map(x => `<div class="note"><b>${esc(x.texte)} : pas compris.</b> ${x.probables.length === 1 ? `D’après l’ordre, sans doute : <b>${nomCase(x.probables[0])}</b>. ` : ""}C’est qui ? Sans réponse, ce n’est pas compté.<div class="bt">${[...qui.filter(([k]) => x.probables.includes(k)), ...qui.filter(([k]) => !x.probables.includes(k))].map(([k, l]) => b("choix", l, "", `${x.texte}|${k}`, `aria-pressed="${choisis[x.texte] === k}"`)).join("")}</div></div>`).join("")
+    + inconnus.map(x => `<div class="note"><b>${esc(x.texte)} : pas compris.</b> ${x.probables.length === 1 ? `${x.oreille ? "Ça ressemble à" : "D’après l’ordre, sans doute"} : <b>${nomCase(x.probables[0])}</b>. ` : ""}C’est qui ? Sans réponse, ce n’est pas compté.<div class="bt">${[...qui.filter(([k]) => x.probables.includes(k)), ...qui.filter(([k]) => !x.probables.includes(k))].map(([k, l]) => b("choix", l, "", `${x.texte}|${k}`, `aria-pressed="${choisis[x.texte] === k}"`)).join("")}</div></div>`).join("")
     + choix.map(c => `<div class="note${choisis[c.texte] === undefined ? " question" : ""}"><b>${c.texte}.</b> ${c.question || "Combien en tout ?"}<div class="bt">${c.options.map((o, i) => b("choix", c.noms?.[i] ?? o, "", `${c.texte}|${o}`, `aria-pressed="${choisis[c.texte] === o}"`)).join("")}</div></div>`).join("")
     + `<div class="dit">${Object.entries(q).map(([k, n]) => { const la = boite(f, k)[k]; return `<span><b>${n}</b>${nomCase(k)}${la && la !== n ? ` <small>au lieu de ${la}</small>` : ""}</span>`; }).join("")}${frais === undefined ? "" : `<span>Moins de 5 ans <b>${frais ? "avec" : "sans"}</b> service : ${frais ? "payants" : "gratuits"}</span>`}</div>`;
 }
@@ -233,7 +233,7 @@ function demarrer() { const r = cur(); for (const x of Object.values(S.g)) if (x
 const QTES = ["n", "prof", "cl", "aut", "ch", "acc", "hote", "frais"];
 const change = () => { zero = null; coches = {}; ecart = false; cur().ok = false; if (!cur().done) demarrer(); };
 const pavePour = k => { pave = k; premier = true; dessiner(); $("r-" + k)?.scrollIntoView({ block: "nearest" }); };
-function marquer(id, done, abs, txt) { const g = J.tous(S).find(g => g.id === id), r = F(g); retour = { txt: `${nom(g)} : ${txt}`, l: [[`${S.musee}|${id}`, { ...r }]] }; Object.assign(r, { done, abs, tm: null, ok: false }); }
+function marquer(id, done, abs, txt) { const g = J.tous(S).find(g => g.id === id), r = F(g); retour = { txt: `${nom(g)} : ${txt}`, l: [[`${S.musee}|${id}`, { ...r }]] }; if (done && heure() === null) done.hors = true; Object.assign(r, { done, abs, tm: null, ok: false }); }
 const faits = () => Object.values(S.g).filter(J.trace).length;
 const jourCible = () => { const iso = J.isoMaster(assemblage().jour), auj = J.isoJour(); return iso ? iso > auj ? iso : auj : S.jour > auj ? S.jour : auj; }; // préparé la veille : la liste attend son jour
 function poserMaster(avant = JSON.stringify({ ...S, imp: null, ph: "jour", cur: null })) {
@@ -241,6 +241,7 @@ function poserMaster(avant = JSON.stringify({ ...S, imp: null, ph: "jour", cur: 
   const r = assemblage(), partiel = r.alertes.some(a => /manquante|absente|numéro lisible/.test(a)), n = J.installer(S, r.groupes, partiel);
   if (n && partiel) avis = "Il manque des pages à ce Master : les groupes déjà dans la liste y sont restés.";
   else if (n) avis = `${pl(n, "groupe")} déjà touché${n > 1 ? "s" : ""} à la caisse, absent${n > 1 ? "s" : ""} de ce Master : gardé${n > 1 ? "s" : ""} dans la liste.`;
+  S.jm = J.isoMaster(r.jour); if (autreMaster()) for (const x of Object.values(S.g)) if (x.done) x.done.hors = true;
   S.imp = null; retour = remplace ? { txt: o.jour === S.jour ? "Liste mise à jour" : `Liste du ${jourDit(o.jour)} remplacée`, tout: avant } : null; versListe(); dessiner();
 }
 const versListe = () => { S.onglet = "calc"; if (!S.imp) S.ph = "jour"; S.cur = null; pave = null; cherche = ""; filtre = "at"; };

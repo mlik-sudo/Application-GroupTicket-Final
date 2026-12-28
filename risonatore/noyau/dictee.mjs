@@ -60,7 +60,16 @@ function ecouter(texte, entendus) {
   });
 }
 
+const ecart = (a, b) => { let p = Array.from({ length: b.length + 1 }, (_, j) => j); for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; } return p[b.length]; };
 const ORDRE = ["ai", "ad", "et", "en", "bb"]; // l'ordre dans lequel Saheb dicte
+// Un mot jamais vu : la catégorie dont il se rapproche le plus à l'oreille, s'il n'y en a qu'une. Toujours à confirmer.
+const VOISINS = { ai: ["aine", "senior", "retraite"], ad: ["adulte", "parent"], et: ["etudiant", "universitaire"], en: ["enfant", "eleve", "ecolier", "jeune"], bb: ["bebe", "petit", "poupon", "bambin"], prof: ["professeur", "enseignant"], cl: ["classe"], aut: ["autochtone"] };
+const oreille = m => m.replace(/ph/g, "f").replace(/qu|k/g, "c").replace(/h/g, "").replace(/e?au/g, "o").replace(/ai|ei/g, "e").replace(/[ae][nm](?=[^aeiouy]|$)/g, "an").replace(/z/g, "s").replace(/y/g, "i").replace(/(.)\1+/g, "$1").replace(/(?:es|ent|e|s|t)$/, "");
+function voisin(mot, type) {
+  const m = oreille(mot); if (m.length < 3) return null;
+  const N = Object.entries(VOISINS).filter(([k]) => type === "sc" || (k !== "prof" && k !== "cl")).map(([k, l]) => [k, Math.min(...l.map(x => { const y = oreille(x), n = ecart(m, y); return n <= (Math.max(m.length, y.length) > 5 ? 2 : 1) ? n / y.length : 9; }))]).sort((a, b) => a[1] - b[1]);
+  return N[0][1] < 9 && N[0][1] < N[1][1] ? N[0][0] : null;
+}
 const NOMS_AGE = { ai: "aînés", bb: "enfants de moins de 5 ans" };
 /* sans : catégories tirées d'un âge seul (« 3 de plus de 65 ans »), donc peut-être déjà comptées ailleurs */
 function preparer(texte, notes, sans) {
@@ -211,7 +220,8 @@ function analyser(texte, type) {
     // L'ordre fixe sert d'indice : les catégories possibles entre les deux voisines comprises. La personne confirme toujours.
     const rang = l => { const v = l.find(y => ORDRE.includes(cle(y.c))); return v && ORDRE.indexOf(cle(v.c)); }, avant = rang(L.slice(0, i).reverse()), apres = rang(L.slice(i + 1));
     const probables = avant === undefined && apres === undefined ? [] : ORDRE.filter((k, o) => o > (avant ?? -1) && o < (apres ?? ORDRE.length) && !vus[k]);
-    const nom = `« ${x.dit}${s?.w ? " " + s.w : ""} »`, fois = inconnus.filter(y => y.nom === nom).length; inconnus.push({ n: x.n, nom, texte: nom + (fois ? ` (${fois + 1})` : ""), alerte, probables }); } });
+    const sonne = s?.w && voisin(s.w, type), k0 = sonne && !vus[sonne] ? sonne : null;
+    const nom = `« ${x.dit}${s?.w ? " " + s.w : ""} »`, fois = inconnus.filter(y => y.nom === nom).length; inconnus.push({ n: x.n, nom, texte: nom + (fois ? ` (${fois + 1})` : ""), alerte, probables: k0 ? [k0] : probables, oreille: !!k0 }); } });
   if (choix.length && (choix.length > 1 || choix.some(c => vus[c.cle]) || (vus.cl || []).length > 1 || L.some((x, i) => x.n !== undefined && !pris.has(i)))) return refus(TOTAUX); // « 2 classes de 25 et 1 classe de 22 »
   if ((vus.cl || []).some(x => x.n > 40)) { alertes.push(`${vus.cl[0].n} classes : est-ce bien le nombre de classes ?`); delete vus.cl; }
   const etranges = L.filter((x, i) => x.w && !NEUTRE.test(x.w) && (inverse || L[i - 1]?.n === undefined)).map(x => `« ${x.w} »`);

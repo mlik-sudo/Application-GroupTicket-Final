@@ -2,7 +2,8 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0b1f24);--ink:light-dark(#0c2a30,#eaf3f1);--soft:light-dark(#566b6f,#9db3b5);--line:light-dark(#dbe5e4,#1f3a40);--key:light-dark(#e6efee,#19343a);--deep:light-dark(#0d4550,#06363f);--on:#f2fbf9;--on2:#a9d0d1;--koi:light-dark(#b93a10,#ff8a5c);--koibg:light-dark(#ffe9df,#43231a);--btn:#ff7a45;--btnink:#2a0d02;--mer:light-dark(#0d6b78,#6fd0d6)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--deep);color:var(--ink);font:16px/1.4 "Instrument Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--deep);color:var(--ink);font:16px/1.4 "Instrument Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden;-webkit-text-size-adjust:100%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
 h1,h2,h3,p,ul{margin:0;padding:0}
