@@ -55,7 +55,7 @@ test("un vide dans le tableau : une gratuité cachée ne passe pas pour une fact
 test("la phrase dit toujours un écart possible, et la vérification suit la calculatrice", () => { for (const type of [undefined, "st", "sc", "to", "cj", "cv", "bp"]) for (let P = 1; P <= 200; P++) for (let G = 0; G <= 20; G++) { const L = verifier({ type, feuilles: [], date: null, lignes: [["ad", P], ["groupe", G]].map(([k, q]) => ({ musee: "Biodôme", k, q, xtra: false, tarif: "", date: null, m: 600, prix: 0, total: 0 })) }).points.filter(p => p.code === "gratuite");
   assert.ok(L.length < 2); for (const p of L) assert.doesNotMatch(p.titre + p.texte, /-\d|NaN|undefined|(manque|de trop)[^.]*\b0 /, `${type} ${P}+${G}`); if (type && L[0]?.n === "faute") { const c = calculer({ type, n: { ad: P + G, ai: 0, et: 0, en: 0, bb: 0 }, cl: 1 }); assert.ok(c.gratuits !== G || P < c.T.seuil, `${type} ${P}+${G}`); } } });
 test("moins de 5 ans et frais de service, exemples de Saheb : 2 adultes et 21 enfants", () => {
-  const l = (k, q, prix = 0, o = {}) => ({ musee: "Biodôme", k, q, xtra: false, tarif: "", date: "2027-01-20", m: 600, prix, total: prix * q, ...o }), v = (L, c = null) => verifier({ type: "st", date: "2027-01-20", feuilles: [], lignes: L }, c), k = r => r.points.filter(p => p.code !== "xtra" && p.code !== "quia").map(p => `${p.n}:${p.code}`);
+  const l = (k, q, prix = 0, o = {}) => ({ musee: "Biodôme", k, q, xtra: false, tarif: "", date: "2027-01-20", m: 600, prix, total: prix * q, ...o }), v = (L, c = null) => verifier({ type: "st", date: "2027-01-20", feuilles: [], lignes: L }, c), k = r => r.points.filter(p => !["xtra", "quia", "change"].includes(p.code)).map(p => `${p.n}:${p.code}`);
   const oubli = v([l("ad", 2, 18), l("bb", 21, 3)]); assert.deepEqual(k(oubli), ["faute:gratuite", "verif:frais"]); assert.match(oubli.points[0].titre, /0 sur le papier, 1 attendue/); assert.match(oubli.points[0].texte, /23\spayants \(dont 21/);
   assert.deepEqual(k(v([l("ad", 1, 15), l("bb", 21, 3), l("groupe", 1)])), ["info:frais"], "1 adulte payant, 1 gratuit : juste");
   const sans = [l("ad", 2, 18), l("bb", 21)]; assert.deepEqual(k(v(sans)), ["verif:frais", "verif:seuil"], "sans frais : 2 payants"); assert.deepEqual(k(v(sans, { repas: true, calc: {}, avant: {} })), ["verif:frais", "verif:seuil"], "dîner au Master : rappel");
@@ -68,7 +68,7 @@ test("moins de 5 ans et frais de service, exemples de Saheb : 2 adultes et 21 en
   for (const frais of [false, true]) { const c = calculer({ type: "st", n: { ad: 2, ai: 0, et: 0, en: 0, bb: 21 }, frais }); assert.deepEqual([c.base, c.tarif, c.gratuits, c.payes.ad], frais ? [23, true, 1, 1] : [2, false, 0, 2]); } });
 test("frais de service : jamais de fausse faute quand le papier laisse un doute", () => {
   const l = (k, q, prix = 0, o = {}) => ({ musee: "Biodôme", k, q, xtra: false, tarif: "", date: "2027-01-20", m: 600, prix, total: prix * q, ...o }), P = (k, q, prix = 0) => l(k, q, prix, { musee: "Planétarium", m: 800, xtra: true }), S = (q, o = {}) => l("serv", q, 3, { musee: null, petits: true, ...o });
-  const v = (L, c = null) => verifier({ type: "st", date: "2027-01-20", feuilles: [], lignes: L }, c), k = r => r.points.filter(p => p.code !== "xtra" && p.code !== "quia").map(p => `${p.n}:${p.code}`);
+  const v = (L, c = null) => verifier({ type: "st", date: "2027-01-20", feuilles: [], lignes: L }, c), k = r => r.points.filter(p => !["xtra", "quia", "change"].includes(p.code)).map(p => `${p.n}:${p.code}`);
   assert.deepEqual(k(v([l("ad", 18, 15), l("bb", 4), S(1)])), ["verif:frais"], "une partie, sur une ligne à part"); assert.ok(!k(v([l("ad", 2, 18), l("bb", 21), S(10)])).some(x => x.startsWith("faute")));
   assert.deepEqual(k(v([l("ad", 1, 15), l("groupe", 1), S(10), S(11)])), ["info:frais"], "deux lignes de frais : 10 + 11 enfants");
   for (const [ad, q] of [[19, 2], [12, 10]]) assert.deepEqual(k(v([l("ad", ad, 15), l("bb", q), l("serv", q, 50, { musee: null })])).filter(x => x !== "verif:seuil"), ["verif:frais"], "une salle sans « 0-4 ans » : jamais une certitude");
@@ -80,7 +80,7 @@ test("frais de service : jamais de fausse faute quand le papier laisse un doute"
   assert.deepEqual(["Service de garde Enfant", "Frais de dossier", "Frais de réservation", "Moins de 5 ans Biodôme"].map(t => lireLibelle(t).k), ["en", null, null, "bb"]); assert.equal(lireLibelle("Frais service moins de 5 ans").petits, true);
 });
 test("groupe venu moins nombreux que réservé : 14 au lieu de 21", () => {
-  const l = (k, q, prix = 0, tarif = "") => ({ musee: "Biodôme", k, q, xtra: false, tarif, date: "2027-01-20", m: 600, prix, total: prix * q }), v = (type, L) => verifier({ type, date: "2027-01-20", feuilles: [], lignes: L }), k = r => r.points.filter(p => !["xtra", "quia", "guide"].includes(p.code)).map(p => `${p.n}:${p.code}`);
+  const l = (k, q, prix = 0, tarif = "") => ({ musee: "Biodôme", k, q, xtra: false, tarif, date: "2027-01-20", m: 600, prix, total: prix * q }), v = (type, L) => verifier({ type, date: "2027-01-20", feuilles: [], lignes: L }), k = r => r.points.filter(p => !["xtra", "quia", "guide", "change"].includes(p.code)).map(p => `${p.n}:${p.code}`);
   assert.deepEqual(k(v("st", [l("ad", 13, 15), l("groupe", 1)])), ["faute:gratuite", "verif:seuil"]); assert.deepEqual(k(v("st", [l("ad", 14, 15)])), ["verif:seuil"]);
   assert.match(v("to", [l("ad", 14, 15, "TP")]).points.find(p => p.code === "seuil").texte, /Il faut 15 payants pour ce tarif : à 14, c’est le tarif régulier/); assert.deepEqual(k(v("st", [l("ad", 14, 99)])), ["verif:seuil"], "un prix inhabituel n'est jamais une faute");
 });
@@ -114,4 +114,12 @@ test("un gratuit ne sert pas à atteindre 15 ; le choix du tarif revient aux ré
   const c = calculer({ type: "sc", n: { ad: 0, ai: 0, et: 14, en: 0, bb: 0 }, prof: 1, cl: 1 }); assert.deepEqual([c.base, c.tarif, c.gratuits], [14, false, 0]);
   for (const type of ["to", "sc"]) { const p = v("Biodôme 10:00 TP ad20 groupe1", type, true).find(p => p.code === "tarif"); assert.equal(p.n, "info"); assert.match(p.texte, /réservations/); }
   assert.ok(!v("Biodôme 10:00 TP ad10", "bp", true).some(p => p.code === "seuil"), "besoins particuliers : dès 10");
+});
+test("changé depuis la réservation : dîner annulé, musée annulé, nombre", () => {
+  // exemple de Saheb : 4 adultes et 21 enfants de moins de 5 ans
+  const v = (paye, G, tarif = "TG") => { const d = doc(`Biodôme 10:00 TP ad${4 - G}${G ? ` groupe${G}` : ""} bb21`); d.lignes.forEach(l => { if (l.tarif) l.tarif = tarif; if (l.k === "bb" && paye) { l.prix = 3; l.total = 63; } }); return verifier({ ...d, type: "st" }); }, k = r => r.points.filter(p => p.n !== "info").map(p => `${p.n}:${p.code}`), c = frais => { const x = calculer({ type: "st", n: { ad: 4, ai: 0, et: 0, en: 0, bb: 21 }, frais }); return [x.base, x.tarif, x.gratuits]; };
+  assert.deepEqual([c(true), c(false)], [[25, true, 1], [4, false, 0]]); assert.deepEqual(k(v(true, 1)), [], "dîner payé : juste"); assert.deepEqual(k(v(true, 0)), ["faute:gratuite"]);
+  assert.deepEqual(k(v(false, 1)), ["verif:gratuite", "verif:seuil"], "dîner annulé, gratuité restée"); assert.deepEqual(k(v(false, 0)), ["verif:frais", "verif:seuil"], "dîner annulé, TG resté");
+  const mot = r => r.points.find(p => p.code === "change").texte; assert.match(mot(v(true, 1)), /25\spersonnes au Biodôme[^]*dîner ou le spectacle a été annulé/); assert.doesNotMatch(mot(v(false, 0)), /annulé/);
+  assert.match(mot(verifier({ ...doc("Biodôme 10:00 TP ad25 groupe1", "Planétarium 13:00 xTP ad25 groupe1"), type: "to" })), /26\spersonnes au Biodôme et 26\spersonnes au Planétarium[^]*musée annulé/);
 });
