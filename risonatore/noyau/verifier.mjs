@@ -1,7 +1,7 @@
 /* VÉRIFIER. Le calcul à l'envers : partir d'une preuve de paiement et trouver ce qui n'est pas juste.
    Mêmes règles que la calculatrice (regles.mjs). Une règle pas confirmée donne « à vérifier », jamais « faute ».
    Les prix lus servent seulement à contrôler la lecture (quantité × prix = total) ; ils ne sont ni affichés ni gardés. */
-import { AGES, GRATUIT_COMPRIS, MUSEES, TYPES, calculer } from "./regles.mjs";
+import { AGES, MUSEES, TYPES, calculer } from "./regles.mjs";
 import { pl } from "./mots.mjs";
 
 const nu = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -81,7 +81,7 @@ export function visites(doc) {
 }
 
 /* Tous les nombres de gratuités possibles pour ce groupe, selon les règles pas encore confirmées : les mêmes que la calculatrice. base : payants + gratuits ; P : payants seuls. */
-const compter = (k, base, P) => { const T = TYPES[k], par = GRATUIT_COMPRIS === null ? [T.ratio, T.ratio + 1] : [GRATUIT_COMPRIS ? T.ratio : T.ratio + 1]; return new Set([T.seuil, T.autreSeuil].filter(Boolean).flatMap(s => par.map(x => P >= s ? Math.floor(base / x) : 0))); };
+const compter = (k, base, P) => { const T = TYPES[k], tous = (...x) => x.filter(Boolean); return new Set(tous(T.seuil, T.autreSeuil).flatMap(s => tous(T.ratio, T.autreRatio).map(x => P >= s ? Math.floor(base / x) : 0))); };
 const dit = l => l.length > 1 ? `${l.slice(0, -1).join(", ")} et ${l.at(-1)}` : l[0];
 const auMusee = m => ({ "Biosphère": "à la Biosphère", "Insectarium": "à l’Insectarium" }[m] || `au ${m}`);
 const leMusee = m => ({ "Biosphère": "la Biosphère", "Insectarium": "l’Insectarium" }[m] || `le ${m}`);
@@ -116,9 +116,9 @@ export function verifier(doc, connu = null) {
         const n = Object.keys(v.heures).length > 1 && parHeure === v.G ? "Le groupe est passé en plusieurs heures, et le compte est bon si on calcule chaque partie à part. Règle à confirmer." : aut && cat.cles.some(k => compter(k, base + aut, v.P + aut).has(v.G)) ? "Le compte est bon seulement si on ajoute les autochtones au groupe. Règle à confirmer." : "";
         if (n) dire("verif", "gratuite", titre, `${compte} ${n}`);
         else { const p = [...possibles].sort((a, b) => a - b), veut = p.length > 1 ? `${p.slice(0, -1).join(", ")} ou ${p.at(-1)}` : `${p[0]}`;
-          dire("faute", "gratuite", `${titre}, ${veut} attendue${p.at(-1) > 1 ? "s" : ""}`, `${compte} ${v.G > p.at(-1) ? `Il y a ${pl(v.G - p.at(-1), "gratuité")} de trop.` : v.G > p[0] ? "Ce nombre n’est juste selon aucune des règles possibles." : `Il manque ${p.length > 1 ? "au moins " : ""}${pl(p[0] - v.G, "gratuité")}.`}${!v.G && doc.feuilles?.length ? " Regarde sur le papier qu’il n’y a vraiment aucune ligne « Gratuité Groupe »." : ""}${T ? ` ${T.nom} : 1 gratuité par ${T.ratio} personnes, dès ${T.seuil}${T.autreSeuil ? ` ou ${T.autreSeuil}` : ""} payants.` : ""}`); }
+          dire("faute", "gratuite", `${titre}, ${veut} attendue${p.at(-1) > 1 ? "s" : ""}`, `${compte} ${v.G > p.at(-1) ? `Il y a ${pl(v.G - p.at(-1), "gratuité")} de trop.` : v.G > p[0] ? "Ce nombre n’est juste selon aucune des règles possibles." : `Il manque ${p.length > 1 ? "au moins " : ""}${pl(p[0] - v.G, "gratuité")}.`}${!v.G && doc.feuilles?.length ? " Regarde sur le papier qu’il n’y a vraiment aucune ligne « Gratuité Groupe »." : ""}${T ? ` ${T.nom} : 1 gratuité par ${T.ratio} personnes, dès ${T.seuil}${T.autreSeuil ? ` ou ${T.autreSeuil}` : ""} payants${T.autreRatio ? " (à confirmer)" : ""}.` : ""}`); }
       } else if (!cat.type) dire("verif", "gratuite", titre, `${compte} Ça peut être juste pour : ${dit(cat.cles.filter(k => compter(k, base, v.P).has(v.G)).map(k => TYPES[k].nom))}. Choisis la catégorie du groupe pour savoir.`);
-      else dire("verif", "gratuite", titre, `${compte} Selon la règle, ce serait ${[...possibles].sort((a, b) => a - b).join(", ").replace(/, (\d+)$/, " ou $1")}. ${T.autreSeuil && v.P < T.seuil ? `Le minimum de payants pour « ${T.nom} » n’est pas écrit dans le document 2025.` : `Une gratuité par ${T.ratio} personnes : la personne gratuite compte-t-elle dans les ${T.ratio} ?`} À confirmer.`);
+      else dire("verif", "gratuite", titre, `${compte} Selon la règle, ce serait ${[...possibles].sort((a, b) => a - b).join(", ").replace(/, (\d+)$/, " ou $1")}. ${v.P < Math.max(T.seuil, T.autreSeuil || 0) ? `Le minimum de payants pour « ${T.nom} » n’est pas écrit dans le document 2025.` : `La ${T.ratio}e personne est-elle gratuite, ou faut-il ${T.ratio} payants avant la gratuité ?`} À confirmer.`);
     }
     /* 2. Assez de payants pour un tarif de groupe ? */
     const seuils = cat.cles.flatMap(k => [TYPES[k].seuil, TYPES[k].autreSeuil]).filter(Boolean), haut = T ? Math.max(...seuils) : Math.min(...seuils);

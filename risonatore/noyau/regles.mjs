@@ -14,16 +14,14 @@ export const AGES = [["ad", "Adultes", "adulte"], ["ai", "Aînés", "aîné"], [
 // Ordre à l'écran, choisi par Saheb : du plus âgé au plus jeune. Il ne change rien au calcul.
 export const PAR_AGE = ["ai", "ad", "et", "en", "bb"].map(k => AGES.find(a => a[0] === k));
 
-/* « 1 billet gratuit par 21 (ou 11) personnes payantes », dit le document « Gratuités groupes 2025 ». La personne gratuite est-elle comprise dans les 21 ?
-   true : oui, 20 payants et la 21e gratuite (avis de Saheb) ; false : non, 21 payants puis 1 gratuite ; null : pas confirmé, l'app calcule comme « oui » et signale quand « non » changerait le résultat. */
-export const GRATUIT_COMPRIS = null;
-// seuil = payants nécessaires pour le tarif de groupe ; autreSeuil : l'autre valeur possible, tant que la règle n'est pas confirmée
+// ratio 21 = la 21e personne est gratuite : 20 en tout, aucune ; 21, une ; 42, deux ; 63, trois (réglé par Saheb).
+// seuil = payants nécessaires pour le tarif de groupe ; autreSeuil, autreRatio : l'autre valeur possible, tant que la règle n'est pas confirmée
 export const TYPES = {
   st: { nom: "Groupe standard", seuil: 15, ratio: 21 },
   sc: { nom: "Scolaire", seuil: 15, ratio: 21, plus: "Professeurs gratuits : 1 par classe. École passée par un tour opérateur : choisis Tour opérateur." },
   to: { nom: "Tour opérateur", seuil: 15, ratio: 21, hote: ["Guides", "1 par autobus", "guide"] },
   cj: { nom: "Camp de jour", seuil: 15, ratio: 21 },
-  cv: { nom: "Camp de jour Ville", seuil: 15, autreSeuil: 10, ratio: 11 } /* minimum absent du document 2025 */,
+  cv: { nom: "Camp de jour Ville", seuil: 10, autreSeuil: 15, ratio: 11, autreRatio: 12 } /* la 11e personne gratuite, selon Saheb ; à confirmer : 11 payants puis 1 gratuite (12 en tout), et le minimum, absent du document 2025 */,
   bp: { nom: "Besoins particuliers", seuil: 10, ratio: 21 /* seuil : document 2025 ; la 21e personne gratuite : règle donnée par Saheb, pas écrite dans le document pour eux */, hote: ["Accompagnateurs", "1 par personne handicapée", "accompagnateur"] }
 };
 
@@ -34,11 +32,11 @@ export function calculer({ type, n, prof = 0, cl = 0, hote = 0, aut = 0, frais =
   // Scolaire, règle stricte : 1 professeur gratuit par classe, les autres comptent comme adultes
   const profG = ecole ? Math.min(prof, cl) : 0, profA = ecole ? prof - profG : 0, N = { ...n, ad: n.ad + profA };
   const comptes = AGES.filter(([k]) => k !== "bb" || frais), base = comptes.reduce((s, [k]) => s + N[k], 0);
-  const tarif = base >= T.seuil, combien = r => tarif && r ? Math.floor(base / r) : 0, gratuits = combien(GRATUIT_COMPRIS === false ? T.ratio + 1 : T.ratio), payants = base - gratuits;
+  const tarif = base >= T.seuil, combien = r => tarif && r ? Math.floor(base / r) : 0, gratuits = combien(T.ratio), payants = base - gratuits;
   let reste = gratuits; const retires = {}, payes = {};
   for (const [k] of comptes) { retires[k] = Math.min(reste, N[k]); reste -= retires[k]; payes[k] = N[k] - retires[k]; }
   const rangs = comptes.filter(([k]) => N[k]);
-  if (GRATUIT_COMPRIS === null && combien(T.ratio + 1) !== gratuits) doutes.push(`1 gratuité par ${T.ratio} personnes : la personne gratuite comprise ? Si les ${T.ratio} doivent payer, ce serait ${combien(T.ratio + 1)}. À confirmer.`);
+  if (T.autreRatio && combien(T.autreRatio) !== gratuits) doutes.push(`${T.nom} : la ${T.ratio}e personne gratuite, ou ${T.ratio} payants avant la gratuité ? Dans ce cas, ce serait ${combien(T.autreRatio)}. À confirmer.`);
   if (T.autreSeuil && base && tarif !== base >= T.autreSeuil) doutes.push(`${T.nom} : tarif de groupe dès ${T.seuil} payants, ou dès ${T.autreSeuil} ? À confirmer.`);
   if (gratuits && rangs.length > 1) doutes.push("Gratuités données d’abord aux adultes, puis aux aînés : ordre à confirmer.");
   if (tarif && payants < T.seuil) doutes.push(`Une fois la gratuité retirée, il reste ${payants} payants sur ${T.seuil} : à confirmer.`);
