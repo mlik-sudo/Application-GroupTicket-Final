@@ -100,7 +100,7 @@ test("tarif préférentiel et tarif de groupe : mêmes règles, écrites sur le 
   const seuil = (t, type) => verifier({ ...doc(t), type }).points.filter(p => p.code === "seuil").map(p => p.n);
   for (const T of ["TP", "TG"]) { const L = lireLibelle(`Visite du Jardin Adulte ${T}.BU Jardin botanique Visit 01/20/2027 09:00`); assert.deepEqual([L.k, L.tarif], ["ad", T]); }
   assert.equal(lireLibelle("Visite du Jardin Gratuité Groupe BU Jardin botanique").tarif, "", "« Gratuité Groupe » n'est pas un tarif");
-  for (const type of ["to", "sc", null]) { assert.deepEqual(seuil("Biodôme 10:00 TP ad14", type), ["faute"]); assert.deepEqual(seuil("Biodôme 10:00 TP ad15", type), []); }
+  assert.deepEqual(seuil("Biodôme 10:00 TP ad9", null), ["faute"]); for (const type of ["to", "sc", null]) { assert.deepEqual(seuil("Biodôme 10:00 TP ad14", type), [type ? "faute" : "verif"], "sans catégorie : besoins particuliers possible"); assert.deepEqual(seuil("Biodôme 10:00 TP ad15", type), []); }
   assert.deepEqual(seuil("Biodôme 10:00 - ad14", "st"), ["verif"], "rien d'écrit : à vérifier"); assert.deepEqual(seuil("Biodôme 10:00 TP ad13 aut1", "to"), ["verif"]); assert.deepEqual(seuil("Biodôme 10:00 TP ad4 bb12", "sc"), ["verif"]); assert.deepEqual(seuil("Biodôme 10:00 xTP ad14", "to"), [], "XTRA seul : la question du groupe séparé la remplace");
   const tg = (n, type) => { const d = doc(`Biodôme 10:00 TP ad${n}`); d.lignes.forEach(l => { l.tarif = "TG"; }); return verifier({ ...d, type }).points.filter(p => p.code === "seuil").map(p => p.n); }; assert.deepEqual([tg(14, "st"), tg(15, "st"), tg(12, null), tg(9, null), tg(10, "bp")], [["faute"], [], [], ["faute"], []]);
   // la vraie forme du 27 décembre : 10 adultes, 14 aînés, 1 enfant, 1 gratuité ; guide absent
@@ -136,3 +136,15 @@ test("groupe séparé entre deux musées : compté sur la réservation entière"
   assert.deepEqual(p("Biodôme 10:00 TP et29 groupe1", "Planétarium 13:00 xTP et30"), ["faute:gratuite"], "tout le monde ensemble : la règle est sûre"); assert.deepEqual(p("Biodôme 10:00 TP et58 groupe1", "Planétarium 13:00 xTP et30"), ["faute:gratuite", "verif:separe"], "le premier musée, groupe entier");
   const c = { type: "sc", calc: { "Biodôme": { type: "sc", divise: true, n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0 } } }, avant: {} }; assert.ok(!verifier(doc("Biodôme 10:00 TP et25"), c).points.some(p => p.n === "faute"));
 });
+test("trouvé au contrôle : pas de fausse faute quand un groupe se sépare", () => {
+  const k = (type, connu, ...V) => verifier({ ...doc(...V), type }, connu).points.filter(p => p.n !== "info" && p.n !== "oubli").map(p => `${p.n}:${p.code}`), sansFaute = (...a) => { const r = k(...a); assert.ok(!r.some(x => x.startsWith("faute")), a.slice(2).join(" | ") + " : " + r); return r; };
+  sansFaute("st", null, "Biodôme 10:00 - ad10 groupe1", "Planétarium 11:00 - ad10"); sansFaute("st", null, "Biodôme 10:00 - ad28 groupe2", "Planétarium 11:00 - ad30");
+  const c = tot => ({ type: "st", calc: { "Biodôme": { type: "st", divise: true, tot, n: { ad: 30, ai: 0, et: 0, en: 0, bb: 0 } } }, avant: {} }); sansFaute("st", c(60), "Biodôme 10:00 - ad28 groupe2", "Planétarium 11:00 - ad30");
+  assert.deepEqual(k("to", null, "Biodôme 09:00 TP ad20 groupe1", "Planétarium 13:00 xTP ad18 groupe1", "Insectarium 13:30 xTP ad2"), []); assert.deepEqual(k("to", null, "Biodôme 09:00 TP ad60 groupe3", "Planétarium 13:00 xTP ad55 groupe2", "Insectarium 13:30 xTP ad5 groupe1"), []);
+  assert.deepEqual(k("to", null, "Biodôme 09:00 TP ad20 groupe1", "Planétarium 13:00 xTP ad18 groupe1", "Insectarium 13:30 xTP ad1 groupe1"), ["faute:gratuite"], "une gratuité par musée");
+  assert.ok(k("to", null, "Biodôme 10:00 TP ad7", "Planétarium 10:00 TP ad6").includes("verif:seuil"), "13 en tout : sous le minimum");
+  assert.deepEqual(k("st", { type: "st", calc: { "Biodôme": { type: "st", divise: true, tot: 21, n: { ad: 11, ai: 0, et: 0, en: 0, bb: 0 } } }, avant: {} }, "Biodôme 10:00 - ad10 groupe1"), [], "pareil que la calculatrice");
+  assert.deepEqual(k("to", null, "Biodôme 10:00 TP ad25 groupe1", "Planétarium 13:00 TP ad25 groupe1"), ["faute:xtra"], "tout le monde ensemble : XTRA vraiment oublié"); });
+test("trouvé au contrôle : ce qui n'est pas tranché n'est jamais une faute", () => {
+  const p = (t, type, plus = {}) => verifier({ ...doc(t), type, ...plus }).points.filter(p => p.n !== "info" && p.n !== "oubli"), sur = (...a) => { const r = p(...a); assert.ok(r.length && !r.some(x => x.n === "faute"), a[0]); return r.map(x => x.titre + x.texte).join(" "); };
+  assert.match(sur("Biodôme 10:00 TP en9 prof1", "cv"), /moniteurs du camp/); assert.match(sur("Biodôme 10:00 TP en14 prof1", "st", { piste: { petite: true } }), /éducateurs/); assert.match(sur("Biodôme 10:00 TP ad12", null), /besoins particuliers/); assert.match(sur("Biodôme 10:00 TP ad20 aut1", "to"), /autochtone/i); });
