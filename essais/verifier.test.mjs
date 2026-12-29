@@ -82,7 +82,7 @@ test("frais de service : jamais de fausse faute quand le papier laisse un doute"
 test("groupe venu moins nombreux que réservé : 14 au lieu de 21", () => {
   const l = (k, q, prix = 0, tarif = "") => ({ musee: "Biodôme", k, q, xtra: false, tarif, date: "2027-01-20", m: 600, prix, total: prix * q }), v = (type, L) => verifier({ type, date: "2027-01-20", feuilles: [], lignes: L }), k = r => r.points.filter(p => !["xtra", "quia", "guide"].includes(p.code)).map(p => `${p.n}:${p.code}`);
   assert.deepEqual(k(v("st", [l("ad", 13, 15), l("groupe", 1)])), ["faute:gratuite", "verif:seuil"]); assert.deepEqual(k(v("st", [l("ad", 14, 15)])), ["verif:seuil"]);
-  assert.match(v("to", [l("ad", 14, 15, "TP")]).points.find(p => p.code === "seuil").texte, /Règle à confirmer pour les tours/); assert.deepEqual(k(v("st", [l("ad", 14, 99)])), ["verif:seuil"], "un prix inhabituel n'est jamais une faute");
+  assert.match(v("to", [l("ad", 14, 15, "TP")]).points.find(p => p.code === "seuil").texte, /Il faut 15 payants pour ce tarif : à 14, c’est le tarif régulier/); assert.deepEqual(k(v("st", [l("ad", 14, 99)])), ["verif:seuil"], "un prix inhabituel n'est jamais une faute");
 });
 test("la catégorie d'abord : sûre ou demandée, jamais devinée", () => {
   const d = doc("Biodôme 10:00 TP ad25 groupe1"), r = verifier(d); assert.equal(r.cat.type, null); assert.deepEqual(r.cat.cles, ["to", "sc"]); assert.equal(r.points[0].code, "cat"); assert.equal(verdict(r), "verif"); assert.deepEqual(noter([], d, r, "2027-01-20")[0].c, [], "une question n'est pas comptée comme une faute");
@@ -95,4 +95,15 @@ test("camp de jour de la Ville compté comme un groupe ordinaire", () => {
   const p = verifier({ ...doc("Biodôme 10:00 camp en21 groupe1"), type: "cv" }).points.find(p => p.code === "gratuite"); assert.equal(p.n, "verif"); assert.match(p.texte, /1 sur 21/);
   assert.doesNotMatch(verifier({ ...doc("Biodôme 10:00 camp en20 groupe2"), type: "cv" }).points.find(p => p.code === "gratuite")?.texte || "", /1 sur 21/);
   assert.deepEqual(comprendre("22 enfants et 1 moniteur", "cv", {}).q, { en: 22, hote: 1 });
+});
+test("tarif préférentiel et tarif de groupe : mêmes règles, écrites sur le papier", () => {
+  const seuil = (t, type) => verifier({ ...doc(t), type }).points.filter(p => p.code === "seuil").map(p => p.n);
+  for (const T of ["TP", "TG"]) { const L = lireLibelle(`Visite du Jardin Adulte ${T}.BU Jardin botanique Visit 01/20/2027 09:00`); assert.deepEqual([L.k, L.tarif], ["ad", T]); }
+  assert.equal(lireLibelle("Visite du Jardin Gratuité Groupe BU Jardin botanique").tarif, "", "« Gratuité Groupe » n'est pas un tarif");
+  for (const type of ["to", "sc", null]) { assert.deepEqual(seuil("Biodôme 10:00 TP ad14", type), ["faute"]); assert.deepEqual(seuil("Biodôme 10:00 TP ad15", type), []); }
+  assert.deepEqual(seuil("Biodôme 10:00 - ad14", "st"), ["verif"], "rien d'écrit : à vérifier"); assert.deepEqual(seuil("Biodôme 10:00 TP ad13 aut1", "to"), ["verif"]); assert.deepEqual(seuil("Biodôme 10:00 TP ad4 bb12", "sc"), ["verif"]); assert.deepEqual(seuil("Biodôme 10:00 xTP ad14", "to"), ["verif"]);
+  const tg = (n, type) => { const d = doc(`Biodôme 10:00 TP ad${n}`); d.lignes.forEach(l => { l.tarif = "TG"; }); return verifier({ ...d, type }).points.filter(p => p.code === "seuil").map(p => p.n); }; assert.deepEqual([tg(14, "st"), tg(15, "st"), tg(12, null), tg(9, null), tg(10, "bp")], [["faute"], [], [], ["faute"], []]);
+  // la vraie forme du 27 décembre : 10 adultes, 14 aînés, 1 enfant, 1 gratuité ; guide absent
+  const r = verifier({ ...doc("Biodôme 10:00 TP ad10 ai14 en1 groupe1"), type: "to" }); assert.equal(verdict(r), "oubli"); assert.deepEqual(r.points.filter(p => p.n !== "info").map(p => p.code), ["guide"]);
+  const c = n => calculer({ type: "to", n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0, ...n } }).retires; assert.equal(c({ ad: 11, ai: 14, en: 1 }).ad, 1); assert.equal(c({ ai: 11, et: 10 }).ai, 1); assert.equal(c({ et: 11, en: 10 }).et, 1); assert.equal(c({ en: 21 }).en, 1); assert.ok(!calculer({ type: "to", n: { ad: 11, ai: 14, et: 0, en: 1, bb: 0 } }).doutes.length);
 });

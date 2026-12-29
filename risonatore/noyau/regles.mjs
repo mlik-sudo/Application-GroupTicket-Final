@@ -9,7 +9,7 @@ export const RETARD = 15; // minutes après l'heure du Master (à confirmer)
 export const HORAIRE = { ouvre: 9, ferme: 17 }; // au départ, changé dans l'app pour chaque musée ; l'été, fermeture à 18 h selon Saheb
 export const SEJOUR = { duree: 75, trajet: 15, plancher: 15, loin: 150 };
 
-// Ordre des gratuités : du billet le plus cher au moins cher (à confirmer) : [clé, titre, mot]
+// Ordre des gratuités, réglé par Saheb : aux adultes, sinon aux aînés, sinon aux étudiants, sinon aux enfants : [clé, titre, mot]
 export const AGES = [["ad", "Adultes", "adulte"], ["ai", "Aînés", "aîné"], ["et", "Étudiants", "étudiant"], ["en", "Enfants de 5 à 17 ans", "enfant"], ["bb", "Enfants de moins de 5 ans", "enfant de moins de 5 ans"]];
 // Ordre à l'écran, choisi par Saheb : du plus âgé au plus jeune. Il ne change rien au calcul.
 export const PAR_AGE = ["ai", "ad", "et", "en", "bb"].map(k => AGES.find(a => a[0] === k));
@@ -35,10 +35,8 @@ export function calculer({ type, n, prof = 0, cl = 0, hote = 0, aut = 0, frais =
   const tarif = base >= T.seuil, combien = r => tarif && r ? Math.floor(base / r) : 0, gratuits = combien(T.ratio), payants = base - gratuits;
   let reste = gratuits; const retires = {}, payes = {};
   for (const [k] of comptes) { retires[k] = Math.min(reste, N[k]); reste -= retires[k]; payes[k] = N[k] - retires[k]; }
-  const rangs = comptes.filter(([k]) => N[k]);
   if (T.autreRatio && combien(T.autreRatio) !== gratuits) doutes.push(`${T.nom} : la ${T.ratio}e personne gratuite, ou ${T.ratio} payants avant la gratuité ? Dans ce cas, ce serait ${combien(T.autreRatio)}. À confirmer.`);
   if (T.autreSeuil && base && tarif !== base >= T.autreSeuil) doutes.push(`${T.nom} : tarif de groupe dès ${T.seuil} payants, ou dès ${T.autreSeuil} ? À confirmer.`);
-  if (gratuits && rangs.length > 1) doutes.push("Gratuités données d’abord aux adultes, puis aux aînés : ordre à confirmer.");
   if (tarif && payants < T.seuil) doutes.push(`Une fois la gratuité retirée, il reste ${payants} payants sur ${T.seuil} : à confirmer.`);
   if (type === "bp" && hote > base) doutes.push("Il y a plus d’accompagnateurs gratuits que de personnes : 1 seul par personne handicapée.");
   if (type === "cv" && hote) doutes.push("Moniteurs : gratuits, et pas comptés pour la gratuité de groupe. À confirmer.");
