@@ -14,10 +14,11 @@ const vides = () => ({ n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0 }, hote: 0, ch: 0,
 function caisse(m) { S.g = {}; for (const p of D.passages) if (p.e <= m) S.g[`${D.musee}|${p.id}`] = { ...vides(), type: p.type, ...(m < p.fin ? { tm: { acc: 0, run: 1, s: p.e, e: quand(p.e) } } : { done: { s: p.e, e: quand(p.e), m: p.fin, n: p.n, d: (p.fin - p.e) * 60 } }) }; return S; }
 const complet = sejours(caisse(1440)), minute = x => Math.round((x - minuit) / MINUTE);
 // Les événements de la journée, dans l'ordre : c'est ce que les flèches parcourent
-const EVT = complet.flatMap(g => { const p = D.passages.find(p => p.id === g.id); return [{ m: p.e, k: "e", n: 0, x: `<b>${esc(g.nom)}</b> entre` }, { m: p.fin, k: "f", n: g.n, x: `<b>${esc(g.nom)}</b> est facturé, ${pl(g.n, "personne")}` }, { m: minute(g.sortie), k: "s", n: g.n, x: `<b>${esc(g.nom)}</b> sort, ${g.n} de moins` }]; }).sort((a, b) => a.m - b.m);
+const EVT = complet.flatMap(g => { const p = D.passages.find(p => p.id === g.id); return [{ m: p.e, k: "e", nom: g.nom, n: 0, x: `<b>${esc(g.nom)}</b> entre` }, { m: p.fin, k: "f", nom: g.nom, n: g.n, x: `<b>${esc(g.nom)}</b> est facturé, ${pl(g.n, "personne")}` }, { m: minute(g.sortie), k: "s", nom: g.nom, n: g.n, x: `<b>${esc(g.nom)}</b> sort, ${g.n} de moins` }]; }).sort((a, b) => a.m - b.m);
 
-// Plusieurs choses à la même minute : on compte, les noms sont dans la liste au-dessus
-const ensemble = l => [["e", "entre", "entrent", ""], ["f", "est facturé", "sont facturés", " de plus"], ["s", "sort", "sortent", " de moins"]].flatMap(([k, un, des, mot]) => { const y = l.filter(z => z.k === k), n = y.reduce((s, z) => s + z.n, 0); return y.length ? [`<b>${pl(y.length, "groupe")}</b> ${y.length > 1 ? des : un}${mot && `, ${n}${mot}`}`] : []; }).join(" ; ");
+// Plusieurs choses à la même minute : on compte ; deux noms tiennent encore, abrégés
+const court = t => { t = esc(t.length > 23 ? t.slice(0, 22).trim() + "…" : t); return `<b>${t}</b>`; };
+const ensemble = l => [["e", "entre", "entrent", ""], ["f", "est facturé", "sont facturés", " de plus"], ["s", "sort", "sortent", " de moins"]].flatMap(([k, un, des, mot]) => { const y = l.filter(z => z.k === k), n = y.reduce((s, z) => s + z.n, 0); return y.length ? [`${l.length === 2 && y.length === 2 ? y.map(z => court(z.nom)).join(" et ") : `<b>${pl(y.length, "groupe")}</b>`} ${y.length > 1 ? des : un}${mot && `, ${n}${mot}`}`] : []; }).join(" ; ");
 let m = DEBUT, joue = false, vit = 0, plein = false, choisi = null, tranche = null, doigt = false, eau = null, vu = "";
 S.poissons = {}; for (let x = DEBUT; x <= FIN; x++) etatBassin(caisse(x), quand(x)); // les poissons sont attribués dans l'ordre de la journée : reculer ne les change pas
 function dessiner() {

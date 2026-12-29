@@ -182,7 +182,7 @@ void main(){
   col=dansEau(col,vP,cameraPosition);
   float g=grain(gl_FragCoord.xy);
   col+=vec3(.13,.36,.36)*rayons(cameraPosition,vP,6,g)*.36;
-  col+=vec3(.35,.75,.62)*halo*(fr*1.1+.05);
+  col+=vec3(.35,.75,.62)*halo*(fr*2.4+.16);
   gl_FragColor=vec4(pellicule(col)+(g-.5)/160., smoothstep(.12,.62,t.a)*smoothstep(0.,1.,presence));
 }`;
 export function matierePoisson(texture, v, raie, banc, vif = 1.25) {
