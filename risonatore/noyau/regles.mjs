@@ -25,6 +25,10 @@ export const TYPES = {
   bp: { nom: "Besoins particuliers", seuil: 10, ratio: 21 /* seuil : document 2025 ; la 21e personne gratuite : règle donnée par Saheb, pas écrite dans le document pour eux */, hote: ["Accompagnateurs", "1 par personne handicapée", "accompagnateur"] }
 };
 
+// Groupe séparé entre deux musées : gratuité et minimum comptés dans chaque musée. Cas rare, pas tranché : Saheb cherche la règle au travail.
+// false : l'app dit « à vérifier », jamais « faute ». Mettre true si « chaque musée à part » est confirmé.
+export const SEPARE_REGLE = false;
+
 /* Les quantités sont les personnes PRÉSENTES. n = { ad, ai, et, en, bb } ; prof et cl (classes) : scolaire seulement ;
    frais : les 0 à 4 ans paient des frais de service (dîner en salle, spectacle) ; divise : le groupe se sépare entre musées. */
 export function calculer({ type, n, prof = 0, cl = 0, hote = 0, aut = 0, frais = false, divise = false }) {
@@ -42,7 +46,7 @@ export function calculer({ type, n, prof = 0, cl = 0, hote = 0, aut = 0, frais =
   if (type === "cv" && hote) doutes.push("Moniteurs : gratuits, et pas comptés pour la gratuité de groupe. À confirmer.");
   // Autochtones : toujours gratuits, hors du calcul en attendant la réponse de Saheb
   if (aut) doutes.push(`Autochtones : gratuits, et pas comptés pour les gratuités ni pour le minimum de ${T.seuil}. À confirmer.`);
-  if (divise) doutes.push("Groupe divisé : gratuités et minimum comptés sur ceux qui entrent ici. À confirmer.");
+  if (divise && !SEPARE_REGLE) doutes.push("Groupe divisé : gratuités et minimum comptés sur ceux qui entrent ici. À confirmer.");
   if (base && !tarif && profG) doutes.push("Professeur gratuit sans tarif de groupe : à confirmer.");
   return { T, base, payants, tarif, gratuits, retires, payes, profG, profA, classesConnues: !ecole || cl > 0, doutes };
 }
