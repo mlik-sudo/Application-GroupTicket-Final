@@ -168,7 +168,7 @@ function ecranGroupe() {
   if (!r.type) { $("vue").innerHTML = tete + avisPetits + `<h2 class="ask">${r.pistes?.includes("cv") ? "Camp de jour : de la Ville ou non ?" : "Quelle catégorie de groupe ?"}</h2>${typesHtml(r)}`; return; }
   const c = calc(r), av = avant(r), mus = autres().filter(m => r.vis[m]);
   const notes = [];
-  if (c.classesConnues && c.base && !c.tarif) notes.push(`<b>${pl(c.base, "payant")}, il en faut ${c.T.seuil}.</b> Le tarif de groupe ne s’applique pas, ni la gratuité, même si la réservation en prévoyait plus.${["to", "sc"].includes(r.type) ? " C’est pareil pour le tarif préférentiel." : ""} Change la catégorie dans Galaxy.`);
+  if (c.classesConnues && c.base && !c.tarif) notes.push(`<b>${pl(c.base, "payant")}, il en faut ${c.T.seuil}.</b> Le tarif de groupe ne s’applique pas, ni la gratuité, même si la réservation en prévoyait plus.${["to", "sc"].includes(r.type) ? " C’est pareil pour le tarif préférentiel." : ""} Change la catégorie dans Galaxy.${c.base + c.profG + r.hote + r.ch + (r.acc || 0) + r.aut >= c.T.seuil ? ` Les entrées gratuites (professeur, guide, accompagnateur) ne comptent pas pour atteindre ${c.T.seuil}.` : ""}`);
   else if (c.classesConnues && c.base && c.base < Math.min(c.T.ratio, c.T.autreRatio || c.T.ratio)) notes.push(`<b>Tarif de groupe, mais pas de gratuité.</b> ${pl(c.base, "personne")} : la gratuité commence à la ${c.T.ratio}e. Si la réservation en prévoyait une, enlève-la.`);
   if (c.classesConnues && c.base) notes.push(...c.doutes.map(esc));
   const diner = r.n.bb > 0 && !r.frais && (g.suite || []).some(x => x.repas); // un rappel, jamais une décision : la personne à la caisse voit la réservation

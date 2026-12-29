@@ -4,7 +4,7 @@ import { AGES, MUSEES, TYPES, deviner } from "../noyau/regles.mjs";
 import { NB, pl, esc, hm, b } from "../noyau/mots.mjs";
 import * as V from "../noyau/verifier.mjs";
 
-const AGE = AGES.map(a => a[0]), MOT = { faute: "Faute", verif: "À vérifier", oubli: "Oubli", info: "Le papier ne le dit pas" }, ICI = { relire: "à relire", faute: "faute", verif: "à vérifier", oubli: "oubli", juste: "juste" };
+const AGE = AGES.map(a => a[0]), MOT = { faute: "Faute", verif: "À vérifier", oubli: "Oubli", info: "Bon à savoir" }, ICI = { relire: "à relire", faute: "faute", verif: "à vérifier", oubli: "oubli", juste: "juste" };
 const court = iso => iso ? new Date(iso + "T12:00").toLocaleDateString("fr-CA", { day: "numeric", month: "long" }) : "date non lue";
 
 /* app : ce que la page emprunte à l'app { S, dessiner, dessinerFeuille, ouvrir, fermer, haut, titre, avis, dire, lecteur, avantLecture, jour, icones, page } */

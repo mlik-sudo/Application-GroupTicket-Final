@@ -13,7 +13,7 @@ test("cascade", () => assert.deepEqual(c("st", { ad: 1, ai: 1, en: 61 }).retires
 test("besoins particuliers : seuil 10", () => { assert.equal(c("bp", { ad: 10 }).tarif, true); assert.equal(c("bp", { ad: 9 }).tarif, false); });
 test("la 21e personne gratuite, sans doute ; camp de jour Ville : la 11e, l'écart avec « 11 payants puis 1 » est dit", () => { for (const t of ["st", "to", "cj"]) assert.deepEqual([20, 21, 41, 42, 63].map(ad => c(t, { ad }).gratuits), [0, 1, 1, 2, 3], t); assert.deepEqual(c("to", { ad: 21 }).doutes, []);
   assert.deepEqual([10, 11, 21, 22, 33, 42].map(en => c("cv", { en }).gratuits), [0, 1, 1, 2, 3, 3]); assert.equal(c("cv", { en: 10 }).tarif, true); assert.match(c("cv", { en: 22 }).doutes[0], /ce serait 1\./); assert.match(c("cv", { en: 11 }).doutes[1], /dès 10 payants, ou dès 15/); assert.deepEqual(c("cv", { en: 24 }).doutes, []);
-  assert.deepEqual([10, 21].map(ad => { const r = c("bp", { ad }); return [r.tarif, r.gratuits]; }), [[true, 0], [true, 1]], "exemples de Saheb, mobilité réduite"); });
+  assert.deepEqual([10, 21].map(ad => { const r = c("bp", { ad }); return [r.tarif, r.gratuits]; }), [[true, 0], [true, 1]], "exemples de Saheb, besoins particuliers"); });
 test("rien ne se perd", () => { for (let i = 0; i < 3000; i++) { const x = () => Math.random() * 40 | 0, type = ["st", "sc", "to", "cj", "cv", "bp"][i % 6], n = N({ ad: x(), ai: x(), et: x(), en: x(), bb: x() }), p = { prof: x(), cl: x(), frais: i % 2 > 0 }, r = calculer({ type, n, ...p });
   const tot = AGES.reduce((s, [k]) => s + (r.payes[k] || 0) + (r.retires[k] || 0), 0); assert.equal(tot, r.base); assert.equal(r.payants + r.gratuits, r.base); assert.equal(AGES.reduce((s, [k]) => s + (r.retires[k] || 0), 0), r.gratuits); } });
 

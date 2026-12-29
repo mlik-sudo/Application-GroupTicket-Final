@@ -34,7 +34,7 @@ test("règles pas confirmées : jamais « faute »", () => { const v = (t, type)
   // besoins particuliers : tarif de groupe dès 10 payants (document 2025), la 21e personne gratuite (Saheb)
   assert.deepEqual(v("- ad10", "bp"), []); assert.deepEqual(v("- ad9", "bp"), ["verif:seuil"]); assert.deepEqual(v("- ad25 groupe1", "bp"), []); assert.deepEqual(v("- ad10 groupe1", "bp"), ["faute:gratuite"]); assert.deepEqual(v("- ad20 groupe1", "bp"), []); assert.deepEqual(v("- ad25", "bp"), ["faute:gratuite"]);
   assert.deepEqual(v("camp ad4 en33 groupe3"), ["verif:gratuite"], "camp : de la Ville ou non ?"); assert.deepEqual(sans(codes(doc("Biodôme 10:00 TP ad42 aut2 groupe2"))), []); });
-test("catégorie et tarif", () => { assert.deepEqual(codes(doc("Biodôme 10:00 TP ad25 groupe1"), null, "sc"), [], "les écoles ont aussi le tarif préférentiel"); assert.deepEqual(codes(doc("Biodôme 10:00 TP ad25 groupe1"), null, "st"), ["verif:tarif"]); assert.deepEqual(codes(doc("Biodôme 10:00 - ad25 groupe1"), null, "to"), ["verif:tarif", "oubli:guide"]); assert.deepEqual(codes(doc("Biodôme 10:00 - ad25 groupe1 prof2"), null, "to"), ["verif:tarif", "verif:prof", "oubli:guide"]); });
+test("catégorie et tarif", () => { assert.deepEqual(codes(doc("Biodôme 10:00 TP ad25 groupe1"), null, "sc"), [], "les écoles ont aussi le tarif préférentiel"); assert.deepEqual(codes(doc("Biodôme 10:00 TP ad25 groupe1"), null, "st"), [], "une remarque pour les réservations, pas un point à vérifier"); assert.deepEqual(codes(doc("Biodôme 10:00 - ad25 groupe1"), null, "to"), ["oubli:guide"]); assert.deepEqual(codes(doc("Biodôme 10:00 - ad25 groupe1 prof2"), null, "to"), ["verif:prof", "oubli:guide"]); });
 test("avec la calculatrice : à qui la gratuité, et les classes", () => {
   const r = { type: "to", n: { ad: 10, ai: 0, et: 0, en: 16, bb: 0 }, prof: 0, cl: 0 }, c = { type: "to", calc: { "Biodôme": r } };
   assert.deepEqual(sans(codes(doc("Biodôme 10:00 TP ad9 en16 groupe1"), c)), []); assert.deepEqual(sans(codes(doc("Biodôme 10:00 TP ad10 en15 groupe1"), c)), ["verif:quia"]); assert.deepEqual(sans(codes(doc("Biodôme 10:00 TP ad8 en17 groupe1"), c)), ["verif:quia"]); assert.deepEqual(sans(codes(doc("Biodôme 10:00 TP ad9 en18 groupe1"), c)), ["verif:calcul"]);
@@ -106,4 +106,12 @@ test("tarif préférentiel et tarif de groupe : mêmes règles, écrites sur le 
   // la vraie forme du 27 décembre : 10 adultes, 14 aînés, 1 enfant, 1 gratuité ; guide absent
   const r = verifier({ ...doc("Biodôme 10:00 TP ad10 ai14 en1 groupe1"), type: "to" }); assert.equal(verdict(r), "oubli"); assert.deepEqual(r.points.filter(p => p.n !== "info").map(p => p.code), ["guide"]);
   const c = n => calculer({ type: "to", n: { ad: 0, ai: 0, et: 0, en: 0, bb: 0, ...n } }).retires; assert.equal(c({ ad: 11, ai: 14, en: 1 }).ad, 1); assert.equal(c({ ai: 11, et: 10 }).ai, 1); assert.equal(c({ et: 11, en: 10 }).et, 1); assert.equal(c({ en: 21 }).en, 1); assert.ok(!calculer({ type: "to", n: { ad: 11, ai: 14, et: 0, en: 1, bb: 0 } }).doutes.length);
+});
+test("un gratuit ne sert pas à atteindre 15 ; le choix du tarif revient aux réservations", () => {
+  const v = (t, type, TG) => { const d = doc(t); if (TG) d.lignes.forEach(l => { if (l.tarif === "TP") l.tarif = "TG"; }); return verifier({ ...d, type }).points; };
+  for (const TG of [false, true]) { const p = v("Biodôme 10:00 TP et14 prof1", "sc", TG).find(p => p.code === "seuil"); assert.equal(p.n, "faute", "réservé 16, venus 14"); assert.match(p.titre, /à 14\spayants/); assert.match(p.texte, /professeur gratuit ne compte pas/); }
+  assert.match(v("Biodôme 10:00 - et14 prof1", "sc").find(p => p.code === "seuil").texte, /professeur gratuit ne compte pas/); assert.ok(!v("Biodôme 10:00 TP et15 prof1", "sc").some(p => p.code === "seuil"));
+  const c = calculer({ type: "sc", n: { ad: 0, ai: 0, et: 14, en: 0, bb: 0 }, prof: 1, cl: 1 }); assert.deepEqual([c.base, c.tarif, c.gratuits], [14, false, 0]);
+  for (const type of ["to", "sc"]) { const p = v("Biodôme 10:00 TP ad20 groupe1", type, true).find(p => p.code === "tarif"); assert.equal(p.n, "info"); assert.match(p.texte, /réservations/); }
+  assert.ok(!v("Biodôme 10:00 TP ad10", "bp", true).some(p => p.code === "seuil"), "besoins particuliers : dès 10");
 });
