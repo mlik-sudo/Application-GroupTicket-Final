@@ -1,7 +1,7 @@
 /* JOURNÉE FICTIVE. Seuls l'horloge et les passages sont inventés ; les entrées, les sorties, la courbe, les espèces et le dessin viennent des fichiers de l'app.
    Rien n'est lu ni enregistré sur le téléphone. */
 import { creerBassin } from "./bassin/bassin.mjs";
-import { etatBassin, panneau, hj, MINUTE } from "./bassin/vue.mjs";
+import { etatBassin, panneau, poser as remplacer, marges, hj, MINUTE } from "./bassin/vue.mjs";
 import { sejours } from "./noyau/bassin.mjs";
 import { neuve } from "./noyau/journee.mjs";
 import { esc, pl } from "./noyau/mots.mjs";
@@ -25,7 +25,7 @@ function dessiner() {
   const x = Math.floor(m), t = quand(x), E = etatBassin(caisse(x), t);
   if (!E.la.some(g => g.id === choisi)) choisi = null;
   $("app").classList.toggle("plein", plein); $("panneau").inert = $("temps").inert = plein; $("sortir-plein").hidden = !plein;
-  if (!doigt) { const h = panneau(E, t + MINUTE - 1, { heures: HEURES, choisi, tranche, calme: "Le bassin est calme : personne n’est encore passé à la caisse, ou tout le monde est sorti." }), P = $("panneau"); if (h !== vu) { const y = P.querySelector(".defile")?.scrollTop || 0; P.innerHTML = vu = h; P.querySelector(".defile").scrollTop = y; } }
+  if (!doigt) { const h = panneau(E, t + MINUTE - 1, { heures: HEURES, choisi, tranche, calme: "Le bassin est calme : personne n’est encore passé à la caisse, ou tout le monde est sorti." }), P = $("panneau"); if (h !== vu) { remplacer(P, vu = h); } }
   const e = EVT.findLast(e => e.m <= x), meme = e ? EVT.filter(y => y.m === e.m) : [], q = e ? `<span>${hj(quand(e.m))} : ${meme.length > 1 ? ensemble(meme) : e.x}</span>` : "<span>Journée inventée, tirée du faux Master. Touche le triangle pour la jouer.</span>"; if ($("quoi").innerHTML !== q) $("quoi").innerHTML = q;
   $("heure").value = x; $("heure").setAttribute("aria-valuetext", hj(t)); $("jouer").innerHTML = joue ? '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>'; $("jouer").ariaLabel = joue ? "Pause" : "Jouer"; $("vite").textContent = ["Normal", "Rapide", "Lent"][vit];
   if (eau) { eau.rythme(joue ? [3, 7, 2][vit] : 3); eau.montrer(E.la, E.code, t); eau.choisir(choisi); eau.plein(plein); }
@@ -44,7 +44,7 @@ addEventListener("keydown", e => { if (e.key === "Escape" && plein) poser(false)
 dessiner();
 async function remplir() {
   const dire = x => { $("attente").innerHTML = x ? `<span>${x}</span>` : ""; }; dire("L’eau se remplit"); const vieille = $("eau"), toile = vieille.cloneNode(); toile.classList.remove("pret"); vieille.replaceWith(toile);
-  try { eau = await creerBassin({ boite: $("bassin"), toile, etiquette: $("etiquette"), avance: x => dire(`L’eau se remplit : ${Math.round(x * 100)} %`), perdu: () => { eau?.fermer(); eau = null; remplir(); },
+  try { eau = await creerBassin({ boite: $("bassin"), toile, etiquette: $("etiquette"), marges: () => marges($("panneau")), avance: x => dire(`L’eau se remplit : ${Math.round(x * 100)} %`), perdu: () => { eau?.fermer(); eau = null; remplir(); },
     toucher: id => { if (plein) poser(false); else if (id) { choisi = choisi === id ? null : id; dessiner(); $("panneau").querySelector('.po[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" }); } else poser(true); } });
     dire(""); toile.classList.add("pret"); dessiner(); eau.marche(true); } catch (e) { console.error(e); dire("L’aquarium ne peut pas s’afficher ici. Les chiffres restent justes."); }
 }

@@ -7,7 +7,7 @@ import * as H from "./noyau/historique.mjs";
 import * as B from "./noyau/bilan.mjs";
 import { NB, pl, esc, hm, b } from "./noyau/mots.mjs";
 import { horaire } from "./noyau/bassin.mjs";
-import { etatBassin, panneau, MINUTE } from "./bassin/vue.mjs";
+import { etatBassin, panneau, poser, marges, MINUTE } from "./bassin/vue.mjs";
 import * as reserveBassin from "./bassin/reserve.mjs";
 import { assembler } from "./lecture/lire-master.mjs";
 import * as lecteur from "./lecture/lecteur.mjs";
@@ -192,7 +192,7 @@ function lancerBassin() {
   const dire = (x, bouton = "") => { $("attente").innerHTML = x && `<span>${x}</span>${bouton}`; }; dire("L’eau se remplit");
   // une toile neuve à chaque fois : celle d'avant a rendu sa mémoire au téléphone
   const vieille = $("eau"), toile = vieille.cloneNode(); toile.classList.remove("pret"); vieille.replaceWith(toile);
-  const p = moteur = import("./bassin/bassin.mjs").then(m => m.creerBassin({ boite: $("bassin"), toile, etiquette: $("etiquette"), avance: x => { if (moteur === p) dire(`L’eau se remplit : ${Math.round(x * 100)} %`); },
+  const p = moteur = import("./bassin/bassin.mjs").then(m => m.creerBassin({ boite: $("bassin"), toile, etiquette: $("etiquette"), marges: () => marges($("panneau")), avance: x => { if (moteur === p) dire(`L’eau se remplit : ${Math.round(x * 100)} %`); },
     toucher: id => { if (plein) A.plein("non"); else if (id) { A.poisson(id); $("panneau").querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" }); } else A.plein("oui"); },
     perdu: () => { if (moteur !== p) return; rangerBassin(); if (page() === "bassin") ecranBassin(); } }))
     .then(m => { if (moteur !== p) { m.fermer(); return null; } dire(""); toile.classList.add("pret"); return m; }, e => { if (moteur === p) dire(e.code === "reseau" ? esc(e.message) : "Les poissons ne peuvent pas s’afficher ici. Les chiffres restent justes.", b("refaire-bassin", "Réessayer", "txt")); return null; });
@@ -202,7 +202,7 @@ function rangerBassin() { const p = moteur; moteur = null; p?.then(m => m?.ferme
 function ecranBassin() {
   const t = Date.now(), B = etatBassin(S, t); $("app").classList.toggle("plein", plein); $("onglets").inert = $("panneau").inert = plein; $("sortir-plein").hidden = !plein;
   if (!B.la.some(g => g.id === choisi)) choisi = null;
-  const h = panneau(B, Math.floor(t / MINUTE) * MINUTE + MINUTE - 1, { heures: horaire(heures, S.musee), choisi, tranche, avis: avisHtml(), pied: piedBassin() }), P = $("panneau"); if (P.dataset.h !== h) { const y = P.querySelector(".defile")?.scrollTop || 0; P.innerHTML = h; P.dataset.h = h; P.querySelector(".defile").scrollTop = y; } // ne pas recréer un bouton qu'on est en train de toucher
+  const h = panneau(B, Math.floor(t / MINUTE) * MINUTE + MINUTE - 1, { heures: horaire(heures, S.musee), choisi, tranche, avis: avisHtml(), pied: piedBassin() }), P = $("panneau"); if (P.dataset.h !== h) { poser(P, h); P.dataset.h = h; } // ne pas recréer un bouton qu'on est en train de toucher
   if (!moteur) lancerBassin();
   const p = moteur; p.then(m => { if (!m || moteur !== p || page() !== "bassin") return; const x = etatBassin(S, Date.now()); m.montrer(x.la, x.code, Date.now()); m.choisir(choisi); m.plein(plein); m.marche(true); });
 }

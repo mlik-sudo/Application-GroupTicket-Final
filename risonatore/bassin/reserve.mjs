@@ -1,10 +1,9 @@
 /* Les images et modèles du bassin, gardés sur le téléphone une fois pour toutes, à part de l'app : une mise à jour ne les retélécharge pas. */
-export const RESERVE = "risonatore-bassin-1"; // changer le numéro si une pièce change
+export const RESERVE = "risonatore-bassin-2"; // changer le numéro si une pièce change
 export const PIECES = {
-  "decor/amb.webp": 883550,
-  "decor/sun.webp": 778760,
-  "decor/z.png": 2138851,
-  "modeles/anemone.glb": 274216,
+  "decor/amb.webp": 976922,
+  "decor/sun.webp": 838468,
+  "decor/z.png": 2081045,
   "modeles/clupea-harengus-peau.webp": 107372,
   "modeles/clupea-harengus.glb": 45932,
   "modeles/dicentrarchus-labrax-peau.webp": 110670,
@@ -14,7 +13,6 @@ export const PIECES = {
   "modeles/gadus-morhua.glb": 149044,
   "modeles/huso-huso-peau.webp": 65268,
   "modeles/huso-huso.glb": 149472,
-  "modeles/kelp.glb": 209812,
   "modeles/raja-clavata-peau.webp": 55386,
   "modeles/raja-clavata.glb": 146212,
   "modeles/salmo-salar-peau.webp": 113114,

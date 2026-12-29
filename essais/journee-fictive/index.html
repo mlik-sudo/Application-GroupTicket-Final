@@ -6,6 +6,7 @@
 #temps{padding:8px 12px 10px;background:var(--deep);color:var(--on)}#temps p{margin:0 4px 4px;font-size:14px;line-height:1.3;height:39px;overflow:hidden}
 #temps div{display:flex;align-items:center;gap:6px}#temps button{min-width:46px;height:44px;border-radius:12px;color:var(--on);font-size:14px;font-weight:600;display:grid;place-items:center}#temps button svg{width:24px;height:24px;fill:currentColor}#temps #jouer{background:var(--btn);color:var(--btnink)}#temps #vite{border:1.5px solid var(--on2);padding:0 8px;white-space:nowrap}
 #temps input{flex:1;min-width:0;height:44px;accent-color:var(--btn)}.plein #temps{visibility:hidden}
+@media(min-width:900px) and (min-height:560px){#temps{display:flex;align-items:center;gap:20px;padding:10px 20px}#temps p{flex:0 0 36%;margin:0;font-size:17px;height:44px;display:grid;align-content:center}#temps div{flex:1}}
 </style></head><body>
 <div id="app" class="eau">
   <section id="bassin" aria-label="Bassin"><canvas id="eau" role="img" aria-label="Aquarium : des poissons nagent entre des roches et des algues"></canvas><p id="attente"></p><div id="etiquette" hidden></div><button data-a="plein" data-v="non" class="vh" id="sortir-plein" hidden>Quitter le plein écran</button><div id="panneau"></div></section>

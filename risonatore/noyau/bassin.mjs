@@ -51,7 +51,7 @@ export const horaire = (H, musee) => { const x = H?.[musee]; return Number.isInt
    f : fichier ; l : longueur en mètres d'un petit poisson de banc ; k : silhouette allongée ; vif : force des couleurs */
 export const ESPECES = {
   saumon: { f: "salmo-salar", nom: "saumon" }, morue: { f: "gadus-morhua", nom: "morue" }, sebaste: { f: "sebastes-norvegicus", nom: "sébaste" }, omble: { f: "salvelinus-alpinus", nom: "omble" },
-  raie: { f: "raja-clavata", nom: "raie" }, bar: { f: "dicentrarchus-labrax", nom: "bar" }, esturgeon: { f: "huso-huso", nom: "esturgeon", k: 1.45 },
+  raie: { f: "raja-clavata", nom: "raie", robe: [1.35, 1.25, 1.1] }, bar: { f: "dicentrarchus-labrax", nom: "bar" }, esturgeon: { f: "huso-huso", nom: "esturgeon", k: 1.45, robe: [1.0, .84, .60] },
   harengs: { f: "clupea-harengus", nom: "banc de harengs", l: .17, vif: 1.9 }, maquereaux: { f: "scomber-scombrus", nom: "banc de maquereaux", l: .20, vif: 1.7 }, capelans: { f: "shishamo", nom: "banc de capelans", l: .135, vif: 2.1 }, sebastes: { f: "sebastes-banc", nom: "banc de sébastes", l: .125, vif: 1.2 }
 };
 const PAR_TYPE = { sc: ["harengs", "saumon"], to: ["sebastes", "esturgeon", "sebaste"], st: ["maquereaux", "morue"], cj: ["capelans", "omble"], cv: ["raie"], bp: ["bar"] };
