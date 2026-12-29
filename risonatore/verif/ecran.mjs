@@ -103,7 +103,7 @@ ${b("fichier", "Choisir des photos déjà prises", "txt", "v-photos")}</div>
   /* ---- Feuilles ---- */
   const ligne = id => doc()?.lignes.find(l => l.id === +id);
   const feuilles = {
-    "v-type": () => { const d = doc(), r = voir(d); return app.titre("Catégorie du groupe") + `<p class="why">Elle change le nombre de gratuités et le tarif attendus.</p>` + Object.entries(TYPES).map(([k, t]) => b("v-type", `<b>${t.nom}</b><span>1 gratuité par ${t.ratio} personnes${t.autreRatio ? " (à confirmer)" : ""}, dès ${t.seuil}${t.autreSeuil ? ` ou ${t.autreSeuil}` : ""} payants${t.autreSeuil ? " (à confirmer)" : ""}</span>`, "opt", k, k === r.cat.type ? 'aria-current="true"' : "")).join(""); },
+    "v-type": () => { const d = doc(), r = voir(d); return app.titre("Catégorie du groupe") + `<p class="why">Elle change le nombre de gratuités et le tarif attendus.</p>` + Object.entries(TYPES).map(([k, t]) => b("v-type", `<b>${t.nom}</b><span>1 gratuité par ${t.ratio} personnes${t.autresRatios ? " (à confirmer)" : ""}, dès ${t.seuil}${t.autreSeuil ? ` ou ${t.autreSeuil}` : ""} payants${t.autreSeuil ? " (à confirmer)" : ""}</span>`, "opt", k, k === r.cat.type ? 'aria-current="true"' : "")).join(""); },
     "v-ligne": id => { const l = ligne(id); if (!l) return app.titre("Billet retiré"); const age = AGE.includes(l.k);
       return app.titre("Corriger ce billet") + `<div class="vf"><label>Quantité<input type="text" inputmode="numeric" maxlength="3" autocomplete="off" data-vq="${l.id}" value="${l.q ?? ""}" placeholder="?"></label>
 <label>Musée<select data-vs="musee|${l.id}"><option value="">Choisir</option>${MUSEES.map(m => `<option ${m === l.musee ? "selected" : ""}>${m}</option>`).join("")}</select></label>
