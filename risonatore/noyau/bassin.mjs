@@ -1,6 +1,6 @@
 /* BASSIN. Des passages à la caisse aux poissons : qui est dans l'écosystème, combien, et jusqu'à quand. Aucun dessin ici.
    Le réel seulement : un groupe existe dans le bassin dès que sa facturation commence à cette caisse. La sortie est toujours une estimation. */
-import { SEJOUR } from "./regles.mjs";
+import { HORAIRE, SEJOUR } from "./regles.mjs";
 import { isoJour, total, tous } from "./journee.mjs";
 
 const MIN = 60000;
@@ -25,11 +25,27 @@ export function sejours(S) {
     const n = fini ? fini.n : total(r); if (fini && !n) return [];
     const entree = p.e ?? new Date(`${S.jour}T00:00`).getTime() + p.s * MIN, jour = new Date(entree), s = jour.getHours() * 60 + jour.getMinutes();
     const x = sortie(isoJour(jour) === master ? g : {}, S.musee, s); // les heures d'un Master d'un autre jour ne disent rien
-    return [{ id: g.id, nom: g.nom, type: r.type, n, encours: !fini, entree, sortie: entree + (x.m - s) * MIN, avant: x.avant }];
+    // connu : le nombre est compté à partir de la fin de la facturation, comme il l'a été à l'écran ce moment-là
+    const connu = entree + (fini ? p.d ? Math.min(p.d * 1000, Math.max(0, (p.m - p.s) * MIN)) : Math.max(0, (p.m - p.s) * MIN) || 0 : (p.acc || 0) * 1000);
+    return [{ id: g.id, no: g.no, nom: g.nom, type: r.type, n, connu, encours: !fini, entree, sortie: entree + (x.m - s) * MIN, avant: x.avant }];
   }).sort((a, b) => a.entree - b.entree);
 }
 export const presents = (L, t) => L.filter(g => g.entree <= t && g.sortie > t);
 export const personnes = L => L.reduce((s, g) => s + g.n, 0);
+
+/* ---- La journée, heure par heure ----
+   L : séjours ; t : maintenant ; ouvre, ferme : heures du musée. L'axe s'allonge si un groupe entre avant ou sort après.
+   pas : [moment, personnes] à chaque changement ; tranches : une par heure, avec ses entrées, ses sorties estimées et sa pointe. */
+export function journee(L, t, { ouvre, ferme }) {
+  const a_h = h => new Date(t).setHours(h, 0, 0, 0), l = L.filter(g => g.entree >= a_h(0) && g.entree < a_h(24)), heure = x => x >= a_h(24) ? 24 : (x - a_h(0)) / (60 * MIN);
+  const h0 = Math.min(ouvre, ...l.map(g => new Date(g.entree).getHours())), h1 = Math.max(ferme, ...l.map(g => g.sortie >= a_h(24) ? 24 : Math.ceil(heure(g.sortie)))), debut = a_h(h0), fin = a_h(h1), combien = x => personnes(presents(l, x).filter(g => (g.connu ?? g.entree) <= x));
+  const pas = [debut, ...new Set(l.flatMap(g => [g.connu ?? g.entree, g.sortie]).filter(x => x > debut && x < fin).sort((p, q) => p - q))].map(x => [x, combien(x)]);
+  const tranches = Array.from({ length: h1 - h0 }, (_, i) => { const h = h0 + i, de = a_h(h), a = a_h(h + 1), dans = x => x >= de && x < a;
+    return { h, de, a, entrees: l.filter(g => dans(g.entree)), sorties: l.filter(g => dans(g.sortie)).sort((p, q) => p.sortie - q.sortie), pointe: Math.max(combien(de), ...pas.filter(p => dans(p[0])).map(p => p[1])) }; });
+  return { debut, fin, pas, tranches };
+}
+/* Heures gardées sur l'appareil, par musée : des heures entières, sinon celles de départ. */
+export const horaire = (H, musee) => { const x = H?.[musee]; return Number.isInteger(x?.ouvre) && Number.isInteger(x?.ferme) && x.ouvre >= 0 && x.ferme <= 24 && x.ouvre < x.ferme ? x : HORAIRE; };
 
 /* ---- Quel poisson ----
    f : fichier ; l : longueur en mètres d'un petit poisson de banc ; k : silhouette allongée ; vif : force des couleurs */
@@ -45,10 +61,10 @@ const banc = e => !!ESPECES[e].l, BANC = [8, 64]; // en dehors, un seul grand po
 export function peupler(S, L) {
   const P = S.poissons ??= {}, cle = g => `${S.musee}|${g.id}`, choix = g => PAR_TYPE[g.type] || PAR_TYPE.st, out = new Map();
   const garde = g => { const e = P[cle(g)]; return choix(g).includes(e) && (!banc(e) || (g.n >= BANC[0] && g.n <= BANC[1] * 1.4)) ? e : null; };
-  for (const g of L) { const e = garde(g); if (e) out.set(g, e); }
+  for (const g of L) { const e = garde(g); if (e) out.set(g, e); } // un banc sorti laisse sa place : seuls comptent les groupes présents en même temps
   for (const g of L) {
     if (out.has(g)) continue;
-    const pris = e => [...out.values()].filter(x => x === e).length, seuls = choix(g).filter(e => !banc(e)).sort((a, b) => pris(a) - pris(b)), b = choix(g).find(banc);
+    const ensemble = x => !(x.sortie <= g.entree || g.sortie <= x.entree), pris = e => [...out].filter(([x, y]) => y === e && ensemble(x)).length, seuls = choix(g).filter(e => !banc(e)).sort((a, b) => pris(a) - pris(b)), b = choix(g).find(banc);
     const e = !g.encours && b && !pris(b) && g.n >= BANC[0] && g.n <= BANC[1] ? b : seuls[0];
     out.set(g, e); if (!g.encours) P[cle(g)] = e; // la forme définitive vient à « Terminer »
   }

@@ -5,15 +5,14 @@ import * as J from "./noyau/journee.mjs";
 import { chercher } from "./noyau/recherche.mjs";
 import * as H from "./noyau/historique.mjs";
 import * as B from "./noyau/bilan.mjs";
-import { sejours, presents, personnes, peupler, code, ESPECES, PAR_ETOILE, PAR_ANEMONE, AFFLUENCE } from "./noyau/bassin.mjs";
+import { NB, pl, esc, hm, b } from "./noyau/mots.mjs";
+import { horaire } from "./noyau/bassin.mjs";
+import { etatBassin, panneau, MINUTE } from "./bassin/vue.mjs";
 import * as reserveBassin from "./bassin/reserve.mjs";
 import { assembler } from "./lecture/lire-master.mjs";
 import * as lecteur from "./lecture/lecteur.mjs";
 
-const $ = i => document.getElementById(i), NB = "\u00a0";
-const pl = (n, s) => n + NB + (n > 1 ? s.replace(/( |$)/, "s$1") : s);
-const esc = t => String(t ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
-const hm = m => m === null || m === undefined ? "?" : `${Math.floor(m / 60)}${NB}h${NB}${String(m % 60).padStart(2, "0")}`;
+const $ = i => document.getElementById(i);
 const retardDit = n => (n < 60 ? `${n} min` : hm(n)) + " de retard";
 const duree = n => n < 60 ? `${n} s` : `${Math.floor(n / 60)} min${n % 60 ? ` ${String(n % 60).padStart(2, "0")} s` : ""}`;
 const jourDit = iso => new Date(iso + "T12:00").toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" });
@@ -50,7 +49,6 @@ const entier = r => J.total(r) + (TYPES[r.type]?.hote ? r.hote : 0) + r.ch + (r.
 const assemblage = () => { const r = assembler(S.imp.pages.map(p => p.page)); return { ...r, groupes: J.groupesDuMaster(r, S.imp.corr) }; };
 
 /* ---- Morceaux d'écran ---- */
-const b = (a, txt, cl = "", v = "", plus = "") => `<button data-a="${a}" ${v !== "" ? `data-v="${esc(v)}"` : ""} class="${cl}" ${plus}>${txt}</button>`;
 const PDFI = '<svg viewBox="0 0 52 60" aria-hidden="true"><path d="M6 4h28l12 12v40H6z" fill="#fff" stroke="#0d4550" stroke-width="2.5" stroke-linejoin="round"/><path d="M34 4v12h12" fill="#a9d0d1" stroke="#0d4550" stroke-width="2.5" stroke-linejoin="round"/><path d="M13 25h26M13 32h26M13 39h17" stroke="#0d4550" stroke-width="2.5"/><path d="M13 45h15v5H13z" fill="#ff7a45"/></svg>';
 const CAM = '<svg viewBox="0 0 52 60" aria-hidden="true"><path d="M4 18h12l4-7h12l4 7h12v32H4z" fill="#0d4550" stroke="#a9d0d1" stroke-width="2" stroke-linejoin="round"/><circle cx="26" cy="33" r="11" fill="#fff"/><circle cx="26" cy="33" r="7" fill="#ff7a45"/></svg>';
 const ICONES = { calc: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="2.500" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 17h.01M12 17h.01M16 17h.01"/></svg>', bassin: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 12C6 6.500 13 6 17 12c-4 6-11 5.500-14.500 0zM17 12l4.500-4v8z"/><path d="M7 11h.01"/></svg>', master: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.500h8l5 5v14H6z"/><path d="M9 12h7M9 16h7"/></svg>' };
@@ -190,9 +188,6 @@ function ecranGroupe() {
 /* ---- Le bassin : les groupes passés à la caisse, vus comme des poissons ----
    Plein écran : seulement l'eau, aucun chiffre. Sinon, l'aquarium en haut et les détails en bas. */
 let moteur = null, plein = false, choisi = null, son = null, sonOn = false; // moteur : promesse du dessin 3D, chargé à la première visite
-const hj = ms => { const d = new Date(ms); return hm(d.getHours() * 60 + d.getMinutes()); }, MINUTE = 60000;
-const pourquoi = g => g.avant === "repas" ? "pour le dîner" : g.avant ? `avant ${g.avant}` : "";
-function etatBassin(t) { const tout = peupler(S, sejours(S)), la = presents(tout, t); return { tout, la, n: personnes(la), code: code(personnes(la)) }; }
 function lancerBassin() {
   const dire = (x, bouton = "") => { $("attente").innerHTML = x && `<span>${x}</span>${bouton}`; }; dire("L’eau se remplit");
   // une toile neuve à chaque fois : celle d'avant a rendu sa mémoire au téléphone
@@ -202,32 +197,18 @@ function lancerBassin() {
     perdu: () => { if (moteur !== p) return; rangerBassin(); if (page() === "bassin") ecranBassin(); } }))
     .then(m => { if (moteur !== p) { m.fermer(); return null; } dire(""); toile.classList.add("pret"); return m; }, e => { if (moteur === p) dire(e.code === "reseau" ? esc(e.message) : "Les poissons ne peuvent pas s’afficher ici. Les chiffres restent justes.", b("refaire-bassin", "Réessayer", "txt")); return null; });
 }
-function quitterBassin() { if (sonOn) { son(); sonOn = false; } plein = false; choisi = null; $("app").classList.remove("plein"); $("onglets").inert = false; moteur?.then(m => { if (page() !== "bassin") m?.marche(false); }); }
+function quitterBassin() { if (sonOn) { son(); sonOn = false; } plein = false; choisi = tranche = null; $("app").classList.remove("plein"); $("onglets").inert = false; moteur?.then(m => { if (page() !== "bassin") m?.marche(false); }); }
 function rangerBassin() { const p = moteur; moteur = null; p?.then(m => m?.fermer()); } // rend la mémoire, par exemple pendant la lecture de photos
 function ecranBassin() {
-  const t = Date.now(), B = etatBassin(t); $("app").classList.toggle("plein", plein); $("onglets").inert = $("panneau").inert = plein; $("sortir-plein").hidden = !plein;
+  const t = Date.now(), B = etatBassin(S, t); $("app").classList.toggle("plein", plein); $("onglets").inert = $("panneau").inert = plein; $("sortir-plein").hidden = !plein;
   if (!B.la.some(g => g.id === choisi)) choisi = null;
-  const h = panneauBassin(B, Math.floor(t / MINUTE) * MINUTE + MINUTE - 1), P = $("panneau"); if (P.dataset.h !== h) { const y = P.querySelector(".defile")?.scrollTop || 0; P.innerHTML = h; P.dataset.h = h; P.querySelector(".defile").scrollTop = y; } // ne pas recréer un bouton qu'on est en train de toucher
+  const h = panneau(B, Math.floor(t / MINUTE) * MINUTE + MINUTE - 1, { heures: horaire(heures, S.musee), choisi, tranche, avis: avisHtml(), pied: piedBassin() }), P = $("panneau"); if (P.dataset.h !== h) { const y = P.querySelector(".defile")?.scrollTop || 0; P.innerHTML = h; P.dataset.h = h; P.querySelector(".defile").scrollTop = y; } // ne pas recréer un bouton qu'on est en train de toucher
   if (!moteur) lancerBassin();
-  const p = moteur; p.then(m => { if (!m || moteur !== p || page() !== "bassin") return; const x = etatBassin(Date.now()); m.montrer(x.la, x.code, Date.now()); m.choisir(choisi); m.plein(plein); m.marche(true); });
+  const p = moteur; p.then(m => { if (!m || moteur !== p || page() !== "bassin") return; const x = etatBassin(S, Date.now()); m.montrer(x.la, x.code, Date.now()); m.choisir(choisi); m.plein(plein); m.marche(true); });
 }
-function panneauBassin({ tout, la, n, code: c }, t) {
-  const sortis = tout.filter(g => g.sortie <= t).length, vg = f => `<img alt="" src="bassin/vignettes/${f}.webp">`, moment = g => g.sortie - t < 10 * MINUTE ? 2 : t - g.entree < 10 * MINUTE ? 0 : 1;
-  const lu = [c.a && pl(c.a, "anémone"), c.e && pl(c.e, "étoile")].filter(Boolean).join(" et ");
-  const ligne = g => `<button class="po" data-a="poisson" data-v="${esc(g.id)}" aria-pressed="${choisi === g.id}">${vg(ESPECES[g.esp].f)}<span><b>${esc(nom(g))}</b>${TYPES[g.type]?.nom || "Groupe"}, ${ESPECES[g.esp].nom}<i><u style="width:${Math.min(100, Math.max(0, Math.round((t - g.entree) / (g.sortie - g.entree) * 100)))}%"></u></i></span><span>${g.n ? `<b>${g.n}</b>` : "<b>…</b>"}${g.encours ? "à la caisse" : `sort ≈${NB}${hj(g.sortie)}`}${pourquoi(g) && !g.encours ? `<br>${pourquoi(g)}` : ""}</span></button>`;
-  return `<div class="ph"><div><p><b>${pl(n, "personne")}</b> ${pl(la.length, "groupe")}, estimation</p></div><time>${hj(t)}</time>${b("plein", '<svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3h5v5M8 17H3v-5M17 3l-6 6M3 17l6-6"/></svg>', "", "oui", 'aria-label="Plein écran"')}</div>
-<div class="defile">${avisHtml()}${la.length || tout.length ? courbe(tout, t) : ""}<div class="cle"><span>${vg("cle-etoile")}<b>${PAR_ETOILE}</b></span><span>${vg("cle-anemone")}<b>${PAR_ANEMONE}</b></span><p>${lu ? `${lu} : environ ${c.a * PAR_ANEMONE + c.e * PAR_ETOILE} personnes, ${AFFLUENCE[Math.min(2, c.a)]}` : "Ni étoile ni anémone : personne"}</p></div>
-${la.length ? ["Viennent d’entrer", "Dans l’écosystème", "En train de sortir"].map((x, k) => { const l = la.filter(g => moment(g) === k).sort((p, q) => p.sortie - q.sortie); return l.length ? `<h2>${x}</h2>${l.map(ligne).join("")}` : ""; }).join("") : `<p class="petit">Le bassin est calme. Commence le calcul d’un groupe dans la Calculatrice : son poisson entrera ici.</p>`}
-${sortis ? `<p class="petit">${pl(sortis, "groupe")} déjà ${sortis > 1 ? "sortis" : "sorti"} aujourd’hui, selon l’estimation.</p>` : ""}
-${b("son", sonOn ? "Couper le son de l’eau" : "Son de l’eau", "sec plein", "", `aria-pressed="${sonOn}"`)}
-<p class="petit">Un grand poisson, ou un banc, est un groupe passé à ta caisse. Il entre quand tu commences sa facturation. Sa sortie est estimée : un peu avant sa prochaine activité au Master, à l’heure de son dîner, sinon après 1 h 15.</p></div>`;
-}
-// Personnes présentes depuis 1 h 40, puis l'estimation pour la prochaine heure
-function courbe(L, t) {
-  const w = 340, h = 56, a = t - 100 * MINUTE, z = t + 60 * MINUTE, combien = x => personnes(presents(L, x)), pts = Array.from({ length: 81 }, (_, i) => a + i * 2 * MINUTE).map(x => [x, combien(x)]), mx = Math.max(50, ...pts.map(p => p[1])) * 1.1;
-  const X = x => ((x - a) / (z - a) * w).toFixed(1), Y = v => (h - v / mx * h).toFixed(1), trait = l => l.map((p, i) => `${i ? "L" : "M"}${X(p[0])} ${Y(p[1])}`).join(""), passe = pts.filter(p => p[0] <= t), futur = pts.filter(p => p[0] >= t);
-  return `<svg class="courbe" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Personnes présentes, puis estimation pour la prochaine heure"><path d="${trait(passe)}L${X(t)} ${h}L0 ${h}Z" fill="currentColor" opacity=".15"/><path d="${trait(passe)}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="${trait(futur)}" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 4" opacity=".7" vector-effect="non-scaling-stroke"/></svg><div class="axe"><span>Depuis 1 h 40</span><span>Prochaine heure</span></div>`;
-}
+// heures : ouverture et fermeture de chaque musée, réglées par Saheb ; tranche : l'heure touchée sur la courbe
+let tranche = null, heures = {}; try { heures = JSON.parse(localStorage.getItem("risonatore-heures")) || {}; } catch { /* illisible : heures de départ */ }
+const piedBassin = () => { const { ouvre, ferme } = horaire(heures, S.musee); return b("son", sonOn ? "Couper le son de l’eau" : "Son de l’eau", "sec plein", "", `aria-pressed="${sonOn}"`) + b("f", `Heures du musée : ${ouvre}${NB}h à ${ferme}${NB}h, <u>changer</u>`, "txt plein", "horaire"); };
 setInterval(() => { if (S.musee && page() === "bassin" && !document.hidden) ecranBassin(); }, 5000);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && plein) A.plein("non"); });
 
@@ -257,6 +238,8 @@ async function donnerPdf(x, durees) { const f = fichierPdf(x, durees);
 
 const FEUILLES = {
   musee: () => titre("Ton musée") + MUSEES.map(m => b("musee", `<b>${m}</b>`, "opt", m, m === S.musee ? 'aria-current="true"' : "")).join("") + '<p class="petit">Chaque musée garde sa propre liste de passages.</p>',
+  horaire: () => { const { ouvre: o, ferme: f } = horaire(heures, S.musee), choix = (x, y, l, s) => b("horaire", `<b>${l}</b><span>${s}</span>`, "opt", `${x}|${y}`, x === o && y === f ? 'aria-current="true"' : ""), rang = (l, v, moins, plus) => `<div class="row"><div><h2>${l}</h2></div><div class="step">${b("horaire", "−", "", moins, `aria-label="${l} : une heure plus tôt"`)}<span class="n">${v}${NB}h</span>${b("horaire", "+", "", plus, `aria-label="${l} : une heure plus tard"`)}</div></div>`;
+    return titre(`Heures d’ouverture, ${S.musee}`) + choix(9, 17, "Hiver", "9 h à 17 h") + choix(9, 18, "Été", "9 h à 18 h") + rang("Ouverture", o, `${o - 1}|${f}`, `${o + 1}|${f}`) + rang("Fermeture", f, `${o}|${f - 1}`, `${o}|${f + 1}`) + '<p class="petit">Pour la courbe du Bassin. Gardé sur ce téléphone, pour ce musée. À changer toi-même quand la saison change.</p>'; },
   types: () => titre("Catégorie du groupe") + typesHtml(cur()),
   musees: () => { const r = cur(), av = avant(r); return titre("Autres musées aujourd’hui") + autres().map(m => `<div class="row"><div><h2>${m}</h2>${r.vis[m] === "?" ? '<p class="koi">Prévu, ordre à préciser</p>' : ""}</div><div class="seg" role="group" aria-label="${m}">${[["", "Non"], ["avant", "Avant"], ["après", "Après"]].map(([v, l]) => b("vis", l, "", `${m}|${v}`, `aria-pressed="${(r.vis[m] || "") === v}"`)).join("")}</div></div>`).join("")
     + `<div class="row"><div><h2>Le groupe se divise</h2><p>une partie seulement entre ici</p></div><button class="sw" data-a="divise" role="switch" aria-checked="${r.divise}" aria-label="Le groupe se divise"></button></div><p class="note">${av.length ? "<b>Produits XTRA à choisir dans Galaxy,</b> si le groupe a bien déjà visité un autre musée." : "<b>Pas de XTRA ici</b> tant qu’aucun musée n’a été visité avant."} Règle à confirmer.</p>`; },
@@ -360,6 +343,8 @@ const A = {
   fermer, avis: () => { avis = ""; dessiner(); },
   musee: m => { S.musee = m; S.cur = null; retour = null; fermer(); dessiner(); },
   plein: v => { plein = v === "oui"; choisi = null; ecranBassin(); (plein ? $("sortir-plein") : $("panneau").querySelector('[data-a="plein"]'))?.focus({ preventScroll: true }); },
+  tranche: h => { tranche = tranche === +h ? null : +h; ecranBassin(); },
+  horaire: v => { const [ouvre, ferme] = v.split("|").map(Number), H = { ...heures, [S.musee]: { ouvre, ferme } }; if (horaire(H, S.musee) !== H[S.musee]) return; heures = H; tranche = null; try { localStorage.setItem("risonatore-heures", JSON.stringify(heures)); } catch { avis = "Le téléphone refuse d’enregistrer les heures du musée."; } dessinerFeuille(); if (page() === "bassin") ecranBassin(); },
   poisson: id => { choisi = choisi === id ? null : id; ecranBassin(); }, son: async () => { const { creerSon } = await import("./bassin/son.mjs"); son ??= creerSon(); sonOn = son(); ecranBassin(); }, "refaire-bassin": () => { moteur = null; ecranBassin(); },
   onglet: v => { S.onglet = v; retour = null; if (!echec) avis = ""; if (v === "master") echec = false; dessiner(); },
   sortir: id => { const g = J.tous(S).find(g => g.id === id), tout = JSON.stringify(S); if (g.extra) S.x = S.x.filter(x => x.id !== id); else { const h = S.groupes.find(x => x.id === id), v = J.visite(h, S.musee); h.visites = h.visites.filter(x => x !== v); if (!h.visites.length) S.groupes = S.groupes.filter(x => x !== h); } delete S.g[`${S.musee}|${id}`]; retour = { txt: `${nom(g)} : retiré de la liste`, tout }; dessiner(); }, liste: () => { avis = ""; retour = null; versListe(); dessiner(); },

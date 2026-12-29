@@ -29,7 +29,7 @@ export const PIECES = {
   "modeles/shishamo-peau.webp": 109646,
   "modeles/shishamo.glb": 27972
 };
-const TOTAL = Object.values(PIECES).reduce((s, n) => s + n, 0), ICI = new URL("./", import.meta.url), reserve = () => caches.open(RESERVE).catch(() => null);
+const TOTAL = Object.values(PIECES).reduce((s, n) => s + n, 0), ICI = new URL("./", import.meta.url), reserve = async () => { try { return await caches.open(RESERVE); } catch { return null; } }; // navigation privée ou page encadrée : pas de réserve, on lit par le réseau
 
 /** Une pièce, depuis la réserve si elle y est, sinon par le réseau. */
 export async function lire(nom) {
