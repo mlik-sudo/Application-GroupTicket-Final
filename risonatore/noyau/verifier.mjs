@@ -137,7 +137,7 @@ export function verifier(doc, connu = null) {
     const seuilBas = Math.min(...seuils), enfants = pl(petits, "enfant") + " de moins de 5 ans";
     if (v.partie) dire("verif", "frais", `Frais de service pour une partie des moins de 5 ans${ou}`, "Dans un même groupe, ils les paient tous ou aucun.");
     else if (petits) { const change = v.P < seuilBas && v.P + petits >= seuilBas || ![...avecFrais].every(x => possibles.has(x)), G = [...avecFrais].sort((a, b) => a - b), indice = connu?.repas ? "Le Master prévoit un dîner. " : v.ailleurs ? "Il y a des frais de service ailleurs sur cette preuve. " : v.musee === "Planétarium" ? "Un spectacle au Planétarium entraîne aussi ces frais. " : "";
-      if ((change || connu?.repas) && (possibles.has(v.G) || !avecFrais.has(v.G))) dire(indice ? "verif" : "info", "frais", `Frais de service pour les moins de 5 ans${ou} ?`, `${enfants} sans frais. ${indice}S’il y a une salle de dîner ou un spectacle, ils paient des frais et comptent comme payants : ${pl(v.P + petits, "payant")}, et ${G.length > 1 ? `${G.slice(0, -1).join(", ")} ou ${G.at(-1)}` : G[0]} gratuité${G.at(-1) > 1 ? "s" : ""} de groupe.`); }
+      if ((possibles.has(v.G) || !avecFrais.has(v.G))) dire(indice && (change || connu?.repas) ? "verif" : "info", "frais", `Frais de service pour les moins de 5 ans${ou} ?`, `${enfants} sans frais. ${indice}S’il y a une salle de dîner ou un spectacle, ils paient des frais et comptent comme payants : ${pl(v.P + petits, "payant")}, et ${G.length > 1 ? `${G.slice(0, -1).join(", ")} ou ${G.at(-1)}` : G[0]} gratuité${G.at(-1) > 1 ? "s" : ""} de groupe.`); }
     else if (v.n.bb && v.P >= seuilBas && v.P - v.n.bb < seuilBas) dire(possibles.has(v.G) ? "info" : "verif", "frais", `Tarif de groupe grâce aux moins de 5 ans${ou}`, `Avec leurs frais de service, le groupe compte ${pl(v.P, "payant")} : les autres billets doivent être au tarif de groupe, pas au tarif régulier. Le papier ne permet pas à l’app de le voir.`);
     /* 3. À qui la gratuité a été donnée. Le papier ne le dit pas ; la calculatrice, oui. */
     const meme = r && doc.lignes.length && calcule(r);
@@ -182,7 +182,7 @@ export function verifier(doc, connu = null) {
       if (v.xtra && !av.length) dire("info", "xtra", `Billets XTRA ${auMusee(v.musee)}`, "C’est juste si le groupe a visité un autre musée avant, le même jour.");
       if (!v.xtra && !av.length) dire("info", "xtra", "Un autre musée avant, le même jour ?", "Cette preuve n’en montre qu’un. Si oui, les billets devaient être en XTRA."); }
   }
-  const rang = ["faute", "verif", "oubli", "info"]; points.sort((a, b) => rang.indexOf(a.n) - rang.indexOf(b.n));
+  const rang = ["faute", "verif", "oubli", "info"]; points.sort((a, b) => rang.indexOf(a.n) - rang.indexOf(b.n) || (b.code === "frais") - (a.code === "frais")); // les frais de service des moins de 5 ans se règlent avant le reste
   return { points, lecture, cat, visites: V, somme: juste, complet: juste === true && !trou };
 }
 // Ce que la calculatrice avait trouvé, si le groupe y est vraiment passé
