@@ -65,7 +65,7 @@ export async function creerBassin({ boite, toile, etiquette, toucher, avance: no
       this.viser(); const d = this.but.clone().sub(this.p); this.yaw = Math.atan2(-d.z, d.x); this.v = this.L * .4;
     }
     // quand il y a foule, tout le monde rapetisse ensemble : les proportions entre groupes restent justes
-    mesurer(k) { this.L = this.L0 * k; const q = Math.min(1, Math.max(0, (Math.sqrt(this.g.n || 30) - 2.5) / 6)); this.zl = -2 + 1.3 * q; this.zm = Math.min(-.5 + 1.3 * q, 1.35 - this.L * 1.4); /* les grands groupes nagent plus près : la distance ne renverse pas les tailles */ this.dh = this.L * .25; this.sommet = this.L * .28; this.o.scale.setScalar(this.L / this.long); }
+    mesurer(k) { this.L = this.L0 * k; const q = Math.min(1, Math.max(0, (Math.sqrt(this.g.n || 30) - 2.5) / 6)); this.zl = -2 + 1.3 * q; this.zm = Math.min(-.6 + 1.1 * q, 1.35 - this.L * 1.4); /* les grands groupes nagent plus près : la distance ne renverse pas les tailles */ this.dh = this.L * .25; this.sommet = this.L * .28; this.o.scale.setScalar(this.L / this.long); }
     former(e) {
       this.L0 = .29 * Math.sqrt(Math.min(160, Math.max(6, this.g.n || 30)) / 12) * (ESPECES[this.g.esp].k || 1); this.creux = .5; this.long = e.v.bodyInfo[1];
       this.mat = matierePoisson(e.peau, e.v, this.raie, false, 1.25, ESPECES[this.g.esp].robe); this.o = new T.Mesh(e.geo, this.mat); this.o.rotation.order = 'YZX'; this.mesurer(taille);
@@ -78,7 +78,7 @@ export async function creerBassin({ boite, toile, etiquette, toucher, avance: no
       const bas = plancher(x, z) + this.dh, haut = Math.min(3.35, hautVu(d) - .1 - .03 * d) - (this.petits ? this.dh * .6 + .35 : 0);
       this.but.set(x, this.raie ? Math.max(basVu(d) + .1, .10) + .14 * alea() : bas + (Math.max(bas + .1, haut) - bas) * (.62 * this.niveau + .36 * alea()), z); this.pas = 0;
     }
-    partir() { this.part = true; this.age = 0; if (rythme > 1) { const c = Math.sign(Math.cos(this.yaw)) || 1, d = 4.2 - this.p.z; this.elan = Math.min(3.2, Math.max(1.3, (demiL(d) - c * (this.p.x - centreX(d))) / 1.1)); this.but.set(this.p.x + c * 7, this.p.y + .3, this.p.z); } // plus le bord est loin, plus l'élan est grand
+    partir() { this.part = true; this.age = 0; if (rythme > 1) { const c = Math.sign(Math.cos(this.yaw)) || 1, d = 4.2 - this.p.z; this.elan = Math.min(rythme > 5 ? 6 : 3.2, Math.max(1.3, (demiL(d) - c * (this.p.x - centreX(d))) / (rythme > 5 ? .5 : 1.1))); this.but.set(this.p.x + c * 7, this.p.y + .3, this.p.z); } // plus le bord est loin, plus l'élan est grand
       else this.but.set((this.p.x > centreX(5) ? 1 : -1) * 7, 2.3, -5.5); }
     avance(dt, t) {
       this.mesurer(taille);
@@ -88,16 +88,18 @@ export async function creerBassin({ boite, toile, etiquette, toucher, avance: no
       const ec = this.p.x - centreX(4.2 - this.p.z), bord = demiL(4.2 - this.p.z); if (!this.part && this.pas > 2 && Math.abs(ec) > Math.max(bord * .45, bord - this.L * .5 - .1) && (this.but.x - centreX(4.2 - this.but.z)) * ec > 0) this.viser();
       for (const q of poissons) if (q !== this) { const e = this.p.clone().sub(q.p), r = (this.L * this.creux + q.L * q.creux) * 1.24 + .12; e.z *= .45 + .55 * foule; e.y *= 1.25; const l = e.length(); if (l < r) { e.z *= 1.2; e.y *= 1.9; d.addScaledVector(e, (r - l) / r * 3.2 * dist / (l + .05)); } }
       d.z *= .36; d.normalize(); const mur = this.part ? 0 : Math.max(0, Math.min(1.6, (Math.abs(ec) - Math.max(.12, bord - this.L * .45) * .34) / (bord * .4))); if (mur) { d.x -= Math.sign(ec) * mur * 1.7; d.normalize(); }   // paroi douce : plus on approche du bord, plus on tourne
-      let dy = Math.atan2(-d.z, d.x) - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (Math.abs(dy) > 1.7 && Math.sin(this.yaw + dy / 2) < 0) dy -= Math.sign(dy) * 6.2832;   // on fait demi-tour vers le fond, jamais le nez contre la vitre
+      const creux = this.part ? 0 : Math.max(0, Math.min(1, (this.zl + .3 - this.p.z) / .6)), vitre = this.part ? 0 : Math.max(0, Math.min(1, (this.p.z - this.zm) / .4)); if (creux || vitre) { d.z += creux * 1.6 - vitre * 1.2; d.normalize(); } // ni derrière les roches, ni contre la vitre : un groupe compté se voit
+      let dy = Math.atan2(-d.z, d.x) - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (!creux && Math.abs(dy) > 1.7 && Math.sin(this.yaw + dy / 2) < 0) dy -= Math.sign(dy) * 6.2832;   // on fait demi-tour vers le fond, jamais le nez contre la vitre
       const agile = .50 / (.62 + this.L) * (1 + mur * .5) * (1 + .7 * Math.pow(Math.abs(Math.sin(this.yaw)), 6)), vise = Math.max(-Math.min(.85, agile), Math.min(.85, agile, dy * .7)); this.taux += (vise - this.taux) * Math.min(1, dt * 1.1);
       this.yaw += this.taux * dt;
       const flane = .5 + .5 * Math.sin(t * this.cadence * 6.28 + this.dec) * Math.sin(t * .13 + this.dec * 2.1);        // élan, puis glisse
       const eff = Math.min(1.25, .22 + .72 * flane * flane + Math.abs(this.taux) * .5 + (this.part || this.presence < .9 ? .35 : 0));
       this.effort += (eff - this.effort) * Math.min(1, dt * 1.3);
-      const vv = this.allure() * (this.part || this.presence < .9 ? Math.min(2, rythme) : 1 - .58 * Math.min(1, mur)); const fuit = this.part && rythme > 1; this.v += ((fuit ? Math.max(this.elan || 1.3, vv) : vv) - this.v) * Math.min(1, dt * (fuit ? 3 : .8)); // temps accéléré : un élan franc vers le bord, qu'on voit partir
+      const vv = this.allure() * (this.part || this.presence < .9 ? Math.min(2, rythme) : 1 - .58 * Math.min(1, mur)); const fuit = this.part && rythme > 1; this.v += ((fuit ? Math.max(this.elan || 1.3, vv) : vv) - this.v) * Math.min(1, dt * (fuit ? Math.max(3, rythme) : .8)); // temps accéléré : un élan franc vers le bord, qu'on voit partir
       const tang = Math.max(-.22, Math.min(.22, Math.asin(Math.max(-1, Math.min(1, d.y))) * .6)); this.tang = (this.tang || 0) + (tang - (this.tang || 0)) * Math.min(1, dt * .9);
-      const c = Math.cos(this.tang) * this.v * dt; this.p.x += Math.cos(this.yaw) * c; this.p.z -= Math.sin(this.yaw) * c; this.p.y += Math.sin(this.tang) * this.v * dt + Math.sin(t * .7 + this.dec) * .004 * dt;
+      const c = Math.cos(this.tang) * this.v * dt; { const v = Math.cos(this.yaw) * c; this.p.x += v * (this.part || v * ec < 0 ? 1 : 1 - Math.max(0, Math.min(1, (Math.abs(ec) / bord - .7) / .25))); } { const v = -Math.sin(this.yaw) * c; this.p.z += v * (v < 0 ? 1 - creux : 1 - vitre); } this.p.y += Math.sin(this.tang) * this.v * dt + Math.sin(t * .7 + this.dec) * .004 * dt;
       if (!this.raie) { const b = plancher(this.p.x, this.p.z) - .1; if (this.p.y < b) this.p.y += (b - this.p.y) * Math.min(1, dt * .8); }
+      if (!this.part) { const h = hautVu(4.2 - this.p.z) - .12; if (this.p.y > h) this.p.y += (h - this.p.y) * Math.min(1, dt * 1.6); }
       this.phase += dt * 6.283 * (.34 + .95 * this.effort) * Math.pow(.5 / (this.L + .12), .35) * (this.raie ? .55 : 1); this.nageoire += dt * (2.2 + 1.6 * (1 - this.effort));
       const loin = this.part && this.age > (rythme > 1 ? 3.6 / rythme : 12) || this.part && Math.abs(this.p.x - centreX(4.2 - this.p.z)) > demiL(4.2 - this.p.z) + this.L * .7;
       this.presence += ((loin ? 0 : 1) - this.presence) * Math.min(1, dt * .6 * rythme); this.voile += ((this.g.encours ? .75 : 1) - this.voile) * Math.min(1, dt * rythme); this.halo += ((choisi === this.g.id ? 1 : 0) - this.halo) * Math.min(1, dt * 3);
