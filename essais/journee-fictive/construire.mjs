@@ -19,5 +19,9 @@ rmSync(OU, { recursive: true, force: true }); mkdirSync(OU, { recursive: true })
 for (const d of ["bassin", "noyau"]) cpSync(new URL(d, APP), `${OU}/${d}`, { recursive: true });
 cpSync(new URL("style.css", APP), `${OU}/style.css`); for (const f of ["index.html", "demo.mjs"]) cpSync(new URL(f, ICI), `${OU}/${f}`);
 for (const f of readFileSync(`${OU}/style.css`, "utf8").matchAll(/url\(["']?([^"')]+)/g)) if (!f[1].startsWith("data:")) cpSync(new URL(f[1], APP), `${OU}/${f[1]}`);
+// Une page de claude.ai ne sert pas les modèles .glb : ici seulement, ils voyagent en texte dans un .json
+for (const f of readdirSync(`${OU}/bassin/modeles`).filter(f => f.endsWith(".glb"))) { const g = `${OU}/bassin/modeles/${f}`; writeFileSync(`${g}.json`, JSON.stringify({ base64: readFileSync(g).toString("base64") })); rmSync(g); }
+const R = `${OU}/bassin/reserve.mjs`, avant = readFileSync(R, "utf8"), appel = "await fetch(url).catch(() => null)"; if (!avant.includes(appel)) throw new Error("reserve.mjs a changé : revoir la lecture des modèles");
+writeFileSync(R, avant.replace(appel, 'await (nom.endsWith(".glb") ? fetch(url + ".json").then(async r => new Response(Uint8Array.from(atob((await r.json()).base64), c => c.charCodeAt(0)))) : fetch(url)).catch(() => null)'));
 writeFileSync(`${OU}/journee.json`, JSON.stringify({ jour, musee: MUSEE, groupes, passages }, null, 1));
 console.log(`${passages.length} passages, ${groupes.length} groupes au Master ; ${readdirSync(OU, { recursive: true }).length} fichiers dans ${fileURLToPath(new URL("file://" + OU))}`);
