@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Journée fictive du bassin</title>
+<meta name="claude:search" content="Une journée inventée au musée, jouée avec une horloge fictive. En haut, un aquarium où chaque poisson ou banc est un groupe ; en bas, les chiffres, la courbe heure par heure et la liste des groupes. On peut avancer, reculer, aller au prochain événement.">
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css">
+<style>
+#temps{padding:8px 12px 10px;background:var(--deep);color:var(--on)}#temps p{margin:0 4px 4px;font-size:14px;line-height:1.3;height:39px;overflow:hidden}
+#temps div{display:flex;align-items:center;gap:6px}#temps button{min-width:46px;height:44px;border-radius:12px;color:var(--on);font-size:14px;font-weight:600;display:grid;place-items:center}#temps button svg{width:24px;height:24px;fill:currentColor}#temps #jouer{background:var(--btn);color:var(--btnink)}#temps #vite{border:1.5px solid var(--on2);padding:0 8px;white-space:nowrap}
+#temps input{flex:1;min-width:0;height:44px;accent-color:var(--btn)}.plein #temps{visibility:hidden}
+@media(min-width:900px) and (min-height:560px){#temps{display:flex;align-items:center;gap:20px;padding:10px 20px}#temps p{flex:0 0 36%;margin:0;font-size:17px;height:44px;display:grid;align-content:center}#temps div{flex:1}}
+</style></head><body>
+<div id="app" class="eau">
+  <section id="bassin" aria-label="Bassin"><canvas id="eau" role="img" aria-label="Aquarium : des poissons nagent entre des roches et des algues"></canvas><p id="attente"></p><div id="etiquette" hidden></div><button data-a="plein" data-v="non" class="vh" id="sortir-plein" hidden>Quitter le plein écran</button><div id="panneau"></div></section>
+  <section id="temps" aria-label="Temps fictif"><p id="quoi" aria-live="polite"></p><div>
+    <button id="avant" aria-label="Événement précédent"><svg viewBox="0 0 24 24"><path d="M5 5h3v14H5zM20 5v14L9 12z"/></svg></button><button id="jouer" aria-label="Jouer"></button><button id="apres" aria-label="Événement suivant"><svg viewBox="0 0 24 24"><path d="M16 5h3v14h-3zM4 5v14l11-7z"/></svg></button>
+    <input id="heure" type="range" min="535" step="1" aria-label="Heure fictive"><button id="vite"></button></div></section>
+</div><script type="module" src="demo.mjs"></script></body></html>

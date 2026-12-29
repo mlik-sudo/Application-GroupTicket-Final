@@ -4,6 +4,10 @@
 
 export const MUSEES = ["Biodôme", "Biosphère", "Insectarium", "Jardin botanique", "Planétarium"];
 export const RETARD = 15; // minutes après l'heure du Master (à confirmer)
+// Sortie estimée d'un groupe, en minutes. duree : sans rien d'autre au Master (1 h à 1 h 30 selon Saheb) ; trajet : départ avant une activité ailleurs ;
+// plancher : séjour minimal d'un groupe très en retard ; loin : au-delà, l'activité suivante ne dit plus quand il sort.
+export const HORAIRE = { ouvre: 9, ferme: 17 }; // au départ, changé dans l'app pour chaque musée ; l'été, fermeture à 18 h selon Saheb
+export const SEJOUR = { duree: 75, trajet: 15, plancher: 15, loin: 150 };
 
 // Ordre des gratuités : du billet le plus cher au moins cher (à confirmer) : [clé, titre, mot]
 export const AGES = [["ad", "Adultes", "adulte"], ["ai", "Aînés", "aîné"], ["et", "Étudiants", "étudiant"], ["en", "Enfants de 5 à 17 ans", "enfant"], ["bb", "Enfants de moins de 5 ans", "enfant de moins de 5 ans"]];
