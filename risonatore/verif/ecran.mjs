@@ -38,7 +38,8 @@ export function creerVerif(app) {
     if (cible && !ici && p.no) app.dire(`Cette page porte un autre numéro (${p.no}) : elle est rangée à part, dans la pile.`);
     if (!d) { const n = { id: ++no, no: p.no, date: p.date, piste: p.piste, lignes: p.lignes, feuilles: [f], attente: [], type: null }; pile.push(n); return n; }
     if ([...d.feuilles, ...d.attente.map(x => x.f)].some(x => x.sig === f.sig)) { app.dire("Cette page est déjà lue : rien n’a changé."); return d; }
-    d.fini = false; const sosie = d.feuilles.find(x => !recentes.has(x.id) && f.cles.filter(c => x.cles.includes(c)).length * 2 >= Math.min(x.cles.length, f.cles.length));
+    d.fini = false; const pareil = x => f.cles.filter(c => x.cles.includes(c)).length, exact = x => d.lignes.filter(l => l.f === x.id && p.lignes.some(n => cle(n) === cle(l) && n.q === l.q)).reduce((t, l) => t + (l.q || 0), 0); // en personnes : 12 adultes comptent plus qu'un guide
+    const sosie = d.feuilles.filter(x => !recentes.has(x.id) && pareil(x) * 2 >= Math.min(x.cles.length, f.cles.length)).sort((x, y) => exact(y) - exact(x) || pareil(y) - pareil(x))[0]; // la plus proche
     if (sosie) d.attente.push({ f, lignes: p.lignes, sosie: sosie.id, date: p.date }); else joindre(d, f, p.lignes, p);
     return d;
   }
@@ -50,7 +51,7 @@ export function creerVerif(app) {
     joindre(d, f, lignes);
   }
   async function lire(fichiers) {
-    const cible = doc(); app.avantLecture(); const seul = fichiers.length === 1 && !file.length;
+    const cible = doc(); app.avantLecture(); app.dire(""); const seul = fichiers.length === 1 && !file.length;
     const F = fichiers.map(f => ({ no: ++no, f, nom: f.name })); file = [...file.filter(x => !x.rate), ...F]; if (!cible) ouvert = null; app.dessiner();
     for (const x of F) {
       try { const P = await app.lecteur.lirePreuves(x.f); let d; const recentes = new Set(); for (const p of P) d = ajouter(p, cible, recentes); if (file.includes(x) && seul && P.length === 1 && !ouvert) ouvert = d.id; file = file.filter(y => y !== x); }
@@ -123,7 +124,7 @@ ${age ? `<label class="l2">Tarif<select data-vs="tarif|${l.id}">${V.TARIFS.map((
   const actions = {
     "v-ouvrir": id => { ouvert = +id; app.dire(""); app.dessiner(); }, "v-pile": () => { const d = doc(); propre(d); if (!d.lignes.length) pile = pile.filter(x => x !== d); ouvert = null; app.dire(""); app.dessiner(); },
     "v-oublier": n => { file = file.filter(x => x.no !== +n); app.dessiner(); },
-    "v-retirer": () => { pile = pile.filter(x => x.id !== ouvert); ouvert = null; app.dessiner(); }, "v-vider": () => { pile = []; file = file.filter(x => !x.rate); app.fermer(); app.dessiner(); },
+    "v-retirer": () => { pile = pile.filter(x => x.id !== ouvert); ouvert = null; app.dire(""); app.dessiner(); }, "v-vider": () => { pile = []; file = file.filter(x => !x.rate); app.fermer(); app.dessiner(); },
     "v-suivante": () => { const d = doc(); propre(d); const r = voir(d); app.dire(""); if (!r.lecture.length) { L = V.noter(L, d, r, app.jour()); if (!V.garder(localStorage, L)) app.dire("Le téléphone refuse d’enregistrer le compte des fautes."); } /* une lecture douteuse ne compte pas */ d.fini = true; ouvert = pile.find(x => !x.fini)?.id ?? null; app.dessiner(); },
     "v-main": () => { const d = { id: ++no, no: "", date: null, piste: null, lignes: [], feuilles: [], attente: [], type: null }; app.dire(""); pile.push(d); ouvert = d.id; actions["v-ajout"](); },
     "v-ajout": () => { const l = neuve(doc()); app.dessiner(); app.ouvrir("v-ligne", l.id); },

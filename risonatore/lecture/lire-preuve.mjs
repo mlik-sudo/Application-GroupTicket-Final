@@ -39,7 +39,7 @@ export function lirePreuve(mots) {
   // autant de libellés que de rangées : ils vont ensemble dans l'ordre. Sinon, chacun à sa hauteur ; un libellé sans chiffres devient une ligne à compléter, jamais une ligne oubliée.
   if (pleins.length !== rangs.length) for (const x of pleins) { const r = rangs.find(r => !r.t && r.v > x.v[0] - 0.8 * h && r.v < x.v.at(-1) + 0.8 * h); if (r) r.t = x.t; else rangs.push({ v: x.v[0], t: x.t }); } else rangs.forEach((r, i) => { r.t = pleins[i].t; });
   /* Un vide dans le tableau : une ligne est peut-être cachée (pli, doigt, reflet). Une gratuité à 0,00 cachée ne change pas le total, seul ce vide la trahit. */
-  const ecarts = pleins.slice(1).map((x, i) => x.v[0] - pleins[i].v.at(-1)), pas = Math.min(0.95 * h, [...ecarts, ...pleins.flatMap(x => x.v.slice(1).map((v, i) => v - x.v[i]))].sort((x, y) => x - y)[Math.floor((ecarts.length + pleins.reduce((n, x) => n + x.v.length - 1, 0)) / 2)] ?? h);
+  const V = pleins.flatMap(x => x.v), ecarts = V.slice(1).map((v, i) => v - V[i]), pas = Math.min(0.95 * h, [...ecarts].sort((x, y) => x - y)[Math.floor(ecarts.length / 2)] ?? h); // entre toutes les lignes de texte : la bande peut être à cheval sur deux billets
   const fin = pleins.at(-1)?.v.at(-1), suivant = montants.find(m => m.v > fin + 0.3 * h)?.v, trou = pleins.length > 0 && (ecarts.some(e => e > 1.6 * pas) || pleins[0].v[0] - v0 > 1.7 * h || suivant - fin > 2 * h);
   const decale = pleins.length !== G0;
   rangs.sort((x, y) => x.v - y.v);
