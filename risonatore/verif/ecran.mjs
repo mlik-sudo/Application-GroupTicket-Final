@@ -103,7 +103,7 @@ ${b("fichier", "Choisir des photos déjà prises", "txt", "v-photos")}</div>
   /* ---- Feuilles ---- */
   const ligne = id => doc()?.lignes.find(l => l.id === +id);
   const feuilles = {
-    "v-type": () => { const d = doc(), r = voir(d); return app.titre("Catégorie du groupe") + `<p class="why">Elle change le nombre de gratuités et le tarif attendus.</p>` + Object.entries(TYPES).map(([k, t]) => b("v-type", `<b>${t.nom}</b><span>1 gratuité par ${t.ratio} personnes${t.autresRatios ? " (à confirmer)" : ""}, dès ${t.seuil}${t.autreSeuil ? ` ou ${t.autreSeuil}` : ""} payants${t.autreSeuil ? " (à confirmer)" : ""}</span>`, "opt", k, k === r.cat.type ? 'aria-current="true"' : "")).join(""); },
+    "v-type": () => { const d = doc(), r = voir(d); return app.titre("Catégorie du groupe") + `<p class="why">Elle change le nombre de gratuités et le tarif attendus.</p>` + Object.entries(TYPES).map(([k, t]) => b("v-type", `<b>${t.nom}</b><span>1 gratuité par ${t.ratio} personnes, dès ${t.seuil}${t.autreSeuil ? ` ou ${t.autreSeuil}` : ""} payants${t.autreSeuil ? " (à confirmer)" : ""}</span>`, "opt", k, k === r.cat.type ? 'aria-current="true"' : "")).join(""); },
     "v-ligne": id => { const l = ligne(id); if (!l) return app.titre("Billet retiré"); const age = AGE.includes(l.k);
       return app.titre("Corriger ce billet") + `<div class="vf"><label>Quantité<input type="text" inputmode="numeric" maxlength="3" autocomplete="off" data-vq="${l.id}" value="${l.q ?? ""}" placeholder="?"></label>
 <label>Musée<select data-vs="musee|${l.id}"><option value="">Choisir</option>${MUSEES.map(m => `<option ${m === l.musee ? "selected" : ""}>${m}</option>`).join("")}</select></label>
@@ -138,6 +138,6 @@ ${age ? `<label class="l2">Tarif<select data-vs="tarif|${l.id}">${V.TARIFS.map((
   };
   document.addEventListener("input", e => { const { vq, vm } = e.target.dataset; if (vq) { const l = ligne(vq); e.target.value = e.target.value.replace(/\D/g, ""); l.q = e.target.value === "" ? null : +e.target.value; l.vu = true; } if (vm) { const m = /^(\d\d):(\d\d)/.exec(e.target.value), l = ligne(vm); l.m = m ? +m[1] * 60 + +m[2] : null; l.vu = true; } });
   document.addEventListener("change", e => { const s = e.target.dataset.vs; if (!s) return; const [k, id] = s.split("|"), l = ligne(id); l[k] = e.target.value || (k === "tarif" ? "" : null); touche(l); });
-  $("feuille").addEventListener("close", () => { if (ouvert && !$("feuille").open) { propre(doc()); rafraichir(); } }); // fermée d'un geste : l'écran suit la correction
+  $("feuille").addEventListener("close", () => { setTimeout(() => { if (doc() && !$("feuille").open) { propre(doc()); rafraichir(); } }); }); // fermée d'un geste : l'écran suit la correction
   return { ecran, feuilles, actions, cle: () => ouvert };
 }

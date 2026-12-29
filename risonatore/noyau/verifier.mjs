@@ -80,8 +80,8 @@ export function visites(doc) {
   return [...V.values()].map(v => { const age = v.l.filter(l => AGE.includes(l.k)); return { ...v, P: AGE.reduce((s, k) => s + v.n[k], 0), G: v.libres.groupe || 0, age, tarifs: [...new Set(age.filter(l => l.k !== "bb").map(l => l.tarif))], xtra: v.l.some(l => l.xtra), mixte: new Set(v.l.map(l => !!l.xtra)).size > 1 }; }).sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.m ?? 1e4) - (b.m ?? 1e4));
 }
 
-/* Tous les nombres de gratuités possibles selon les règles pas encore confirmées. base : payants + gratuits ; P : payants seuls. */
-const compter = (k, base, P, r) => { const T = TYPES[k], out = new Set(), lectures = GRATUIT_COMPRIS === null ? [base, P] : GRATUIT_COMPRIS ? [base] : [P]; for (const x of [T.ratio, ...(T.autresRatios || [])]) for (const s of [T.seuil, T.autreSeuil]) for (const n of lectures) if (s) out.add(x && n >= s ? Math.floor(n / x) : 0); return r ? [...out] : out; };
+/* Tous les nombres de gratuités possibles pour ce groupe, selon les règles pas encore confirmées : les mêmes que la calculatrice. base : payants + gratuits ; P : payants seuls. */
+const compter = (k, base, P) => { const T = TYPES[k], par = GRATUIT_COMPRIS === null ? [T.ratio, T.ratio + 1] : [GRATUIT_COMPRIS ? T.ratio : T.ratio + 1]; return new Set([T.seuil, T.autreSeuil].filter(Boolean).flatMap(s => par.map(x => P >= s ? Math.floor(base / x) : 0))); };
 const dit = l => l.length > 1 ? `${l.slice(0, -1).join(", ")} et ${l.at(-1)}` : l[0];
 const auMusee = m => ({ "Biosphère": "à la Biosphère", "Insectarium": "à l’Insectarium" }[m] || `au ${m}`);
 const leMusee = m => ({ "Biosphère": "la Biosphère", "Insectarium": "l’Insectarium" }[m] || `le ${m}`);
@@ -107,7 +107,7 @@ export function verifier(doc, connu = null) {
     const ou = plusieurs ? ` ${auMusee(v.musee)}` : "", base = v.P + v.G, r = connu?.calc?.[v.musee], T = cat.type && TYPES[cat.type];
     if (!base) continue;
     /* 1. Combien de gratuités de groupe ? Le papier donne les payants ET les gratuits : ensemble, ils font le groupe. */
-    const possibles = new Set(cat.cles.flatMap(k => compter(k, base, v.P, true)));
+    const possibles = new Set(cat.cles.flatMap(k => [...compter(k, base, v.P)]));
     const parHeure = Object.values(v.heures).reduce((s, h) => s + Math.floor((h.P + h.G) / 21), 0), aut = v.libres.aut || 0;
     const compte = `${pl(v.P, "payant")} et ${pl(v.G, "gratuité")} : ${pl(base, "personne")}.`;
     if (possibles.size > 1 || !possibles.has(v.G)) {
@@ -116,9 +116,9 @@ export function verifier(doc, connu = null) {
         const n = Object.keys(v.heures).length > 1 && parHeure === v.G ? "Le groupe est passé en plusieurs heures, et le compte est bon si on calcule chaque partie à part. Règle à confirmer." : aut && cat.cles.some(k => compter(k, base + aut, v.P + aut).has(v.G)) ? "Le compte est bon seulement si on ajoute les autochtones au groupe. Règle à confirmer." : "";
         if (n) dire("verif", "gratuite", titre, `${compte} ${n}`);
         else { const p = [...possibles].sort((a, b) => a - b), veut = p.length > 1 ? `${p.slice(0, -1).join(", ")} ou ${p.at(-1)}` : `${p[0]}`;
-          dire("faute", "gratuite", `${titre}, ${veut} attendue${p.at(-1) > 1 ? "s" : ""}`, `${compte} ${v.G > p.at(-1) ? `Il y a ${pl(v.G - p.at(-1), "gratuité")} de trop.` : `Il manque ${p.length > 1 ? "au moins " : ""}${pl(p[0] - v.G, "gratuité")}.`}${!v.G && doc.feuilles?.length ? " Regarde sur le papier qu’il n’y a vraiment aucune ligne « Gratuité Groupe »." : ""}${T ? ` ${T.nom} : ${T.autresRatios ? "au plus " : ""}1 gratuité par ${T.autresRatios ? Math.min(...[T.ratio, ...T.autresRatios].filter(Boolean)) : T.ratio} personnes, dès ${T.seuil}${T.autreSeuil ? ` ou ${T.autreSeuil}` : ""} payants.` : ""}`); }
+          dire("faute", "gratuite", `${titre}, ${veut} attendue${p.at(-1) > 1 ? "s" : ""}`, `${compte} ${v.G > p.at(-1) ? `Il y a ${pl(v.G - p.at(-1), "gratuité")} de trop.` : v.G > p[0] ? "Ce nombre n’est juste selon aucune des règles possibles." : `Il manque ${p.length > 1 ? "au moins " : ""}${pl(p[0] - v.G, "gratuité")}.`}${!v.G && doc.feuilles?.length ? " Regarde sur le papier qu’il n’y a vraiment aucune ligne « Gratuité Groupe »." : ""}${T ? ` ${T.nom} : 1 gratuité par ${T.ratio} personnes, dès ${T.seuil}${T.autreSeuil ? ` ou ${T.autreSeuil}` : ""} payants.` : ""}`); }
       } else if (!cat.type) dire("verif", "gratuite", titre, `${compte} Ça peut être juste pour : ${dit(cat.cles.filter(k => compter(k, base, v.P).has(v.G)).map(k => TYPES[k].nom))}. Choisis la catégorie du groupe pour savoir.`);
-      else dire("verif", "gratuite", titre, `${compte} Selon la règle, ce serait ${[...possibles].sort((a, b) => a - b).join(", ").replace(/, (\d+)$/, " ou $1")}. ${T.autresRatios ? "Le document 2025 ne parle pas de gratuité de groupe pour les besoins particuliers." : T.autreSeuil && base < T.seuil + 1 && base >= T.autreSeuil ? `Le minimum de payants pour « ${T.nom} » n’est pas écrit dans le document 2025.` : `Une gratuité par ${T.ratio} personnes : la personne gratuite compte-t-elle dans les ${T.ratio} ?`} À confirmer.`);
+      else dire("verif", "gratuite", titre, `${compte} Selon la règle, ce serait ${[...possibles].sort((a, b) => a - b).join(", ").replace(/, (\d+)$/, " ou $1")}. ${T.autreSeuil && v.P < T.seuil ? `Le minimum de payants pour « ${T.nom} » n’est pas écrit dans le document 2025.` : `Une gratuité par ${T.ratio} personnes : la personne gratuite compte-t-elle dans les ${T.ratio} ?`} À confirmer.`);
     }
     /* 2. Assez de payants pour un tarif de groupe ? */
     const seuils = cat.cles.flatMap(k => [TYPES[k].seuil, TYPES[k].autreSeuil]).filter(Boolean), haut = T ? Math.max(...seuils) : Math.min(...seuils);
