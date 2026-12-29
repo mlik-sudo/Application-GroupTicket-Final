@@ -3,6 +3,7 @@ import * as T from "./lib/three.module.min.js";
 import { GLTFLoader } from "./lib/GLTFLoader.js";
 import { commun, creerCaustiques, creerRayons, matiereDecor, matierePoisson, matiereAlgue, matiereVivant, creerNeige, NB_OMBRES } from "./eau.mjs";
 import { touffe, anemone as fabriquerAnemone } from "./plantes.mjs";
+import { fabriquerPoisson, ALLURES } from "./poissons.mjs";
 import { ESPECES } from "../noyau/bassin.mjs";
 import { lire } from "./reserve.mjs";
 
@@ -29,7 +30,7 @@ export async function creerBassin({ boite, toile, etiquette, toucher, avance: no
   }
   function tailler() { const w = boite.clientWidth, h = boite.clientHeight; if (!w || !h) return; W = w; H = h; M = marges(); rendu.setPixelRatio(echelle); rendu.setSize(W, H, false); if (neige) neige.material.uniforms.haut.value = H * echelle; cadrer(); }
   const centreX = d => ((ox + Wv() / 2) / fw * 2 - 1) * tan * RATIO * d, demiL = d => Wv() / fw * tan * RATIO * d;
-  const hautVu = d => cam.position.y + d * (tan * (1 - 2 * oy / fh) - .026), basVu = d => cam.position.y - d * (tan * (2 * bas / fh - 1) + .026); // l'eau qu'on voit, à la distance d
+  const hautVu = d => cam.position.y + d * (tan * (1 - 2 * oy / fh) - .026), basVu = d => cam.position.y - d * (tan * (2 * (bas - (M ? 0 : 24) * ouvert) / fh - 1) + .026); // l'eau qu'on voit, à la distance d
   const ecran = p => { const v = p.clone().project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
 
   // ---------- Nage ----------
@@ -40,7 +41,7 @@ export async function creerBassin({ boite, toile, etiquette, toucher, avance: no
   // Places choisies pour que toutes les étoiles et anémones soient visibles sur un téléphone.
   const ANEMONES = [[0.755,0.816,-1.699,-0.07,0.713,0.698,0.175],[0.378,0.478,-1.237,-0.393,0.917,0.067,0.15],[1.174,1.45,-2.114,0.565,0.481,0.67,0.15],[1.264,0.754,-1.557,0.181,-0.064,0.981,0.13],[0.279,0.3,-1.007,-0.718,0.605,0.344,0.12],[1.526,1.02,-2.035,-0.614,0.404,0.678,0.12],[0.747,0.567,-1.396,-0.296,-0.284,0.912,0.1],[-0.172,0.635,-4.003,0.733,0.626,0.266,0.19]];
   const ETOILES = [[0.886,0.432,-0.355,-0.171,0.943,0.285,0.2],[0.505,0.189,-0.758,-0.464,0.172,0.869,0.18],[-0.366,-0.053,-0.849,0.007,0.999,-0.048,0.27],[0.16,-0.038,-0.6,0.0,0.999,-0.045,0.25]];
-  const PLANTES = [[-0.715, 0.411, -3.096, 1.25, 2], [-1.029, 0.964, -2.714, 1.45, 0], [-0.321, 0.446, -3.737, 0.62, 1], [-0.151, 0.405, -3.671, 0.5, 1], [-0.457, 0.479, -3.747, 0.75, 1], [0.0, 0.451, -4.083, 0.42, 1], [2.089, 1.583, -5.267, 1.05, 0], [2.04, 1.627, -2.794, 1.3, 0], [2.288, 1.887, -2.812, 0.95, 2], [2.959, 2.244, -3.064, 1.0, 0], [0.695, 1.659, -2.487, 0.7, 2], [-2.089, -0.006, -1.638, 1.05, 0], [3.058, -0.005, -1.097, 1.15, 0], [1.396, 0.004, -1.067, 0.36, 1], [1.541, -0.001, -1.284, 0.45, 1], [-0.575, -0.053, -1.468, 0.34, 1], [-0.695, -0.042, -1.606, 0.44, 1], [-1.464, 0.128, -3.026, 1.1, 2], [-4.014, 1.962, -8.636, 1.25, 0], [-0.943, 0.973, -3.069, 1.15, 0], [1.698, 0.647, -1.662, 0.3, 2], [2.185, 1.288, -1.331, 0.32, 2], [-1.688, 0.939, -3.019, 0.34, 2], [0.144, 0.717, -4.839, 0.36, 2], [-3.356, 0.142, -2.953, 0.8, 1], [-3.142, 0.117, -2.849, 0.65, 1], [4.128, 0.28, -2.253, 0.7, 1], [1.397, 2.002, -5.219, 0.85, 0]];   // x, y, z, hauteur, genre
+  const PLANTES = [[-0.715, 0.411, -3.096, 1.25, 2], [-1.029, 0.964, -2.714, 1.45, 0], [-0.321, 0.446, -3.737, 0.62, 1], [-0.151, 0.405, -3.671, 0.5, 1], [-0.457, 0.479, -3.747, 0.75, 1], [0.0, 0.451, -4.083, 0.42, 1], [2.089, 1.40, -5.267, 1.05, 0], [2.04, 1.627, -2.794, 1.3, 0], [2.288, 1.887, -2.812, 0.95, 2], [2.959, 2.244, -3.064, 1.0, 0], [0.695, 1.659, -2.487, 0.7, 2], [-2.089, -0.006, -1.638, 1.05, 0], [3.058, -0.005, -1.097, 1.15, 0], [1.396, 0.004, -1.067, 0.36, 1], [1.541, -0.001, -1.284, 0.45, 1], [-0.575, -0.053, -1.468, 0.34, 1], [-0.695, -0.042, -1.606, 0.44, 1], [-4.014, 1.962, -8.636, 1.25, 0], [-0.943, 0.973, -3.069, 1.15, 0], [1.698, 0.647, -1.662, 0.3, 2], [2.185, 1.288, -1.331, 0.32, 2], [0.144, 0.717, -4.839, 0.36, 2], [-3.356, 0.142, -2.953, 0.8, 1], [-3.142, 0.117, -2.849, 0.65, 1], [1.397, 1.84, -5.219, 0.85, 0]];   // x, y, z, hauteur, genre
   const semis = [];
   function semer(geo, matiere, places, teintes, cle) {
     const etoile = cle === 'e', g = geo.clone(), m = new T.InstancedMesh(g, matiere, places.length), haut = new T.Vector3(0, 1, 0), M = new T.Matrix4(), P = new T.Vector3(), E = new T.Vector3(), c = new Float32Array(places.length * 3);
@@ -68,17 +69,17 @@ export async function creerBassin({ boite, toile, etiquette, toucher, avance: no
     mesurer(k) { this.L = this.L0 * k; const q = Math.min(1, Math.max(0, (Math.sqrt(this.g.n || 30) - 2.5) / 6)); this.zl = -2 + 1.3 * q; this.zm = Math.min(-.6 + 1.1 * q, 1.35 - this.L * 1.4); /* les grands groupes nagent plus près : la distance ne renverse pas les tailles */ this.dh = this.L * .25; this.sommet = this.L * .28; this.o.scale.setScalar(this.L / this.long); }
     former(e) {
       this.L0 = .29 * Math.sqrt(Math.min(160, Math.max(6, this.g.n || 30)) / 12) * (ESPECES[this.g.esp].k || 1); this.creux = .5; this.long = e.v.bodyInfo[1];
-      this.mat = matierePoisson(e.peau, e.v, this.raie, false, 1.25, ESPECES[this.g.esp].robe); this.o = new T.Mesh(e.geo, this.mat); this.o.rotation.order = 'YZX'; this.mesurer(taille);
+      this.mat = matierePoisson(e.peau, e.v, this.raie, false, 1.25, ESPECES[this.g.esp].robe, e.allure); this.o = new T.Mesh(e.geo, this.mat); this.o.rotation.order = 'YZX'; this.mesurer(taille);
     }
     allure() { return this.L * (.12 + .52 * this.effort) + .035; }
     pres(x, y) { const [a, b] = ecran(this.p), r = Math.hypot(a - x, b - y); return r < Math.max(34, this.L * fh / (2 * tan * (4.2 - this.p.z)) * .5) ? r : 1e9; }
     viser() {
       const pres = 4.2 - this.L * .62 / demiL(1), z = this.raie ? entre(.12, Math.max(.2, Math.min(.75, pres))) : entre(this.zl, Math.max(this.zl + .4, Math.min(this.zm, pres))), d = 4.2 - z, cote = (this.p.x > centreX(d) ? -1 : 1) * (alea() < .85 || Math.abs(this.p.x - centreX(d)) > demiL(d) * .5 ? 1 : -1);
-      let x = centreX(d) + cote * entre(.1, .80 - .15 * foule) * Math.max(.3, demiL(d) - this.L * .35); x = Math.max(-3.4, Math.min(3.5, x));
+      let x = centreX(d) + cote * entre(.1, .66 - .05 * foule) * Math.max(.3, demiL(d) - this.L * .35); x = Math.max(-3.4, Math.min(3.5, x));
       const bas = plancher(x, z) + this.dh, haut = Math.min(3.35, hautVu(d) - .1 - .03 * d) - (this.petits ? this.dh * .6 + .35 : 0);
-      this.but.set(x, this.raie ? Math.max(basVu(d) + .1, .10) + .14 * alea() : bas + (Math.max(bas + .1, haut) - bas) * (.62 * this.niveau + .36 * alea()), z); this.pas = 0;
+      this.but.set(x, this.raie ? Math.max(basVu(d) + .17, .09) + .04 * alea() : bas + (Math.max(bas + .1, haut) - bas) * (.62 * this.niveau + .36 * alea()), z); this.pas = 0;
     }
-    partir() { this.part = true; this.age = 0; if (rythme > 1) { const c = Math.sign(Math.cos(this.yaw)) || 1, d = 4.2 - this.p.z; this.elan = Math.min(rythme > 5 ? 6 : 3.2, Math.max(1.3, (demiL(d) - c * (this.p.x - centreX(d))) / (rythme > 5 ? .5 : 1.1))); this.but.set(this.p.x + c * 7, this.p.y + .3, this.p.z); } // plus le bord est loin, plus l'élan est grand
+    partir() { this.part = true; this.age = 0; if (rythme > 1) { const c = Math.sign(Math.cos(this.yaw)) || 1, d = 4.2 - this.p.z; this.elan = Math.min(rythme > 5 ? 8 : 3.2, Math.max(1.3, (demiL(d) - c * (this.p.x - centreX(d))) / (rythme > 5 ? .5 : 1.1))); this.but.set(this.p.x + c * 7, this.p.y + .3, this.p.z); } // plus le bord est loin, plus l'élan est grand
       else this.but.set((this.p.x > centreX(5) ? 1 : -1) * 7, 2.3, -5.5); }
     avance(dt, t) {
       this.mesurer(taille);
@@ -87,21 +88,22 @@ export async function creerBassin({ boite, toile, etiquette, toucher, avance: no
       // chaque groupe doit pouvoir se compter à l'œil : on fait demi-tour avant de quitter le cadre
       const ec = this.p.x - centreX(4.2 - this.p.z), bord = demiL(4.2 - this.p.z); if (!this.part && this.pas > 2 && Math.abs(ec) > Math.max(bord * .45, bord - this.L * .5 - .1) && (this.but.x - centreX(4.2 - this.but.z)) * ec > 0) this.viser();
       for (const q of poissons) if (q !== this) { const e = this.p.clone().sub(q.p), r = (this.L * this.creux + q.L * q.creux) * 1.24 + .12; e.z *= .45 + .55 * foule; e.y *= 1.25; const l = e.length(); if (l < r) { e.z *= 1.2; e.y *= 1.9; d.addScaledVector(e, (r - l) / r * 3.2 * dist / (l + .05)); } }
-      d.z *= .36; d.normalize(); const mur = this.part ? 0 : Math.max(0, Math.min(1.6, (Math.abs(ec) - Math.max(.12, bord - this.L * .45) * .34) / (bord * .4))); if (mur) { d.x -= Math.sign(ec) * mur * 1.7; d.normalize(); }   // paroi douce : plus on approche du bord, plus on tourne
+      d.z *= .36; d.normalize(); const mur = this.part ? 0 : Math.max(0, Math.min(1.6, (Math.abs(ec) - Math.max(.12, bord - this.L * .45) * .20) / (bord * .4))); if (mur) { d.x -= Math.sign(ec) * mur * 1.7; d.normalize(); }   // paroi douce : plus on approche du bord, plus on tourne
       const creux = this.part ? 0 : Math.max(0, Math.min(1, (this.zl + .3 - this.p.z) / .6)), vitre = this.part ? 0 : Math.max(0, Math.min(1, (this.p.z - this.zm) / .4)); if (creux || vitre) { d.z += creux * 1.6 - vitre * 1.2; d.normalize(); } // ni derrière les roches, ni contre la vitre : un groupe compté se voit
       let dy = Math.atan2(-d.z, d.x) - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (!creux && Math.abs(dy) > 1.7 && Math.sin(this.yaw + dy / 2) < 0) dy -= Math.sign(dy) * 6.2832;   // on fait demi-tour vers le fond, jamais le nez contre la vitre
-      const agile = .50 / (.62 + this.L) * (1 + mur * .5) * (1 + .7 * Math.pow(Math.abs(Math.sin(this.yaw)), 6)), vise = Math.max(-Math.min(.85, agile), Math.min(.85, agile, dy * .7)); this.taux += (vise - this.taux) * Math.min(1, dt * 1.1);
+      const agile = .46 / (.62 + this.L) * (1 + mur * .5) * (1 + .7 * Math.pow(Math.abs(Math.sin(this.yaw)), 4)), vise = Math.max(-Math.min(.50, agile), Math.min(.50, agile, dy * .6)); this.taux += (vise - this.taux) * Math.min(1, dt * 1.1);
       this.yaw += this.taux * dt;
       const flane = .5 + .5 * Math.sin(t * this.cadence * 6.28 + this.dec) * Math.sin(t * .13 + this.dec * 2.1);        // élan, puis glisse
       const eff = Math.min(1.25, .22 + .72 * flane * flane + Math.abs(this.taux) * .5 + (this.part || this.presence < .9 ? .35 : 0));
       this.effort += (eff - this.effort) * Math.min(1, dt * 1.3);
-      const vv = this.allure() * (this.part || this.presence < .9 ? Math.min(2, rythme) : 1 - .58 * Math.min(1, mur)); const fuit = this.part && rythme > 1; this.v += ((fuit ? Math.max(this.elan || 1.3, vv) : vv) - this.v) * Math.min(1, dt * (fuit ? Math.max(3, rythme) : .8)); // temps accéléré : un élan franc vers le bord, qu'on voit partir
+      const vv = this.allure() * (this.part || this.presence < .9 ? Math.min(2, rythme) : 1 - .66 * Math.min(1, mur)); const fuit = this.part && rythme > 1; this.v += ((fuit ? Math.max(this.elan || 1.3, vv) : vv) - this.v) * Math.min(1, dt * (fuit ? Math.max(3, rythme) : .8)); // temps accéléré : un élan franc vers le bord, qu'on voit partir
       const tang = Math.max(-.22, Math.min(.22, Math.asin(Math.max(-1, Math.min(1, d.y))) * .6)); this.tang = (this.tang || 0) + (tang - (this.tang || 0)) * Math.min(1, dt * .9);
+      if (fuit && rythme > 5) { const k = Math.PI * Math.round(this.yaw / Math.PI) - this.yaw; this.yaw += Math.sign(k) * Math.min(Math.abs(k) * Math.min(1, dt * 4), 2.2 * dt * Math.min(1, this.age * 5)); } // il se met franchement de profil pour filer
       const c = Math.cos(this.tang) * this.v * dt; { const v = Math.cos(this.yaw) * c; this.p.x += v * (this.part || v * ec < 0 ? 1 : 1 - Math.max(0, Math.min(1, (Math.abs(ec) / bord - .7) / .25))); } { const v = -Math.sin(this.yaw) * c; this.p.z += v * (v < 0 ? 1 - creux : 1 - vitre); } this.p.y += Math.sin(this.tang) * this.v * dt + Math.sin(t * .7 + this.dec) * .004 * dt;
-      if (!this.raie) { const b = plancher(this.p.x, this.p.z) - .1; if (this.p.y < b) this.p.y += (b - this.p.y) * Math.min(1, dt * .8); }
+      if (this.raie) { const s = Math.max(.085, basVu(4.2 - this.p.z) + .15), v = Math.max(s, Math.min(s + .075, this.p.y)); if (v !== this.p.y) this.p.y += (v - this.p.y) * Math.min(1, dt * 2); } else { const b = plancher(this.p.x, this.p.z) - .1; if (this.p.y < b) this.p.y += (b - this.p.y) * Math.min(1, dt * .8); }
       if (!this.part) { const h = hautVu(4.2 - this.p.z) - .12; if (this.p.y > h) this.p.y += (h - this.p.y) * Math.min(1, dt * 1.6); }
       this.phase += dt * 6.283 * (.34 + .95 * this.effort) * Math.pow(.5 / (this.L + .12), .35) * (this.raie ? .55 : 1); this.nageoire += dt * (2.2 + 1.6 * (1 - this.effort));
-      const loin = this.part && this.age > (rythme > 1 ? 3.6 / rythme : 12) || this.part && Math.abs(this.p.x - centreX(4.2 - this.p.z)) > demiL(4.2 - this.p.z) + this.L * .7;
+      const loin = this.part && this.age > (rythme > 5 ? .95 : rythme > 1 ? 3.6 / rythme : 12) || this.part && Math.abs(this.p.x - centreX(4.2 - this.p.z)) > demiL(4.2 - this.p.z) + this.L * .7;
       this.presence += ((loin ? 0 : 1) - this.presence) * Math.min(1, dt * .6 * rythme); this.voile += ((this.g.encours ? .75 : 1) - this.voile) * Math.min(1, dt * rythme); this.halo += ((choisi === this.g.id ? 1 : 0) - this.halo) * Math.min(1, dt * 3);
       const u = this.mat.uniforms; u.presence.value = this.presence * this.voile; // à moitié transparent tant que son nombre n'est pas connu
       u.halo.value = Math.max(this.halo, this.g.encours ? .55 : 0) * (.75 + .25 * Math.sin(t * 2.4)); // une lueur : groupe choisi, ou à la caisse en ce moment
@@ -109,7 +111,7 @@ export async function creerBassin({ boite, toile, etiquette, toucher, avance: no
     }
     poser(dt, t, u) {
       this.c.copy(this.p); this.o.position.copy(this.p); this.o.rotation.set(-this.taux * (this.raie ? .15 : .42), this.yaw, this.raie ? this.tang * .4 : this.tang); if (this.raie) this.o.quaternion.premultiply(PENCHE); // la raie montre un peu son dos : vue par la tranche, elle ne serait qu'un trait
-      u.moteur.value.set(this.phase, .25 + .75 * this.effort, -this.taux * 1.9, this.nageoire);
+      u.moteur.value.set(this.phase, .48 + .62 * this.effort, Math.max(-.44, Math.min(.44, -this.taux)), this.nageoire);
     }
     retirer() { scene.remove(this.o); this.mat.dispose(); if (this.petits) this.o.geometry.dispose(); }
   }
@@ -121,10 +123,10 @@ export async function creerBassin({ boite, toile, etiquette, toucher, avance: no
       this.r = r; this.zm = .75; this.zl = -1.7; this.creux = .30; this.mesurer(taille); this.axe = 0; this.fil = [];
       const g = new T.InstancedBufferGeometry(); g.index = e.geo.index; for (const k in e.geo.attributes) g.setAttribute(k, e.geo.attributes[k]); g.instanceCount = n;
       for (const k of ['aPos', 'aRot', 'aMot']) g.setAttribute(k, this[k] = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(T.DynamicDrawUsage));
-      this.mat = matierePoisson(e.peau, e.v, false, true, ESPECES[this.g.esp].vif, ESPECES[this.g.esp].robe); this.o = new T.Mesh(g, this.mat); this.petits = [];
+      this.mat = matierePoisson(e.peau, e.v, false, true, ESPECES[this.g.esp].vif, ESPECES[this.g.esp].robe, e.allure); this.o = new T.Mesh(g, this.mat); this.petits = [];
       for (let i = 0; i < n; i++) {   // des places bien réparties : on garde, parmi plusieurs essais, la plus éloignée des voisins
         let m, md = -1; for (let k = 0; k < 14; k++) { let a, b, c; do { a = entre(-1, 1); b = entre(-1, 1); c = entre(-1, 1); } while (a * a + b * b + c * c > 1); const q = [a * 2.2 * r - (i < n * .05 ? r * 1.1 : 0), b * .85 * r, c * .95 * r]; let d = 9; for (const o of this.petits) d = Math.min(d, Math.hypot((q[0] - o.q[0]) * .6, q[1] - o.q[1], q[2] - o.q[2])); if (d > md) { md = d; m = q; } }
-        this.petits.push({ q: m, a: alea() * 9, b: alea() * 9, f: entre(.8, 1.25), s: entre(.76, 1.20), dv: entre(-.15, .15), t: entre(.88, 1.12), ph: alea() * 9, w: new T.Vector3(), p: null, yaw: 0, tang: 0, taux: 0, eff: .5 });
+        this.petits.push({ q: m, a: alea() * 9, b: alea() * 9, f: entre(.8, 1.25), s: entre(.70, 1.24), dv: entre(-.26, .26), dt: entre(-.10, .10), t: entre(.80, 1.14), ph: alea() * 9, w: new T.Vector3(), p: null, yaw: 0, tang: 0, taux: 0, eff: .5 });
       }
       for (const o of this.petits) o.r = .45 * (1 - o.q[0] / (2.2 * r)) + entre(0, .18); this.petits.sort((a, b) => a.r - b.r);
     }
@@ -146,7 +148,7 @@ export async function creerBassin({ boite, toile, etiquette, toucher, avance: no
         if (!o.p) { o.p = new T.Vector3(nx, ny, nz); o.yaw = this.yaw; }
         else if (dt > 0) { const vx = (nx - o.p.x) / dt, vy = (ny - o.p.y) / dt, vz = (nz - o.p.z) / dt; vit = Math.hypot(vx, vy, vz); let d = Math.atan2(-vz, vx) - o.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); const ta = vit < .04 ? 0 : Math.max(-2.6, Math.min(2.6, d * 4)); o.taux += (ta - o.taux) * Math.min(1, dt * 7); o.yaw += o.taux * dt; o.tang += (Math.max(-.24, Math.min(.24, Math.atan2(vy, Math.hypot(vx, vz)) * .7)) - o.tang) * Math.min(1, dt * 3); o.p.set(nx, ny, nz); }
         const elan = .5 + .5 * Math.sin(t * 1.3 * o.f + o.a * 3); o.eff += (Math.min(1.2, .25 + vit * 1.1 + .35 * elan) - o.eff) * Math.min(1, dt * 3); o.ph += dt * 6.283 * (.7 + 2.1 * o.eff);
-        this.aPos.setXYZW(i, nx, ny, nz, o.s * l / especes[this.g.esp].v.bodyInfo[1]); this.aRot.setXYZW(i, o.yaw + o.dv * Math.sin(t * .5 * o.f + o.a), o.tang, -o.taux * .22, o.ph); this.aMot.setXYZW(i, .2 + .6 * o.eff, Math.max(-1, Math.min(1, -o.taux * .45)), t * 3 * o.f + o.b, o.t); this.c.add(o.p);
+        this.aPos.setXYZW(i, nx, ny, nz, o.s * l / especes[this.g.esp].v.bodyInfo[1]); this.aRot.setXYZW(i, o.yaw + o.dv * Math.sin(t * .5 * o.f + o.a), o.tang + o.dt * Math.sin(t * .37 * o.f + o.b), -o.taux * .22, o.ph); this.aMot.setXYZW(i, .2 + .6 * o.eff, Math.max(-1, Math.min(1, -o.taux * .45)), t * 3 * o.f + o.b, o.t); this.c.add(o.p);
       });
       this.c.divideScalar(this.petits.length); this.aPos.needsUpdate = this.aRot.needsUpdate = this.aMot.needsUpdate = true;
     }
@@ -161,7 +163,7 @@ export async function creerBassin({ boite, toile, etiquette, toucher, avance: no
     temps += dt; commun.temps.value = temps;
     for (let i = poissons.length; i--;) if (!poissons[i].avance(dt, temps)) { poissons[i].retirer(); poissons.splice(i, 1); }
     commun.nbOmbres.value = Math.min(NB_OMBRES, poissons.length);
-    for (let i = 0; i < NB_OMBRES; i++) { const f = poissons[i], o = commun.ombres.value[i]; if (f) { o.set(f.c.x, f.c.y, f.c.z, f.L * f.presence); const a = f.petits ? f.axe : f.yaw; commun.ombresDir.value[i].set(Math.cos(a), -Math.sin(a), f.petits ? .5 : .72, f.raie ? .40 : .13); } else o.set(0, -9, 0, 0); }
+    for (let i = 0; i < NB_OMBRES; i++) { const f = poissons[i], o = commun.ombres.value[i]; if (f) { o.set(f.c.x, f.c.y, f.c.z, f.L * f.presence); const a = f.petits ? f.axe : f.yaw; commun.ombresDir.value[i].set(Math.cos(a), -Math.sin(a), f.petits ? .5 : f.raie ? .95 : .72, f.raie ? .40 : .13); } else o.set(0, -9, 0, 0); }
     semis.forEach((f, i) => f(i ? compte.e : compte.a, dt));
     pan += (panVise - pan) * Math.min(1, dt * 6); ouvert += (ouvertVise - ouvert) * Math.min(1, dt * 5); if (Math.abs(ouvert - ouvertVise) < .001) ouvert = ouvertVise; cadrer();
     const f = ouvertVise && choisi && poissons.find(q => q.g.id === choisi && !q.part); etiquette.hidden = !f;
@@ -211,12 +213,15 @@ export async function creerBassin({ boite, toile, etiquette, toucher, avance: no
     const image = async f => { const u = URL.createObjectURL(new Blob([await lire(f)], { type: f.endsWith("png") ? "image/png" : "image/webp" })); try { const t = await tl.loadAsync(u); t.colorSpace = T.NoColorSpace; return t; } finally { URL.revokeObjectURL(u); } };
     const maille = async f => gl.parseAsync(await lire(f), ""), fixe = f => image(f).then(t => { t.generateMipmaps = false; t.minFilter = T.LinearFilter; return compter(t); });
     const [amb, sun, prof, etoile] = await Promise.all([fixe("decor/amb.webp"), fixe("decor/sun.webp"), fixe("decor/z.png").then(t => { t.minFilter = t.magFilter = T.NearestFilter; return t; }), maille("modeles/etoile.glb").then(compter),
-      ...noms.map(async ([k, c]) => { const [m, peau] = await Promise.all([maille(`modeles/${c.f}.glb`), image(`modeles/${c.f.replace("sebastes-banc", "sebastes-norvegicus")}-peau.webp`)]); compter(); peau.flipY = false; m.scene.traverse(o => { if (o.isMesh && k === 'sebastes') o.geometry.scale(1, .84, 1); if (o.isMesh) especes[k] = { geo: o.geometry, peau, v: o.material.userData.aqua.values }; }); })]);
+      ...noms.map(async ([k, c]) => { const f = c.f.replace("sebastes-banc", "sebastes-norvegicus"), peau = await image(`modeles/${f}-peau.webp`);
+        if (k === "raie") { peau.flipY = false; (await maille(`modeles/${f}.glb`)).scene.traverse(o => { if (o.isMesh) especes[k] = { geo: o.geometry, peau, v: o.material.userData.aqua.values }; }); }
+        else especes[k] = { ...fabriquerPoisson(f, !c.l, f === "sebastes-norvegicus" ? .86 : 1), peau, allure: { ...ALLURES[f], ...(c.argent && { argent: c.argent }) } };
+        compter(); })]);
     decor = matiereDecor({ amb, sun, prof }); faisceaux = creerRayons(rendu, decor); decor.uniforms.oeil.value.copy(cam.position); decor.uniforms.base.value.copy(cam.matrixWorld); decor.uniforms.demi.value.set(tan * RATIO, tan);
     const fond = new T.Mesh(new T.PlaneGeometry(2, 2), decor); fond.frustumCulled = false; fond.renderOrder = -9; scene.add(fond);
     // laminaires dorées, zostère verte, algue rouge pourpre : chaque touffe est différente
-    const V3 = (...a) => new T.Vector3(...a), algues = [matiereAlgue(V3(.055, .028, .006), V3(.300, .138, .014), 0), matiereAlgue(V3(.022, .055, .012), V3(.120, .250, .045), 1), matiereAlgue(V3(.050, .006, .022), V3(.260, .030, .085), 2)];
-    PLANTES.forEach(([x, y, z, h, c], i) => { const m = new T.Mesh(touffe(c, i + 3), algues[c]); m.position.set(x, y, z); m.scale.set(h, h, h); m.frustumCulled = false; scene.add(m); });
+    const V3 = (...a) => new T.Vector3(...a), algues = [matiereAlgue(V3(.055, .028, .006), V3(.300, .138, .014), 0), matiereAlgue(V3(.026, .046, .016), V3(.130, .205, .058), 1), matiereAlgue(V3(.050, .006, .022), V3(.235, .034, .080), 2)];
+    PLANTES.forEach(([x, y, z, h, c], i) => { const m = new T.Mesh(touffe(c, i + 3), algues[c]); m.position.set(x, y - .055 * h, z); m.scale.set(h, h, h); m.frustumCulled = false; scene.add(m); });
     semer(fabriquerAnemone().scale(1.35, 1.35, 1.35), matiereVivant(true), ANEMONES, [[.95, .030, .055], [.90, .028, .075], [.96, .045, .045]], 'a'); etoile.scene.traverse(o => o.isMesh && semer(o.geometry, matiereVivant(false), ETOILES, [[.72, .17, .045], [.66, .13, .05]], 'e'));
     neige = creerNeige(); scene.add(neige); tailler();
     for (const [k, e] of Object.entries(especes)) { const m = matierePoisson(e.peau, e.v, k === 'raie', !!ESPECES[k].l); rendu.initTexture(e.peau); const o = new T.Mesh(e.geo, m); scene.add(o); rendu.compile(scene, cam); scene.remove(o); } // tout est prêt avant la première image : aucun à-coup quand une espèce arrive

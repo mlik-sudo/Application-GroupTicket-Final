@@ -39,7 +39,7 @@ vec3 dansEau(vec3 col, vec3 p, vec3 oeil){
 float rayons(vec3 oeil, vec3 p, int n, float g){       // vrais faisceaux : on échantillonne la lumière le long du regard
   float s=0.; float d=min(distance(p,oeil),9.); vec3 dir=normalize(p-oeil);
   for(int i=0;i<n;i++){ float k=(float(i)+.5)/float(n)*(d-1.)+1.; vec3 q=oeil+dir*k;
-    float c=caustique(q,4.3); s+=max(0.,c-.80)*1.35*exp(-k*.10)*smoothstep(-.6,3.4,q.y); }
+    float c=caustique(q,4.3)*(.25+1.05*smoothstep(.55,1.35,textureLod(caustiques,sol2(q)*.23+vec2(temps*.004,.3),3.6).r)); s+=max(0.,c-.80)*1.35*exp(-k*.10)*smoothstep(-.6,3.4,q.y); }
   return s/float(n)*(d/8.);
 }
 vec3 pellicule(vec3 c){                                // réponse de film + sRGB
@@ -55,7 +55,7 @@ export function creerCaustiques(rendu) {
     uniforms: { temps: commun.temps }, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, depthTest: false, depthWrite: false, side: T.DoubleSide,
     vertexShader: `uniform float temps; varying vec2 a,b;
       vec2 pente(vec2 p){ vec2 g=vec2(0.); vec2 k; float w;
-        #define V(X,Y,A,S,F) k=vec2(X,Y); w=6.28318*dot(k,p)+temps*S+F; g+=k*A*cos(w+.6*sin(w));
+        #define V(X,Y,A,S,F) k=vec2(X,Y); w=6.28318*dot(k,p)+temps*.66*S+F; g+=k*A*cos(w+.6*sin(w));
         V(1.,2.,.0125,.62,0.) V(-2.,1.,.0115,.71,1.7) V(3.,-1.,.0072,.93,4.1) V(1.,-3.,.0070,-.88,2.2)
         V(4.,3.,.0036,1.27,.4) V(-3.,4.,.0036,1.21,5.2) V(5.,-2.,.0024,-1.42,3.3) V(-1.,6.,.0021,1.55,1.1) V(6.,5.,.0011,1.9,2.6)
         return g; }
@@ -73,7 +73,7 @@ export function matiereDecor(t) {
     uniforms: { ...commun, amb: { value: t.amb }, sun: { value: t.sun }, prof: { value: t.prof }, cadre: { value: new T.Vector4(0, 0, 1, 1) }, oeil: { value: new T.Vector3() }, base: { value: new T.Matrix4() }, demi: { value: new T.Vector2() }, pn: { value: new T.Vector2(.3, 30) } },
     vertexShader: `varying vec2 v; void main(){ v=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`,
     fragmentShader: GLSL_EAU + `
-      uniform sampler2D amb,sun,prof; uniform sampler2D brume; uniform vec2 taille; uniform vec4 pieds[12]; uniform vec4 cadre; uniform vec3 oeil; uniform mat4 base; uniform vec2 demi,pn;
+      uniform sampler2D amb,sun,prof; float al(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float br(vec2 p){ vec2 i=floor(p),f=fract(p); f*=f*(3.-2.*f); return mix(mix(al(i),al(i+vec2(1,0)),f.x),mix(al(i+vec2(0,1)),al(i+1.),f.x),f.y); } uniform sampler2D brume; uniform vec2 taille; uniform vec4 pieds[12]; uniform vec4 cadre; uniform vec3 oeil; uniform mat4 base; uniform vec2 demi,pn;
       uniform int nbOmbres; uniform vec4 ombres[${NB_OMBRES}], ombresDir[${NB_OMBRES}]; varying vec2 v;
       float lire(ivec2 i){ vec2 c=texelFetch(prof,i,0).rg; return (c.r*255.*256.+c.g*255.)/65535.; }   // profondeur sur 16 bits
       float bord=0.,zf=1.; float profondeur(vec2 u){ ivec2 n=textureSize(prof,0); vec2 q=u*vec2(n)-.5; ivec2 i=ivec2(floor(q)); vec2 f=fract(q); ivec2 m=n-1;
@@ -87,14 +87,20 @@ export function matiereDecor(t) {
         vec3 A=pow(texture2D(amb,u).rgb,vec3(2.2)), S=pow(texture2D(sun,u).rgb,vec3(2.2));
         float net=mix(caustique(p,1.5+z*.13),1.,max(smoothstep(4.6,8.,z)*.85,bord*.8));
         float roche=smoothstep(.12,.40,p.y); net=max(0.,net-1.)/(1.+mix(.42,1.1,roche)*max(0.,net-1.))*mix(.58,.38,roche)+min(net,1.);   // des filets fins, jamais brûlés
+        if(roche>.01&&z<7.5){ net=mix(net,min(caustique(p,1.1+z*.10),2.6)*.86,.55*roche*smoothstep(7.5,4.5,z)*(1.-bord*.8)); }
         float ombre=1.;
         for(int i=0;i<${NB_OMBRES};i++){ if(i>=nbOmbres) break; vec4 o=ombres[i]; float h=o.y-p.y; if(o.w<=0.||h<0.) continue;
           vec2 d=p.xz-(o.xz-soleil.xz/soleil.y*h); vec2 f=ombresDir[i].xy; d=vec2(dot(d,f),dot(d,vec2(-f.y,f.x)));
           float r=length(d/vec2(o.w*.5+h*.05,o.w*ombresDir[i].w+h*.05)); ombre*=1.-ombresDir[i].z*exp(-r*r*1.3)/(1.+h*.35); }
-        float ao=1.; for(int i=0;i<12;i++){ vec4 o=pieds[i]; if(o.w<=0.) continue; vec3 d=(p-o.xyz)/o.w; float r=dot(d,d); if(r<2.) ao*=1.-.66*exp(-r*3.6); }
+        float ao=1.; for(int i=0;i<12;i++){ vec4 o=pieds[i]; if(o.w<=0.) continue; vec3 d=(p-o.xyz)/o.w; float r=dot(d,d); if(r<2.) ao*=1.-.78*exp(-r*2.7); }
         vec3 col=A*.236*mix(1.,ombre,.45)+S*.80*ombre*(.34+.60*net)*mix(1.,net,.25)*mix(vec3(.96,1.,.90),vec3(.84,1.,.96),clamp(net-1.,0.,1.));
         col*=ao; col*=mix(1.,.80,roche); col=max(vec3(0.),mix(vec3(dot(col,vec3(.33))),col,mix(1.,1.24,roche*smoothstep(8.,5.,z))));   // roches : moins de blanc, plus de violet
         col*=mix(vec3(.98,.92,.86),vec3(1.),clamp(p.y/.5,0.,1.));
+        { float vio=roche*smoothstep(.0,.35,(col.b-col.g)/(dot(col,vec3(.33))+1e-4))*(1.-bord); if(vio>.01){                 // pierre : grain fin de près, plaques brunes, grises et ocre
+          vec2 r1=p.xy*1.0+p.zy*vec2(.83,.21), r2=p.zy*1.0+p.xz*.71; float l=dot(col,vec3(.33));
+          float g1=br(r1*34.)*.5+br(r2*71.)*.3+br(r1*139.)*.2, pres=smoothstep(6.5,3.2,z); col*=1.+(g1-.5)*.62*pres*vio;
+          float m1=smoothstep(.50,.72,br(r1*1.9+7.)*.65+br(r2*5.3)*.35), m2=smoothstep(.54,.74,br(r2*2.3+31.)*.65+br(r1*6.1)*.35);
+          col=mix(col,l*vec3(1.42,1.02,.66),m1*.50*vio); col=mix(col,l*vec3(1.02,1.04,.98),m2*.45*vio); } }
         col=mix(col,vec3(dot(col,vec3(.33)))*vec3(.35,.8,1.2)*.35,smoothstep(1.6,3.4,p.y)*smoothstep(7.,10.,z)*.9);   // en haut au loin, la paroi se perd dans l'eau
         col/=1.+dot(col,vec3(.33))*9.*smoothstep(5.,7.5,z);          // l'eau adoucit les contrastes au loin
         col=dansEau(col,mix(p,oeil+(p-oeil)*(zf/z),bord),oeil);
@@ -102,9 +108,9 @@ export function matiereDecor(t) {
         col+=vec3(.14,.30,.44)*texture2D(brume,gl_FragCoord.xy/taille).r*.50;
         // la surface, vue d'en dessous : une peau de lumière qui ondule tout en haut
         vec3 dir=normalize(p-oeil); if(dir.y>.10){ float ds=(4.05-oeil.y)/dir.y; vec2 q=oeil.xz+dir.xz*ds; float fl=clamp(ds*.16,0.,3.4);
-          vec2 w=q/3.4+vec2(sin(temps*.13+q.y*.8),cos(temps*.11+q.x*.7))*.035; float a=textureLod(caustiques,w,2.1+fl).r*.6+textureLod(caustiques,w.yx*1.7+.3,2.3+fl).r*.4;
+          vec2 w=q/3.4+vec2(sin(temps*.13+q.y*.8),cos(temps*.11+q.x*.7))*.035; float a=textureLod(caustiques,w,2.1+fl).r*.6+textureLod(caustiques,w.yx*1.7+.3,2.3+fl).r*.4; a*=.45+.75*smoothstep(.5,1.4,textureLod(caustiques,w*.27+vec2(.1,temps*.006),3.2).r);
           float vu=smoothstep(.19,.40,dir.y)*exp(-ds*.10)*smoothstep(-1.2,.6,distance(p,oeil)-ds), so=exp(-dot((q-vec2(1.15,-3.6))/vec2(1.5,2.4),(q-vec2(1.15,-3.6))/vec2(1.5,2.4)));
-          col+=vec3(.045,.26,.38)*vu*(.20+.34*pow(max(0.,min(a,2.6)-.35),1.4))+vec3(.55,.85,.88)*vu*so*(.10+.55*pow(min(a,2.4),1.6)*.5); }   // le soleil, deviné derrière les vagues
+          col+=vec3(.045,.26,.38)*vu*(.20+.34*pow(max(0.,a/(1.+.22*a*a*.5)-.30),1.4))+vec3(.55,.85,.88)*vu*so*(.10+.55*pow(a/(1.+.16*a),1.6)*.42); }   // le soleil, deviné derrière les vagues
         vec2 q=v-.5; col*=1.-.85*dot(q,q);
         gl_FragColor=vec4(pellicule(col)+(g-.5)/160.,1.);
         gl_FragDepth=clamp((pn.y/(pn.y-pn.x))*(1.-pn.x/z),0.,1.);
@@ -131,8 +137,8 @@ attribute vec4 aPos,aRot,aMot;                         // un banc : un seul dess
 #else
 uniform vec4 moteur;
 #endif
- centroid varying vec3 vN,vP,vL; centroid varying vec2 vU; varying float vF;
-void main(){
+ centroid varying vec3 vN,vP,vL; centroid varying vec2 vU; varying float vF; varying vec3 vR;
+void main(){ vR=_fin;
   #ifdef BANC
   vec4 mo=vec4(aRot.w,aMot.xyz); vT=aMot.w;
   #else
@@ -143,10 +149,14 @@ void main(){
   float u=clamp((le-.14)/.32,0.,1.), w=u*u*(3.-2.*u);
   float en=max(0.,dot(enveloppe,vec3(1.,le,le*le))), am=en*w;
   float gr=(en>0.?w*(enveloppe.y+2.*enveloppe.z*le):0.)+en*(6./.32)*u*(1.-u);
-  if(abs(_fin.x-4.)<.5){ vec3 v=p-_piv.xzy; float a=-sign(p.z)*_fin.y*(.16+.22*sin(mo.w)); mat2 m=mat2(cos(a),sin(a),-sin(a),cos(a)); p.xz=m*v.xz+_piv.xy; n.xz=m*n.xz; }
+  if(abs(_fin.x-4.5)<.7){ vec3 v=p-_piv.xzy; float a=-sign(p.z)*_fin.y*(.16+.22*sin(mo.w)); mat2 m=mat2(cos(a),sin(a),-sin(a),cos(a)); p.xz=m*v.xz+_piv.xy; n.xz=m*n.xz; }
   float ech=max(0.,le-.18), pe=f*(gr*sin(ph)-am*k*cos(ph));
+  #ifndef RAIE
+    if(_fin.x>.5&&_fin.x<3.5){ float q=uv.y*uv.y; p.z+=taille*q*(_fin.x>2.5?.050*f*sin(ph-.9):.012*sin(mo.w*.8+uv.x*5.)); }   // le bout des nageoires suit avec un temps de retard
+  #endif
   p.z+=taille*f*am*sin(ph); n.x+=n.z*pe;
   #ifdef RAIE
+    { float e=smoothstep(.50,.62,le); p.y*=1.+.45*e; }                                   // la queue garde une épaisseur visible
     float en2=abs(p.y)/taille, c=mo.x-7.*le-3.*en2;
     p.z+=taille*.5*en2*en2*sin(c); n.y-=sign(p.y)*n.z*.5*en2*(2.*sin(c)-3.*en2*cos(c)); n.x-=n.z*3.5*en2*en2*cos(c);
     p=vec3(p.x,-p.z,p.y); n=vec3(n.x,-n.z,n.y);
@@ -168,62 +178,103 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*m;
 }`;
 const PEAU = GLSL_EAU + VOILE + `
-uniform sampler2D peau; uniform float halo,presence,vif; uniform vec2 pix; uniform vec3 robe; centroid varying vec3 vN,vP,vL; centroid varying vec2 vU; varying float vF,vT;
+uniform sampler2D peau; uniform float halo,presence,vif,argent; uniform vec2 pix; uniform vec3 robe,nagH,nagB,iris; centroid varying vec3 vN,vP,vL; centroid varying vec2 vU; varying float vF,vT; varying vec3 vR;
+float al(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); }
+// ce que le poisson voit autour de lui : la surface claire en haut, l'eau bleue de côté, le sable en bas. Un flanc argenté est un miroir de tout ça.
+vec3 autour(vec3 R, float c){
+  vec3 cote=couleurEau(vec3(vP.x,clamp(vP.y+R.y*2.5,0.,4.2),vP.z))*2.7+vec3(.022,.034,.034);
+  vec3 haut=vec3(.36,.66,.72)*(.55+.45*c), bas=vec3(.150,.165,.150);
+  return R.y>0.?mix(cote,haut,smoothstep(.12,.85,R.y)):mix(cote,bas,smoothstep(.05,.75,-R.y));
+}
 void main(){
-  vec4 t=texture2D(peau,vU); if(t.a<.12||presence<.02) discard;
-  #ifdef BANC
-    t.a=clamp((t.a-.42)/max(fwidth(t.a),.0001)+.5,0.,1.); if(t.a<.02) discard;   // bords lissés
-  #endif
-  vec3 a=pow(t.rgb,vec3(2.2)); a=max(vec3(0.),mix(vec3(dot(a,vec3(.33))),a,vif)); a=pow(a,vec3(1.22))*1.06*vT*robe;
-  vec3 V=normalize(cameraPosition-vP), N=normalize(vN); float nv=dot(N,V); if(nv<0.) N=vF>.5?-N:normalize(N-V*nv*1.02);   // au bord de la silhouette, on redresse la normale au lieu de la retourner : plus de liseré
-  // relief des écailles tiré de la photo de peau
-  float l0=dot(t.rgb,vec3(.33)), lx=dot(texture2D(peau,vU+vec2(pix.x,0.)).rgb,vec3(.33)), ly=dot(texture2D(peau,vU+vec2(0.,pix.y)).rgb,vec3(.33));
-  vec3 px=dFdx(vP),py=dFdy(vP); vec2 ux=dFdx(vU),uy=dFdy(vU); vec3 Tn=normalize(px*uy.y-py*ux.y+1e-7), Bn=normalize(py*ux.x-px*uy.x+1e-7);
-  float pres=smoothstep(8.,3.,distance(cameraPosition,vP));
-  N=normalize(N-(Tn*(lx-l0)+Bn*(ly-l0))*1.5*pres*(1.-vF));
-  float ndl=dot(N,soleil), c=mix(1.,min(caustique(vP,2.6),2.2),.12+.46*smoothstep(-.1,.8,N.y));   // vif sur le dos, doux sur les flancs
-  float sol=max(0.,ndl*.86+.14);
-  vec3 ciel=vec3(.30,.45,.48), fond=vec3(.135,.180,.200);          // la lumière rebondit sur le sable : le ventre n'est jamais noir
-  vec3 lum=mix(fond,ciel,N.y*.5+.5)*.62+vec3(.92,1.,.93)*sol*(.20+c*.86)*1.25;
-  #ifdef BANC
-    lum*=.80;
+  if(presence<.02) discard;
+  vec3 V=normalize(cameraPosition-vP), N=normalize(vN); float g=grain(gl_FragCoord.xy), alpha=1., dl=distance(vP,cameraPosition), nv=dot(N,V);
+  vec3 col; float ciel=0.;
+  #ifdef RAIE
+  bool nag=false, oeil=false;
   #else
-  if(vF>.5) lum+=vec3(.5,.6,.55)*(.25+.5*c)*.5;
+  bool nag=vR.x>.5&&vR.x<5.5, oeil=vR.x>5.5;
   #endif
-          // nageoires translucides
-  vec3 col=a*lum*.80*mix(1.,.70,smoothstep(.25,.95,N.y)*(1.-vF))*mix(vec3(1.),vec3(.66,.74,.80),smoothstep(.15,-.8,N.y)*(1.-vF));          // dos plus sombre, comme chez un vrai poisson
-  // flancs argentés : reflet large de la surface + éclat serré
-  vec3 H=normalize(soleil+V); float nh=max(0.,dot(N,H)), fr=pow(1.-max(.22,dot(N,V)),4.);
-  float arg=smoothstep(.10,.5,l0)*(1.-vF);
-  vec3 R=reflect(-V,N); float haut=smoothstep(-.1,.9,R.y);
-  float br=.44;
-  #ifdef BANC
-    br=.26;                                                // de près comme de loin, la couleur du banc doit rester lisible
-  #endif
-  col+=br*vec3(.55,.85,.84)*(haut*(.025+.17*arg)+fr*.12)*(.45+.55*c);
-  col+=br*vec3(.95,1.,.95)*(pow(nh,46.)*.55+pow(nh,9.)*.07)*c*(.35+arg);
-  col*=mix(1.,.84,smoothstep(.2,-.85,N.y));
-  float dl=distance(vP,cameraPosition); col*=mix(vec3(1.),vec3(.46,.84,.98),smoothstep(3.8,8.5,dl));
+  float c0=min(caustique(vP,1.9),2.6);
+  if(nag){                                                 // --- nageoire : des rayons, une membrane que la lumière traverse
+    if(nv<0.) N=-N;
+    float r=vU.y, n=abs(vR.z), epi=step(vR.z,-.5), k=vU.x*n+.5, fk=max(fwidth(k),.0001), d=abs(fract(k)-.5), ray=1.-smoothstep(.10,.10+max(fk,.12),d);
+    float k2=vU.x*n*2.+.5, f2=max(fwidth(k2),.0001), d2=abs(fract(k2)-.5), ra2=1.-smoothstep(.14,.14+max(f2,.12),d2);
+    ray=mix(ray,ra2,(1.-epi)*smoothstep(.40,.62,r)); ray=mix(ray,.42,smoothstep(.45,1.1,mix(fk,f2,step(.5,r)))); if(n<.5) ray=1.;
+    float bout=.95-.035*al(vec2(floor(k),vR.x))-epi*.22*(1.-ray)*step(.5,n);
+    float fr=max(fwidth(r),.0001); alpha=1.-smoothstep(bout-fr*1.2-.05,bout+fr*.6,r);
+    float bord=vR.x>2.5&&vR.x<3.5?0.:1.; alpha*=mix(1.,1.-smoothstep(.90,1.,vU.x),bord);
+    float fermete=mix(.99,vR.x>2.5&&vR.x<3.5?.90:.64,smoothstep(.15,.85,r)); alpha*=mix(fermete,.92,ray*(1.-.35*r));
+    vec3 t=vR.x<1.5||(vR.x>2.5&&vR.x<3.5)?nagH:nagB; if(vR.x>3.5&&vR.x<4.5) t=mix(nagH,nagB,.5);
+    float ld=bord*(1.-smoothstep(.02,.10,vU.x)); t*=mix(.72,1.12,ray)*(1.05-.35*r); t=mix(t,vec3(dot(t,vec3(.33)))*1.6+.05,ld*.5*step(.5,n));
+    float tr=pow(max(0.,dot(-V,soleil)*.5+.5),2.);
+    col=t*(mix(vec3(.15,.20,.22),vec3(.34,.50,.53),.5+.5*N.y)*.8+vec3(.92,1.,.93)*(.30+.35*c0)*(.55+.6*tr));
+    col+=vec3(.30,.50,.52)*pow(max(0.,dot(N,normalize(soleil+V))),18.)*.22*ray;
+  } else if(oeil){                                         // --- œil : pupille, iris métallique, cornée qui brille
+    if(nv<0.) N=normalize(N-V*nv*1.02);
+    float r=length(vU), a=atan(vU.y,vU.x); vec3 ir=iris*iris*.62*(.75+.25*al(vec2(floor(a*9.),1.)))*(.35+.9*smoothstep(.90,.60,r))*mix(1.25,.55,smoothstep(-.3,.6,vU.y));
+    vec3 e=mix(vec3(.004,.006,.009),ir,smoothstep(.54,.62,r)); e=mix(e,vec3(.010,.012,.014),smoothstep(.76,.92,r));
+    col=e*(vec3(.22,.32,.34)+vec3(.9,1.,.93)*max(0.,dot(N,soleil)*.6+.4)*.75);
+    vec3 R=reflect(-V,N); col+=autour(R,c0)*(.03+.22*pow(1.-max(0.,dot(N,V)),3.))+vec3(.9,1.,.97)*pow(max(0.,dot(N,normalize(soleil+V*1.1+vec3(0.,.3,0.)))),90.)*1.2;
+  } else {                                                 // --- corps
+    vec4 t=texture2D(peau,vU);
+    #ifdef RAIE
+      if(t.a<.35) discard; alpha=smoothstep(.35,.95,t.a); t.rgb=mix(vec3(.50,.43,.34),t.rgb,smoothstep(.55,1.,t.a));
+    #endif
+    if(nv<0.) N=normalize(N-V*nv*1.02);
+    vec3 a=pow(t.rgb,vec3(2.2)); a=max(vec3(0.),mix(vec3(dot(a,vec3(.33))),a,vif)); a=pow(a,vec3(1.12))*vT*robe;
+    #ifndef RAIE
+      a=mix(a,nagH*.95,.85*smoothstep(.925,.995,vU.x+.035*(al(vec2(floor(vU.y*40.),3.))-.5)));   // la peau se fond dans la nageoire de la queue
+    #endif
+    float l0=dot(t.rgb,vec3(.33)), lx=dot(texture2D(peau,vU+vec2(pix.x,0.)).rgb,vec3(.33)), ly=dot(texture2D(peau,vU+vec2(0.,pix.y)).rgb,vec3(.33));
+    vec3 px=dFdx(vP),py=dFdy(vP); vec2 ux=dFdx(vU),uy=dFdy(vU); vec3 Tn=normalize(px*uy.y-py*ux.y+1e-7), Bn=normalize(py*ux.x-px*uy.x+1e-7);
+    float pres=smoothstep(8.,3.,dl); N=normalize(N-(Tn*(lx-l0)+Bn*(ly-l0))*1.3*pres);
+    // écailles : chacune penche un peu à sa façon, d'où le scintillement quand le poisson tourne
+    #ifndef RAIE
+      vec2 q=vec2(vU.x*150.,vU.y*44.); q.x+=.5*mod(floor(q.y),2.); vec2 qf=fract(q)-.5; float rond=smoothstep(.30,.08,dot(qf,qf)); float net=1.-smoothstep(.35,1.1,max(fwidth(q.x),fwidth(q.y))); vec2 id=floor(q); float corpsE=smoothstep(.20,.26,vL.x);
+      vec3 Ne=normalize(N+(Tn*(al(id)-.5)+Bn*(al(id+7.3)-.5))*.30*net*corpsE*rond);
+    #else
+      vec3 Ne=N; float corpsE=0.;
+    #endif
+    float c=mix(1.,c0,.16+.74*smoothstep(-.1,.75,N.y)), sol=max(0.,dot(N,soleil)*.80+.20);
+    vec3 lum=mix(vec3(.105,.140,.150),vec3(.28,.43,.47),smoothstep(-1.,1.,N.y))*.72+vec3(.92,1.,.93)*sol*(.16+c*.80);
+    #ifdef RAIE
+      lum*=.96*mix(.85,1.,smoothstep(-.2,.7,N.y));
+    #endif
+    col=a*lum;
+    float cl=dot(a,vec3(.33)), mi=argent*smoothstep(.05,.42,cl)*mix(.55,1.,corpsE);
+    #ifdef BANC
+      mi*=.55+.55*al(vec2(vT*91.,2.)); a*=mix(vec3(1.),vec3(.34,.46,.52),smoothstep(.52,.86,vU.y)*.75);
+    #endif
+    vec3 R=reflect(-V,Ne); float F=pow(1.-max(0.,dot(N,V)),4.)*mix(.35,1.,corpsE);
+    vec3 ref=autour(R,c0); col=mix(col,ref*(.35+1.05*pow(cl,.6))*mix(vec3(1.),a/max(cl,.02),.45),mi*.72);
+    col+=ref*(.035+.20*F)*(.6+.4*argent);
+    vec3 H=normalize(soleil+V); float nh=max(0.,dot(Ne,H)); col+=vec3(.95,1.,.95)*(pow(nh,60.)*(.18+.75*mi)+pow(nh,10.)*.05)*(.4+.6*c0);
+    #ifdef BANC
+      col*=mix(1.,.84,smoothstep(.0,-.9,N.y)); col=mix(col,couleurEau(vP)*1.6,.10+.30*smoothstep(4.2,7.2,dl));   // petits poissons : pas de contour sombre, et un voile d'eau dès le milieu du bassin
+    #else
+      col*=mix(1.,.62,smoothstep(.0,-.9,N.y));             // le ventre reste dans son ombre
+    #endif
+  }
+  col*=mix(vec3(1.),vec3(.46,.84,.98),smoothstep(3.8,8.5,dl));
   col=dansEau(col,vP,cameraPosition); col=mix(col,couleurEau(vP),.34*smoothstep(3.8,8.5,dl));   // plus il est loin, plus l'eau le prend
-  float g=grain(gl_FragCoord.xy);
-  col+=voile(vP);
-  col+=vec3(.35,.75,.62)*halo*(fr*1.1+.05);
-  gl_FragColor=vec4(pellicule(col)+(g-.5)/160., smoothstep(.12,.62,t.a)*smoothstep(0.,1.,presence));
-  #ifdef BANC
-  gl_FragColor.a=t.a*smoothstep(0.,1.,presence);
-  #endif
+  col+=voile(vP); col+=vec3(.35,.75,.62)*halo*(pow(1.-max(0.,abs(dot(N,V))),3.)*1.1+.05);
+  gl_FragColor=vec4(pellicule(col)+(g-.5)/160.,alpha*smoothstep(0.,1.,presence));
+  if(gl_FragColor.a<.02) discard;
 }`;
-export function matierePoisson(texture, v, raie, banc, vif = 1.25, robe = [1, 1, 1]) {
+// allure : argent (0 mat, 1 miroir), couleurs des nageoires du dos et du ventre, iris
+export function matierePoisson(texture, v, raie, banc, vif = 1.25, robe = [1, 1, 1], allure = {}) {
+  const V = (a, d) => ({ value: new T.Vector3(...(a || d)) });
   texture.anisotropy = 8; texture.colorSpace = T.NoColorSpace; texture.needsUpdate = true;
   return new T.ShaderMaterial({
     defines: { ...(raie && { RAIE: 1 }), ...(banc && { BANC: 1 }) }, vertexShader: NAGE, fragmentShader: PEAU, side: T.DoubleSide, transparent: !banc, alphaToCoverage: !!banc, depthWrite: true,
-    uniforms: { ...commun, peau: { value: texture }, corps: { value: new T.Vector4(...v.bodyInfo) }, enveloppe: { value: new T.Vector3(...v.envelope) }, moteur: { value: new T.Vector4() }, halo: { value: 0 }, vif: { value: vif }, robe: { value: new T.Vector3(...robe) }, presence: { value: 1 }, pix: { value: new T.Vector2(1.5 / 1024, 1.5 / 640) } },
+    uniforms: { ...commun, peau: { value: texture }, corps: { value: new T.Vector4(...v.bodyInfo) }, enveloppe: { value: new T.Vector3(...v.envelope) }, moteur: { value: new T.Vector4() }, halo: { value: 0 }, vif: { value: vif }, robe: V(robe), argent: { value: allure.argent || 0 }, nagH: V(allure.h, [.2, .22, .22]), nagB: V(allure.b || allure.h, [.3, .32, .32]), iris: V(allure.iris, [.55, .48, .30]), presence: { value: 1 }, pix: { value: raie ? new T.Vector2(1.5 / 1024, 1.5 / 640) : new T.Vector2(1.5 / 1024, 1.5 / 320) } },
   });
 }
 
 // --- Plantes : la lumière traverse la lame ; nervure, taches et bord clair. Aucun reflet.
 export const matiereAlgue = (bas, haut, genre) => new T.ShaderMaterial({
-  side: T.DoubleSide, defines: { GENRE: genre }, uniforms: { ...commun, bas: { value: bas }, haut: { value: haut } },
+  side: T.DoubleSide, alphaToCoverage: true, defines: { GENRE: genre }, uniforms: { ...commun, bas: { value: bas }, haut: { value: haut } },
   vertexShader: `uniform float temps; attribute vec2 _flex; varying vec3 vN,vP; varying vec2 vU; varying float vH,vT,vS;
     void main(){ vS=step(modelMatrix[3].y,.3); vec3 p=position; float s=_flex.x, b=s*s; vec4 o=modelMatrix*vec4(0.,0.,0.,1.); float d=o.x*2.1+o.z*1.3, e=_flex.y*2.4;
       p.xz+=vec2(sin(.50*temps-2.4*s+d+e*.5)+.6*sin(.23*temps-1.2*s+d*2.)+.6,.7*cos(.38*temps-2.0*s+d+e))*.15*b; p.y-=.05*b;
@@ -236,18 +287,22 @@ export const matiereAlgue = (bas, haut, genre) => new T.ShaderMaterial({
       float u=abs(vU.x), t1=br(vec2(vU.x*2.5+vT*40.,vH*16.)), t2=br(vec2(vU.x*9.+vT*90.,vH*60.));
       vec3 a=mix(bas,haut,smoothstep(.0,.85,vH))*(.70+.5*vT)*(.72+.38*t1+.22*t2);
       #if GENRE==0
-        a*=mix(.62,1.,smoothstep(.03,.17,u)); a=mix(a,a*vec3(1.35,1.4,1.3),smoothstep(.72,1.,u)); a*=1.-.35*smoothstep(.70,.80,t1)*smoothstep(.3,.7,vH);
+        a*=mix(.62,1.,smoothstep(.03,.17,u)); a=mix(a,a*vec3(1.10,1.12,1.08),smoothstep(.72,1.,u)); a*=1.-.35*smoothstep(.70,.80,t1)*smoothstep(.3,.7,vH);
       #elif GENRE==1
         a=mix(mix(a*.35,vec3(.26,.19,.09),vS),a,smoothstep(.0,.13,vH));
         a=mix(a,a*vec3(1.5,1.1,.7),smoothstep(.75,1.,vU.y)*.6);
       #else
-        a*=.86+.28*sin(vU.x*13.+vH*20.)*t1; a=mix(a,a*1.45,smoothstep(.65,1.,u));
+        a*=.86+.28*sin(vU.x*13.+vH*20.)*t1; a=mix(a,a*1.14,smoothstep(.65,1.,u));
       #endif
       float dessus=abs(N.y), face=abs(dot(N,V)), contre=pow(clamp(dot(-V,normalize(soleil+vec3(0.,0.,-.9)))*.5+.5,0.,1.),2.);
       float pied=smoothstep(GENRE==1?-.35:-.02,.42,vH);                                  // la touffe se fait de l'ombre à elle-même
-      vec3 col=a*(vec3(.24,.36,.36)*(.55+.45*pied)+vec3(.92,1.,.86)*(.24+.34*dessus)*c*pied*1.2)+a*a*vec3(5.2,4.6,3.2)*contre*(.35+.65*face)*c*pied*.55;
+      vec3 col=a*(vec3(.24,.36,.36)*(.55+.45*pied)+vec3(.92,1.,.86)*(.24+.34*dessus)*c*pied*1.2)+a*a*vec3(5.2,4.6,3.2)*contre*(.35+.65*face)*(.35+.9*c)*pied*(1.05-.5*smoothstep(.2,.0,u)); col*=.80+.42*br(vec2(vT*31.+vP.x*2.,vH*5.));
       col=dansEau(col,vP,cameraPosition); float g=grain(gl_FragCoord.xy); col+=voile(vP);
-      gl_FragColor=vec4(pellicule(col)+(g-.5)/160.,1.); }`,
+      float bo=1.;
+      #if GENRE!=1
+        bo=clamp((1.-u)/max(fwidth(u)*1.5,.001),0.,1.);
+      #endif
+      gl_FragColor=vec4(pellicule(col)+(g-.5)/160.,bo); }`,
 });
 
 // --- Anémones et étoiles de mer : du décor vivant, jamais compté comme un groupe.
@@ -257,19 +312,25 @@ export const matiereVivant = anemone => new T.ShaderMaterial({
     #ifdef ANEMONE
     attribute vec2 _flex;
     #endif
-    centroid varying vec3 vN,vP,vA; centroid varying float vB,vO;
-    void main(){ vec3 p=position,n=normal; float lum=dot(color.rgb,vec3(.33)); vB=0.; vO=color.a;
+    centroid varying vec3 vN,vP,vA; centroid varying float vB,vO; varying vec3 vQ;
+    void main(){ vQ=position; vec3 p=position,n=normal; float lum=dot(color.rgb,vec3(.33)); vB=0.; vO=color.a;
       #ifdef ANEMONE
         float s=_flex.x,b=s*s; vec3 o=instanceMatrix[3].xyz; float d=o.x*3.1+o.z*2.3;
         p.xz+=(vec2(sin(temps*.62+d+position.x*1.3),cos(temps*.51+d*1.7+position.z*1.4))*.20+vec2(sin(temps*1.1+position.z*4.+position.x*3.),cos(temps*.95+position.x*4.))*.07)*b; p.y-=.05*b*(1.+sin(temps*.4+d));
-        vA=mix(teinte*.55,mix(teinte*.55,mix(teinte,vec3(1.,.14,.15),.30),s),step(.02,s))*(.55+.75*lum); vB=s;
+        vA=mix(mix(vec3(.075,.020,.060),teinte*.42,smoothstep(-.06,.26,position.y)),mix(teinte*.34,mix(teinte,vec3(1.,.16,.15),.42),s*s*(1.6-.6*s)),step(.02,s))*(.50+.80*lum); vB=s;
       #else
         float ra=length(p.xz); p.y-=courbe*ra*ra; n.xz+=n.y*2.*courbe*p.xz; p.y+=.03*sin(ra*9.+instanceMatrix[3].x*20.)*ra; vA=teinte*(.45+1.5*max(lum,.34));
       #endif
       vec4 m=instanceMatrix*vec4(p,1.); vP=m.xyz; vN=mat3(instanceMatrix)*n; gl_Position=projectionMatrix*viewMatrix*m; }`,
-  fragmentShader: GLSL_EAU + VOILE + `centroid varying vec3 vN,vP,vA; centroid varying float vB,vO;
+  fragmentShader: GLSL_EAU + VOILE + `centroid varying vec3 vN,vP,vA; centroid varying float vB,vO; varying vec3 vQ; float al(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); }
     void main(){ if(vO<.6) discard; vec3 V=normalize(cameraPosition-vP),N=normalize(vN); float nv=dot(N,V); if(nv<0.)N=normalize(N-V*nv*1.02); float c=min(caustique(vP,2.2),1.9),l=max(0.,dot(N,soleil)); c=mix(1.,c,.6);
-      vec3 col=vA*(mix(vec3(.10,.12,.13),vec3(.30,.42,.44),N.y*.5+.5)*.8+vec3(.95,1.,.93)*(l*.8+vB*.18)*(.22+.8*c));
+      vec3 a=vA;
+      #ifndef ANEMONE
+        vec2 q=vQ.xz*26.,i=floor(q),fq=fract(q)-.5; float gr=smoothstep(.34,.12,length(fq+(vec2(al(i),al(i+9.))-.5)*.4)); a*=.70+.30*al(i+3.)+.0; a=mix(a,a*1.5+vec3(.05,.03,.01),gr*.6); a*=mix(.72,1.12,smoothstep(1.,.15,length(vQ.xz)));   // granules et bras plus sombres au bout
+      #else
+        float tr=pow(max(0.,dot(-V,soleil)*.5+.5),1.5); a+=vA*vB*tr*.55;                                                                                      // la lumière traverse le bout des tentacules
+      #endif
+      vec3 col=a*(mix(vec3(.10,.12,.13),vec3(.30,.42,.44),N.y*.5+.5)*.8+vec3(.95,1.,.93)*(l*.8+vB*.18)*(.22+.8*c));
       float f=pow(1.-max(0.,dot(N,V)),3.); col+=vA*f*vB*.35+vec3(.5,.8,.75)*pow(max(0.,dot(N,normalize(soleil+V))),30.)*.05*c;
       col=dansEau(col,vP,cameraPosition); float g=grain(gl_FragCoord.xy); col+=voile(vP);
       gl_FragColor=vec4(pellicule(col)+(g-.5)/160.,1.); }`,
@@ -286,7 +347,7 @@ export function creerNeige(n = 420) {
       void main(){ vec3 b=vec3(9.,4.4,9.); vec3 q=position*b; q+=vec3(sin(temps*.11+al.x*40.)*.35+temps*.012,-temps*(.008+.014*al.y)+sin(temps*.23+al.y*30.)*.07,cos(temps*.09+al.x*20.)*.3);
         q=mod(q,b)+vec3(-4.5,0.,-5.4); vec4 w=viewMatrix*vec4(q,1.); float d=-w.z; float flou=abs(d-3.8)*.0022;
         float t=(.0028+.0062*al.x*al.x)+flou; gl_PointSize=clamp(t*haut*1.18/d,1.,26.); 
-        vA=(.10+.55*al.y)*min(1.,.00003/(t*t)+.05)*smoothstep(.5,1.4,d)*exp(-d*.24)*(.35+.9*caustique(q,2.)); gl_Position=projectionMatrix*w; }`,
+        vA=(.16+.65*al.y)*min(1.,.00003/(t*t)+.05)*smoothstep(.5,1.4,d)*exp(-d*.24)*(.35+.9*caustique(q,2.)); gl_Position=projectionMatrix*w; }`,
     fragmentShader: `varying float vA; void main(){ float r=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(.72,.93,.86,vA*smoothstep(1.,.25,r)); }` });
   const o = new T.Points(g, m); o.frustumCulled = false; o.renderOrder = 9; return o;
 }
