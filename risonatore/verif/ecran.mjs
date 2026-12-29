@@ -82,18 +82,22 @@ ${b("fichier", "Choisir des photos déjà prises", "txt", "v-photos")}</div>
     const { lignes, sosie } = d.attente[0], dit = L => `${pl(L.length, "ligne")} : ${L.map(l => `${V.SORTES.find(s => s[0] === l.k)?.[1] || "Billet"} ${l.q ?? "?"}`).join(", ")}`;
     return `<div class="note"><b>Ces deux feuilles se ressemblent</b><p>Déjà lue, ${dit(d.lignes.filter(l => l.f === sosie))}.</p><p>Nouvelle, ${dit(lignes)}.</p><div class="bt un">${b("v-sosie", "Même feuille : garder la nouvelle", "", "meme")}${b("v-sosie", "Même feuille : garder l’ancienne", "", "ancienne")}${b("v-sosie", "Deux feuilles différentes : garder les deux", "", "deux")}</div></div>`;
   }
+  // les possibles d'abord, quand les billets donnent un indice
+  const types = r => Object.entries(TYPES).sort(([x], [y]) => (r.cat.cles.includes(y)) - (r.cat.cles.includes(x))).map(([k, t]) => b("v-type", `<b>${t.nom}</b><span>1 gratuité par ${t.ratio} personnes, dès ${t.seuil}${t.autreSeuil ? ` ou ${t.autreSeuil}` : ""} payants${t.autreSeuil ? " (à confirmer)" : ""}</span>`, "opt", k, k === r.cat.type ? 'aria-current="true"' : "")).join("");
   function ecranDoc(d) {
     const r = voir(d), v = V.verdict(r), c = connu(d), G = n => r.points.filter(p => p.n === n), carte = p => { const doute = r.lecture.length && p.n === "faute"; return `<div class="pt ${doute ? "verif" : p.n}"><span>${doute ? "Peut-être une faute" : MOT[p.n]}</span><b>${esc(p.titre)}</b><p>${esc(p.texte)}</p></div>`; };
     app.haut(d.no ? `nº ${esc(d.no)}` : "Preuve sans numéro", `${c?.nom ? esc(c.nom) + " · " : ""}Visite : ${court(d.date)}`, b("v-pile", "‹ Preuves", "pil"));
     if (d.attente.length) { $("vue").innerHTML = app.avis() + etatFile() + `<h2 class="ask" role="status">Avant de continuer</h2>` + question(d); $("bas").innerHTML = ""; $("vue").scrollTop = 0; scrollTo(0, 0); return; }
     const M = [...new Set(d.lignes.map(l => l.musee))];
-    $("vue").innerHTML = app.avis() + etatFile() + `<h2 class="ask" role="status">${d.lignes.length ? V.titreVerdict(r, v) : "Ajoute les billets de la preuve"}</h2>`
+    // d'abord qui est ce groupe, ensuite seulement si les nombres vont avec : l'ordre demandé par Saheb
+    const qui = !d.lignes.length ? "" : r.cat.type ? `<div class="ctx un">${b("f", `<span>Catégorie du groupe, <u>changer</u></span><b>${r.cat.type ? TYPES[r.cat.type].nom : "À choisir"}</b><span>${esc(r.cat.dou)}</span>`, "", "v-type")}</div>`
+      : `<h2 class="ask">D’abord, quelle catégorie de groupe${NB}?</h2><p class="why">${esc(r.cat.dou).replace(/^./, x => x.toUpperCase())}</p>${types(r)}`;
+    $("vue").innerHTML = app.avis() + etatFile() + qui + `<h2 class="ask" role="status">${d.lignes.length ? V.titreVerdict(r, v) : "Ajoute les billets de la preuve"}</h2>`
       + (r.lecture.length ? `<div class="note"><b>Avant de conclure :</b><ul>${r.lecture.map(x => `<li>${esc(x)}</li>`).join("")}</ul>${r.complet ? "" : `<div class="bt un">${b("v-complet", "J’ai comparé : tout y est")}</div>`}</div>` : "")
       + (r.lecture.length && r.points.length ? '<p class="petit">Selon ce qui est lu pour l’instant :</p>' : "")
-      + ["faute", "verif", "oubli"].flatMap(G).map(carte).join("")
-      + (d.lignes.length ? `<div class="ctx un">${b("f", `<span>Catégorie du groupe, <u>changer</u></span><b>${r.cat.type ? TYPES[r.cat.type].nom : "À choisir"}</b><span>${esc(r.cat.dou)}</span>`, "", "v-type")}</div>` : "")
+      + ["faute", "verif", "oubli"].flatMap(G).filter(p => p.code !== "cat").map(carte).join("")
       + `<h2 class="cat"><span>Lu sur le papier</span><span>${d.feuilles.length > 1 ? pl(d.feuilles.length, "page") : ""}</span></h2>`
-      + M.map(m => { const X = d.lignes.filter(l => l.musee === m), h = [...new Set(X.map(l => l.m).filter(x => x !== null))].sort((p, q) => p - q); return `<p class="vm"><b>${m || "Musée à préciser"}</b>${h.length ? " · " + h.map(hm).join(", ") : ""}</p>` + X.map(l => { const f = V.doutesLigne(l); return b("f", `<span class="q">${l.q ?? "?"}</span><span><b>${V.SORTES.find(s => s[0] === l.k)?.[1] || "Billet pas reconnu"}</b>${[l.xtra ? "XTRA" : "", AGE.includes(l.k) ? { TP: "TP", camp: "Camp", "": "sans TP" }[l.tarif] : ""].filter(Boolean).join(" · ")}${f.length ? ` <span class="koi">${f.join(", ")}${f[0] === "à compléter" ? "" : " à vérifier"}</span>` : ""}</span><i aria-hidden="true">›</i>`, "l vl", `v-ligne|${l.id}`); }).join(""); }).join("")
+      + M.map(m => { const X = d.lignes.filter(l => l.musee === m), h = [...new Set(X.map(l => l.m).filter(x => x !== null))].sort((p, q) => p - q); return `<p class="vm"><b>${m || (X.every(l => l.k === "serv") ? "Services" : "Musée à préciser")}</b>${h.length ? " · " + h.map(hm).join(", ") : ""}</p>` + X.map(l => { const f = V.doutesLigne(l); return b("f", `<span class="q">${l.q ?? "?"}</span><span><b>${V.SORTES.find(s => s[0] === l.k)?.[1] || "Billet pas reconnu"}</b>${[l.xtra ? "XTRA" : "", AGE.includes(l.k) ? { TP: "TP", camp: "Camp", "": "sans TP" }[l.tarif] : ""].filter(Boolean).join(" · ")}${f.length ? ` <span class="koi">${f.join(", ")}${f[0] === "à compléter" ? "" : " à vérifier"}</span>` : ""}</span><i aria-hidden="true">›</i>`, "l vl", `v-ligne|${l.id}`); }).join(""); }).join("")
       + `<div class="duo">${b("v-ajout", "Ajouter un billet", "txt")}${b("fichier", "Ajouter une page", "txt", "v-cam")}</div>`
       + (G("info").length ? `<h2 class="cat"><span>${MOT.info}</span><span></span></h2>${G("info").map(carte).join("")}` : "")
       + b("v-retirer", "Retirer cette preuve de la pile", "txt plein");
@@ -103,7 +107,7 @@ ${b("fichier", "Choisir des photos déjà prises", "txt", "v-photos")}</div>
   /* ---- Feuilles ---- */
   const ligne = id => doc()?.lignes.find(l => l.id === +id);
   const feuilles = {
-    "v-type": () => { const d = doc(), r = voir(d); return app.titre("Catégorie du groupe") + `<p class="why">Elle change le nombre de gratuités et le tarif attendus.</p>` + Object.entries(TYPES).map(([k, t]) => b("v-type", `<b>${t.nom}</b><span>1 gratuité par ${t.ratio} personnes, dès ${t.seuil}${t.autreSeuil ? ` ou ${t.autreSeuil}` : ""} payants${t.autreSeuil ? " (à confirmer)" : ""}</span>`, "opt", k, k === r.cat.type ? 'aria-current="true"' : "")).join(""); },
+    "v-type": () => { const d = doc(), r = voir(d); return app.titre("Catégorie du groupe") + `<p class="why">Elle change le nombre de gratuités et le tarif attendus.</p>` + types(r); },
     "v-ligne": id => { const l = ligne(id); if (!l) return app.titre("Billet retiré"); const age = AGE.includes(l.k);
       return app.titre("Corriger ce billet") + `<div class="vf"><label>Quantité<input type="text" inputmode="numeric" maxlength="3" autocomplete="off" data-vq="${l.id}" value="${l.q ?? ""}" placeholder="?"></label>
 <label>Musée<select data-vs="musee|${l.id}"><option value="">Choisir</option>${MUSEES.map(m => `<option ${m === l.musee ? "selected" : ""}>${m}</option>`).join("")}</select></label>

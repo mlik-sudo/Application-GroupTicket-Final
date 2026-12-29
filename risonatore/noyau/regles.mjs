@@ -21,7 +21,7 @@ export const TYPES = {
   sc: { nom: "Scolaire", seuil: 15, ratio: 21, plus: "Professeurs gratuits : 1 par classe. École passée par un tour opérateur : choisis Tour opérateur." },
   to: { nom: "Tour opérateur", seuil: 15, ratio: 21, hote: ["Guides", "1 par autobus", "guide"] },
   cj: { nom: "Camp de jour", seuil: 15, ratio: 21 },
-  cv: { nom: "Camp de jour Ville", seuil: 10, autreSeuil: 15, ratio: 11, autreRatio: 12 } /* la 11e personne gratuite, selon Saheb ; à confirmer : 11 payants puis 1 gratuite (12 en tout), et le minimum, absent du document 2025 */,
+  cv: { nom: "Camp de jour Ville", seuil: 10, autreSeuil: 15, ratio: 11, autreRatio: 12, hote: ["Moniteurs", "à confirmer", "moniteur"] } /* la 11e personne gratuite, selon Saheb ; à confirmer : 11 payants puis 1 gratuite (12 en tout), et le minimum, absent du document 2025 ; moniteurs gratuits selon Saheb, absents du document */,
   bp: { nom: "Besoins particuliers", seuil: 10, ratio: 21 /* seuil : document 2025 ; la 21e personne gratuite : règle donnée par Saheb, pas écrite dans le document pour eux */, hote: ["Accompagnateurs", "1 par personne handicapée", "accompagnateur"] }
 };
 
@@ -41,6 +41,7 @@ export function calculer({ type, n, prof = 0, cl = 0, hote = 0, aut = 0, frais =
   if (gratuits && rangs.length > 1) doutes.push("Gratuités données d’abord aux adultes, puis aux aînés : ordre à confirmer.");
   if (tarif && payants < T.seuil) doutes.push(`Une fois la gratuité retirée, il reste ${payants} payants sur ${T.seuil} : à confirmer.`);
   if (type === "bp" && hote > base) doutes.push("Il y a plus d’accompagnateurs gratuits que de personnes : 1 seul par personne handicapée.");
+  if (type === "cv" && hote) doutes.push("Moniteurs : gratuits, et pas comptés pour la gratuité de groupe. À confirmer.");
   // Autochtones : toujours gratuits, hors du calcul en attendant la réponse de Saheb
   if (aut) doutes.push(`Autochtones : gratuits, et pas comptés pour les gratuités ni pour le minimum de ${T.seuil}. À confirmer.`);
   if (divise) doutes.push("Groupe divisé : gratuités et minimum comptés sur ceux qui entrent ici. À confirmer.");
