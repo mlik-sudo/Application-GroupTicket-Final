@@ -28,23 +28,24 @@ export function creerVerif(app) {
   const voir = d => V.verifier(d, connu(d));
 
   /* ---- Lire ---- */
-  function ajouter(p, cible) {
-    p.lignes.forEach(l => { l.id = ++no; });
-    // même réservation : c'est une autre page, ou la preuve d'un autre musée ; la même feuille reprise remplace la première
-    const cle = l => `${l.musee}|${l.k}|${l.m}|${l.q}`, d = cible && pile.includes(cible) ? cible : p.no && pile.find(x => x.no === p.no);
-    if (d) {
-      const deja = new Set(d.lignes.map(cle)), neuves = p.lignes.filter(l => !deja.has(cle(l)));
-      if (!neuves.length) app.dire("Cette page est déjà lue : rien n’a été ajouté.");
-      else { if (cible && p.no && d.no && p.no !== d.no) app.dire(`Attention : cette page porte un autre numéro de réservation (${p.no}).`); d.lignes.push(...neuves); d.montants.push(...p.montants); d.pages++; d.no ||= p.no; d.date ||= p.date; }
-      return d;
-    }
-    pile.push(p = { ...p, id: ++no, pages: 1, type: null }); return p;
+  /* Même réservation : une autre page, la preuve d'un autre musée, ou la même feuille reprise. Reprise : au moins la moitié des mêmes billets (musée, sorte, heure) ; elle remplace la première.
+     recentes : les pages du même PDF, qui ne sont jamais des reprises l'une de l'autre, sauf une copie exacte. */
+  function ajouter(p, cible, recentes) {
+    const cle = l => `${l.musee}|${l.k}|${l.xtra}|${l.m}`, f = { id: ++no, ...V.feuille(p), cles: p.lignes.map(cle), sig: JSON.stringify(p.lignes.map(l => [cle(l), l.q, l.total])) };
+    p.lignes.forEach(l => { l.id = ++no; l.f = f.id; }); recentes.add(f.id);
+    const d = cible && pile.includes(cible) ? cible : p.no && pile.find(x => x.no === p.no);
+    if (!d) { const n = { id: ++no, no: p.no, date: p.date, piste: p.piste, lignes: p.lignes, feuilles: [f], type: null }; pile.push(n); return n; }
+    if (d.feuilles.some(x => x.sig === f.sig)) { app.dire("Cette page est déjà lue : rien n’a changé."); return d; }
+    const reprise = d.feuilles.find(x => !recentes.has(x.id) && f.cles.filter(c => x.cles.includes(c)).length * 2 >= Math.min(x.cles.length, f.cles.length));
+    if (reprise) { d.lignes = d.lignes.flatMap(l => l.f === reprise.id ? [] : [l]); d.feuilles[d.feuilles.indexOf(reprise)] = f; app.dire("Même feuille reprise : la nouvelle lecture remplace la première, avec tes corrections."); }
+    else { d.feuilles.push(f); if (p.no && d.no && p.no !== d.no) app.dire(`Attention : cette page porte un autre numéro de réservation (${p.no}).`); }
+    d.lignes.push(...p.lignes); d.complet = d.fini = false; d.no ||= p.no; d.date ||= p.date; return d;
   }
   async function lire(fichiers) {
     const cible = doc(); app.avantLecture(); const seul = fichiers.length === 1 && !file.length;
     const F = fichiers.map(f => ({ no: ++no, f, nom: f.name })); file = [...file.filter(x => !x.rate), ...F]; if (!cible) ouvert = null; app.dessiner();
     for (const x of F) {
-      try { const P = await app.lecteur.lirePreuves(x.f); let d; for (const p of P) d = ajouter(p, cible); if (file.includes(x) && seul && P.length === 1 && !ouvert) ouvert = d.id; file = file.filter(y => y !== x); }
+      try { const P = await app.lecteur.lirePreuves(x.f); let d; const recentes = new Set(); for (const p of P) d = ajouter(p, cible, recentes); if (file.includes(x) && seul && P.length === 1 && !ouvert) ouvert = d.id; file = file.filter(y => y !== x); }
       catch (e) { x.f = null; if (e.code === "abandon") x.rate = "Lecture arrêtée. Reprends la photo."; else x.rate = e.message; }
       rafraichir();
     }
@@ -69,20 +70,20 @@ ${b("fichier", "Choisir des photos déjà prises", "txt", "v-photos")}</div>
     $("bas").innerHTML = "";
   }
   function ecranDoc(d) {
-    const r = voir(d), v = V.verdict(r), c = connu(d), G = n => r.points.filter(p => p.n === n), carte = p => `<div class="pt ${p.n}"><span>${MOT[p.n]}</span><b>${esc(p.titre)}</b><p>${esc(p.texte)}</p></div>`;
+    const r = voir(d), v = V.verdict(r), c = connu(d), G = n => r.points.filter(p => p.n === n), carte = p => { const doute = r.lecture.length && p.n === "faute"; return `<div class="pt ${doute ? "verif" : p.n}"><span>${doute ? "Peut-être une faute" : MOT[p.n]}</span><b>${esc(p.titre)}</b><p>${esc(p.texte)}</p></div>`; };
     app.haut(d.no ? `nº ${esc(d.no)}` : "Preuve sans numéro", `${c?.nom ? esc(c.nom) + " · " : ""}Visite : ${court(d.date)}`, b("v-pile", "‹ Preuves", "pil"));
     const M = [...new Set(d.lignes.map(l => l.musee))];
     $("vue").innerHTML = app.avis() + etatFile() + `<h2 class="ask" role="status">${d.lignes.length ? V.titreVerdict(r, v) : "Ajoute les billets de la preuve"}</h2>`
-      + (r.lecture.length ? `<div class="note"><b>Avant de conclure :</b><ul>${r.lecture.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "")
+      + (r.lecture.length ? `<div class="note"><b>Avant de conclure :</b><ul>${r.lecture.map(x => `<li>${esc(x)}</li>`).join("")}</ul>${r.somme === true ? "" : `<div class="bt un">${b("v-complet", "J’ai comparé : tout y est")}</div>`}</div>` : "")
       + (r.lecture.length && r.points.length ? '<p class="petit">Selon ce qui est lu pour l’instant :</p>' : "")
       + ["faute", "verif", "oubli"].flatMap(G).map(carte).join("")
       + (d.lignes.length ? `<div class="ctx un">${b("f", `<span>Catégorie du groupe, <u>changer</u></span><b>${r.cat.type ? TYPES[r.cat.type].nom : "À choisir"}</b><span>${esc(r.cat.dou)}</span>`, "", "v-type")}</div>` : "")
-      + `<h2 class="cat"><span>Lu sur le papier</span><span>${d.pages > 1 ? pl(d.pages, "page") : ""}</span></h2>`
-      + M.map(m => { const X = d.lignes.filter(l => l.musee === m), h = [...new Set(X.map(l => l.m).filter(x => x !== null))].sort((p, q) => p - q); return `<p class="vm"><b>${m || "Musée à préciser"}</b>${h.length ? " · " + h.map(hm).join(", ") : ""}</p>` + X.map(l => { const f = V.doutesLigne(l); return b("f", `<span class="q">${l.q ?? "?"}</span><span><b>${V.SORTES.find(s => s[0] === l.k)?.[1] || "Billet pas reconnu"}</b>${[l.xtra ? "XTRA" : "", AGE.includes(l.k) ? { TP: "TP", camp: "Camp", "": "sans TP" }[l.tarif] : ""].filter(Boolean).join(" · ")}${f.length ? ` <span class="koi">${f.join(", ")} à vérifier</span>` : ""}</span><i aria-hidden="true">›</i>`, "l vl", `v-ligne|${l.id}`); }).join(""); }).join("")
+      + `<h2 class="cat"><span>Lu sur le papier</span><span>${d.feuilles.length > 1 ? pl(d.feuilles.length, "page") : ""}</span></h2>`
+      + M.map(m => { const X = d.lignes.filter(l => l.musee === m), h = [...new Set(X.map(l => l.m).filter(x => x !== null))].sort((p, q) => p - q); return `<p class="vm"><b>${m || "Musée à préciser"}</b>${h.length ? " · " + h.map(hm).join(", ") : ""}</p>` + X.map(l => { const f = V.doutesLigne(l); return b("f", `<span class="q">${l.q ?? "?"}</span><span><b>${V.SORTES.find(s => s[0] === l.k)?.[1] || "Billet pas reconnu"}</b>${[l.xtra ? "XTRA" : "", AGE.includes(l.k) ? { TP: "TP", camp: "Camp", "": "sans TP" }[l.tarif] : ""].filter(Boolean).join(" · ")}${f.length ? ` <span class="koi">${f.join(", ")}${f[0] === "à compléter" ? "" : " à vérifier"}</span>` : ""}</span><i aria-hidden="true">›</i>`, "l vl", `v-ligne|${l.id}`); }).join(""); }).join("")
       + `<div class="duo">${b("v-ajout", "Ajouter un billet", "txt")}${b("fichier", "Ajouter une page", "txt", "v-cam")}</div>`
       + (G("info").length ? `<h2 class="cat"><span>${MOT.info}</span><span></span></h2>${G("info").map(carte).join("")}` : "")
       + b("v-retirer", "Retirer cette preuve de la pile", "txt plein");
-    $("bas").innerHTML = `<div class="pied">${b("v-suivante", "C’est vérifié, preuve suivante", "go", "", d.lignes.length && !file.some(x => !x.rate) ? "" : "disabled")}</div>`;
+    $("bas").innerHTML = `<div class="pied">${b("v-suivante", r.lecture.length ? "Laisser de côté, preuve suivante" : "C’est vérifié, preuve suivante", "go", "", d.lignes.length && !file.some(x => !x.rate) ? "" : "disabled")}</div>`;
   }
 
   /* ---- Feuilles ---- */
@@ -110,12 +111,13 @@ ${age ? `<label class="l2">Tarif<select data-vs="tarif|${l.id}">${V.TARIFS.map((
     "v-ouvrir": id => { ouvert = +id; app.dire(""); app.dessiner(); }, "v-pile": () => { const d = doc(); propre(d); if (!d.lignes.length) pile = pile.filter(x => x !== d); ouvert = null; app.dire(""); app.dessiner(); },
     "v-oublier": n => { file = file.filter(x => x.no !== +n); app.dessiner(); },
     "v-retirer": () => { pile = pile.filter(x => x.id !== ouvert); ouvert = null; app.dessiner(); }, "v-vider": () => { pile = []; file = file.filter(x => !x.rate); app.fermer(); app.dessiner(); },
-    "v-suivante": () => { const d = doc(); propre(d); L = V.noter(L, d, voir(d), app.jour()); app.dire(V.garder(localStorage, L) ? "" : "Le téléphone refuse d’enregistrer le compte des fautes."); d.fini = true; ouvert = pile.find(x => !x.fini)?.id ?? null; app.dessiner(); },
-    "v-main": () => { const d = { id: ++no, no: "", date: null, piste: null, lignes: [], montants: [], pages: 1, type: null, main: true }; pile.push(d); ouvert = d.id; actions["v-ajout"](); },
+    "v-suivante": () => { const d = doc(); propre(d); const r = voir(d); app.dire(""); if (!r.lecture.length) { L = V.noter(L, d, r, app.jour()); if (!V.garder(localStorage, L)) app.dire("Le téléphone refuse d’enregistrer le compte des fautes."); } /* une lecture douteuse ne compte pas */ d.fini = true; ouvert = pile.find(x => !x.fini)?.id ?? null; app.dessiner(); },
+    "v-main": () => { const d = { id: ++no, no: "", date: null, piste: null, lignes: [], feuilles: [], type: null }; app.dire(""); pile.push(d); ouvert = d.id; actions["v-ajout"](); },
     "v-ajout": () => { const l = neuve(doc()); app.dessiner(); app.ouvrir("v-ligne", l.id); },
+    "v-complet": () => { doc().complet = true; app.dessiner(); },
     "v-type": k => { doc().type = k; app.fermer(); app.dessiner(); },
     "v-xtra": id => { const l = ligne(id); l.xtra = !l.xtra; touche(l); }, "v-frais": id => { const l = ligne(id); l.frais = !(l.frais || l.prix > 0); if (!l.frais) l.prix = 0; touche(l); },
-    "v-enlever": id => { const d = doc(); d.lignes = d.lignes.filter(l => l.id !== +id); d.main = true; app.fermer(); app.dessiner(); },
+    "v-enlever": id => { const d = doc(); d.lignes = d.lignes.filter(l => l.id !== +id); app.fermer(); app.dessiner(); },
     "v-juste": id => { ligne(id).vu = true; app.fermer(); app.dessiner(); },
     "v-oubli": () => { L = []; V.garder(localStorage, L); app.fermer(); app.dessiner(); }
   };

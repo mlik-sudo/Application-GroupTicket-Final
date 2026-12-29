@@ -27,7 +27,7 @@ export function lireLibelle(texte) {
   else if (gratuite) k = a("groupe") ? "groupe" : /ensei/.test(s) || a("enseignant") ? "prof" : /guide/.test(s) ? "guide" : /autre/.test(s) ? "autre" : null;
   else if (a("famille")) k = "fam"; else if (/0a?4ans/.test(s) || /0-4/.test(brut)) k = "bb"; else if (a("adulte")) k = "ad"; else if (/a[il1]ne/.test(s)) k = "ai"; else if (a("etudiant")) k = "et"; else if (a("enfant")) k = "en";
   else if (/salle|diner|lunch|service/.test(s)) k = "serv";
-  return { musee: musee ? MUSEES[musee[1]] : null, k, xtra: contient(s, "xtra"), tarif: /camp/.test(s) ? "camp" : /TP(?![VS])/.test(brut) ? "TP" : "", date: q ? `${q[3]}-${q[1]}-${q[2]}` : null, m: q ? +q[4] * 60 + +q[5] : null };
+  return { musee: musee ? MUSEES[musee[1]] : null, k, xtra: contient(s, "xtra"), tarif: /camp/.test(s) ? "camp" : /TP(?![VS])|[IF1l]P[.,]?(?:BU|AG)/.test(brut) ? "TP" : "", date: q ? `${q[3]}-${q[1]}-${q[2]}` : null, m: q ? +q[4] * 60 + +q[5] : null };
 }
 
 const euros = x => Math.round(x * 100);
@@ -42,11 +42,15 @@ export function doutesLigne(l) {
   if (AGE.includes(l.k) && l.k !== "bb" && l.prix === 0) d.push("sorte de billet");
   return d;
 }
-// Le total du papier retrouve-t-il la somme des lignes ? null : total pas lu
+/* Le total du papier retrouve-t-il la somme des lignes ? Calculé sur la lecture d'origine (doc.feuilles) : corriger une ligne à l'écran ne prouve pas qu'il n'en manque pas une autre.
+   Une feuille se suffit (une preuve par musée), ou se lit avec les suivantes (une preuve de plusieurs pages). null : total pas lu.
+   doc.complet : la personne a comparé avec le papier et dit que tout y est. */
+export const feuille = p => ({ lu: p.lignes.some(l => l.total === null) ? null : euros(p.lignes.reduce((x, l) => x + l.total, 0)), montants: p.montants.map(m => Math.abs(euros(m))) });
 export function sommeJuste(doc) {
-  if (doc.main || doc.lignes.some(l => l.vu)) return true; // corrigé ou saisi à la main : le papier ne sert plus de preuve
-  if (doc.lignes.some(l => l.total === null)) return null;
-  const s = euros(doc.lignes.reduce((x, l) => x + l.total, 0)); return doc.montants.length ? doc.montants.some(m => Math.abs(euros(m)) === s) : null;
+  if (doc.complet || !doc.feuilles?.length) return true;
+  let s = 0, M = [];
+  for (const f of doc.feuilles) { if (f.lu === null) return M.length || f.montants.length ? false : null; s += f.lu; M.push(...f.montants); if (M.includes(s)) { s = 0; M = []; } }
+  return s === 0 && !M.length ? true : M.length ? false : null;
 }
 
 /* La catégorie : celle de la calculatrice, sinon le nom du groupe, sinon les billets. cles : les possibles quand on ne sait pas. */
@@ -90,8 +94,8 @@ export function verifier(doc, connu = null) {
   const flous = doc.lignes.filter(l => doutesLigne(l).length);
   if (flous.length) lecture.push(`${pl(flous.length, "ligne")} à relire avec le papier.`);
   const juste = sommeJuste(doc);
-  if (juste === false) lecture.push("Les lignes lues ne donnent pas le total du papier : il en manque peut-être une, ou une page.");
-  if (juste === null && !flous.length && doc.lignes.length) lecture.push("Le total du papier n’a pas été trouvé. S’il y a une autre page, ajoute-la.");
+  if (juste === false) lecture.push("Les lignes lues ne donnent pas le total du papier : il en manque peut-être une, ou une page."); // l'écran propose « Tout y est »
+  if (juste === null && doc.lignes.length) lecture.push("Le total du papier n’a pas été trouvé. S’il y a une autre page, ajoute-la.");
   if (V.some(v => v.libres.fam)) lecture.push("Billet famille : l’app ne sait pas combien de personnes il compte.");
   const plusieurs = V.length > 1;
 
@@ -107,8 +111,8 @@ export function verifier(doc, connu = null) {
       if (!justes.includes(v.G) && !possibles.has(v.G)) {
         const n = Object.keys(v.heures).length > 1 && parHeure === v.G ? "Le groupe est passé en plusieurs heures, et le compte est bon si on calcule chaque partie à part. Règle à confirmer." : aut && cat.cles.some(k => compter(k, base + aut, v.P + aut).has(v.G)) ? "Le compte est bon seulement si on ajoute les autochtones au groupe. Règle à confirmer." : "";
         if (n) dire("verif", "gratuite", titre, `${compte} ${n}`);
-        else { const p = [...possibles].sort((a, b) => a - b), veut = p.length > 1 ? p.join(" ou ") : `${p[0]}`;
-          dire("faute", "gratuite", `${titre}, ${veut} attendue${p.at(-1) > 1 ? "s" : ""}`, `${compte} ${v.G > p.at(-1) ? `Il y a ${pl(v.G - p.at(-1), "gratuité")} de trop.` : `Il manque ${pl(p[0] - v.G, "gratuité")}.`}${T ? ` ${T.nom} : 1 gratuité par ${T.ratio} personnes${T.autreRatio ? ` (ou ${T.autreRatio}, à confirmer)` : ""}, dès ${T.seuil}${T.autreSeuil ? ` ou ${T.autreSeuil}` : ""} payants.` : ""}`); }
+        else { const p = [...possibles].sort((a, b) => a - b), veut = p.length > 1 ? `${p.slice(0, -1).join(", ")} ou ${p.at(-1)}` : `${p[0]}`;
+          dire("faute", "gratuite", `${titre}, ${veut} attendue${p.at(-1) > 1 ? "s" : ""}`, `${compte} ${v.G > p.at(-1) ? `Il y a ${pl(v.G - p.at(-1), "gratuité")} de trop.` : `Il manque ${p.length > 1 ? "au moins " : ""}${pl(p[0] - v.G, "gratuité")}.`}${!v.G && doc.feuilles?.length ? " Regarde sur le papier qu’il n’y a vraiment aucune ligne « Gratuité Groupe »." : ""}${T ? ` ${T.nom} : 1 gratuité par ${T.ratio} personnes${T.autreRatio ? ` (ou ${T.autreRatio}, à confirmer)` : ""}, dès ${T.seuil}${T.autreSeuil ? ` ou ${T.autreSeuil}` : ""} payants.` : ""}`); }
       } else if (!cat.type) dire("verif", "gratuite", titre, `${compte} C’est juste pour : ${dit(cat.cles.filter(k => compter(k, base, v.P).has(v.G)).map(k => TYPES[k].nom))}. Choisis la catégorie du groupe pour savoir.`);
       else if (possibles.size > 1) dire("verif", "gratuite", titre, `${compte} Selon la règle, ce serait ${[...possibles].sort((a, b) => a - b).join(" ou ")} : la règle « ${T.nom} » reste à confirmer.`);
     }
@@ -159,7 +163,7 @@ export function verifier(doc, connu = null) {
       if (!v.xtra && !av.length) dire("info", "xtra", "Un autre musée avant, le même jour ?", "Cette preuve n’en montre qu’un. Si oui, les billets devaient être en XTRA."); }
   }
   const rang = ["faute", "verif", "oubli", "info"]; points.sort((a, b) => rang.indexOf(a.n) - rang.indexOf(b.n));
-  return { points, lecture, cat, visites: V };
+  return { points, lecture, cat, visites: V, somme: juste };
 }
 // Ce que la calculatrice avait trouvé, si le groupe y est vraiment passé
 function calcule(r) { if (!r?.type || !Object.values(r.n).some(Boolean)) return null; const c = calculer(r); return c.classesConnues ? c : null; }
