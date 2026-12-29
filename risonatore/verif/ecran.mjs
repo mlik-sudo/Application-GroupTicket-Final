@@ -28,18 +28,26 @@ export function creerVerif(app) {
   const voir = d => V.verifier(d, connu(d));
 
   /* ---- Lire ---- */
-  /* Même réservation : une autre page, la preuve d'un autre musée, ou la même feuille reprise. Reprise : au moins la moitié des mêmes billets (musée, sorte, heure) ; elle remplace la première.
-     recentes : les pages du même PDF, qui ne sont jamais des reprises l'une de l'autre, sauf une copie exacte. */
+  /* Même réservation : une autre page, la preuve d'un autre musée, ou la même feuille reprise. Une copie exacte est ignorée.
+     Au moins la moitié des mêmes billets (musée, sorte, heure) : l'app ne devine pas, elle pose la question (d.attente).
+     recentes : les pages du même PDF ne sont jamais des reprises l'une de l'autre. */
   function ajouter(p, cible, recentes) {
     const cle = l => `${l.musee}|${l.k}|${l.xtra}|${l.m}`, f = { id: ++no, ...V.feuille(p), cles: p.lignes.map(cle), sig: JSON.stringify(p.lignes.map(l => [cle(l), l.q, l.total])) };
     p.lignes.forEach(l => { l.id = ++no; l.f = f.id; }); recentes.add(f.id);
-    const d = cible && pile.includes(cible) ? cible : p.no && pile.find(x => x.no === p.no);
-    if (!d) { const n = { id: ++no, no: p.no, date: p.date, piste: p.piste, lignes: p.lignes, feuilles: [f], type: null }; pile.push(n); return n; }
-    if (d.feuilles.some(x => x.sig === f.sig)) { app.dire("Cette page est déjà lue : rien n’a changé."); return d; }
-    const reprise = d.feuilles.find(x => !recentes.has(x.id) && f.cles.filter(c => x.cles.includes(c)).length * 2 >= Math.min(x.cles.length, f.cles.length));
-    if (reprise) { d.lignes = d.lignes.flatMap(l => l.f === reprise.id ? [] : [l]); d.feuilles[d.feuilles.indexOf(reprise)] = f; app.dire("Même feuille reprise : la nouvelle lecture remplace la première, avec tes corrections."); }
-    else { d.feuilles.push(f); if (p.no && d.no && p.no !== d.no) app.dire(`Attention : cette page porte un autre numéro de réservation (${p.no}).`); }
-    d.lignes.push(...p.lignes); d.complet = d.fini = false; d.no ||= p.no; d.date ||= p.date; return d;
+    const ici = cible && pile.includes(cible) && !(p.no && cible.no && p.no !== cible.no) ? cible : null, d = ici || p.no && pile.find(x => x.no === p.no);
+    if (cible && !ici && p.no) app.dire(`Cette page porte un autre numéro (${p.no}) : elle est rangée à part, dans la pile.`);
+    if (!d) { const n = { id: ++no, no: p.no, date: p.date, piste: p.piste, lignes: p.lignes, feuilles: [f], attente: [], type: null }; pile.push(n); return n; }
+    if ([...d.feuilles, ...d.attente.map(x => x.f)].some(x => x.sig === f.sig)) { app.dire("Cette page est déjà lue : rien n’a changé."); return d; }
+    d.fini = false; const sosie = d.feuilles.find(x => !recentes.has(x.id) && f.cles.filter(c => x.cles.includes(c)).length * 2 >= Math.min(x.cles.length, f.cles.length));
+    if (sosie) d.attente.push({ f, lignes: p.lignes, sosie: sosie.id, date: p.date }); else joindre(d, f, p.lignes, p);
+    return d;
+  }
+  function joindre(d, f, lignes, p) { d.feuilles.push(f); d.lignes.push(...lignes); d.complet = false; d.no ||= p?.no || ""; d.date ||= p?.date ?? null; }
+  /* « meme » : la nouvelle lecture remplace l'ancienne, y compris les billets ajoutés à la main qu'elle contient maintenant */
+  function repondre(d, quoi) {
+    const { f, lignes, sosie } = d.attente.shift(); if (quoi === "ancienne") return;
+    if (quoi === "meme") { d.feuilles = d.feuilles.filter(x => x.id !== sosie); d.lignes = d.lignes.filter(l => l.f ? l.f !== sosie : !lignes.some(n => n.musee === l.musee && n.k === l.k)); d.attente.forEach(x => { if (x.sosie === sosie) x.sosie = f.id; }); }
+    joindre(d, f, lignes);
   }
   async function lire(fichiers) {
     const cible = doc(); app.avantLecture(); const seul = fichiers.length === 1 && !file.length;
@@ -69,12 +77,17 @@ ${b("fichier", "Choisir des photos déjà prises", "txt", "v-photos")}</div>
 <p class="petit">Tout se lit sur ton téléphone. La photo n’est pas gardée, ni le nom ou les coordonnées du client.</p>`;
     $("bas").innerHTML = "";
   }
+  function question(d) {
+    const { lignes, sosie } = d.attente[0], dit = L => `${pl(L.length, "ligne")} : ${L.map(l => `${V.SORTES.find(s => s[0] === l.k)?.[1] || "Billet"} ${l.q ?? "?"}`).join(", ")}`;
+    return `<div class="note"><b>Ces deux feuilles se ressemblent</b><p>Déjà lue, ${dit(d.lignes.filter(l => l.f === sosie))}.</p><p>Nouvelle, ${dit(lignes)}.</p><div class="bt un">${b("v-sosie", "Même feuille : garder la nouvelle", "", "meme")}${b("v-sosie", "Même feuille : garder l’ancienne", "", "ancienne")}${b("v-sosie", "Deux feuilles différentes : garder les deux", "", "deux")}</div></div>`;
+  }
   function ecranDoc(d) {
     const r = voir(d), v = V.verdict(r), c = connu(d), G = n => r.points.filter(p => p.n === n), carte = p => { const doute = r.lecture.length && p.n === "faute"; return `<div class="pt ${doute ? "verif" : p.n}"><span>${doute ? "Peut-être une faute" : MOT[p.n]}</span><b>${esc(p.titre)}</b><p>${esc(p.texte)}</p></div>`; };
     app.haut(d.no ? `nº ${esc(d.no)}` : "Preuve sans numéro", `${c?.nom ? esc(c.nom) + " · " : ""}Visite : ${court(d.date)}`, b("v-pile", "‹ Preuves", "pil"));
+    if (d.attente.length) { $("vue").innerHTML = app.avis() + etatFile() + `<h2 class="ask" role="status">Avant de continuer</h2>` + question(d); $("bas").innerHTML = ""; $("vue").scrollTop = 0; scrollTo(0, 0); return; }
     const M = [...new Set(d.lignes.map(l => l.musee))];
     $("vue").innerHTML = app.avis() + etatFile() + `<h2 class="ask" role="status">${d.lignes.length ? V.titreVerdict(r, v) : "Ajoute les billets de la preuve"}</h2>`
-      + (r.lecture.length ? `<div class="note"><b>Avant de conclure :</b><ul>${r.lecture.map(x => `<li>${esc(x)}</li>`).join("")}</ul>${r.somme === true ? "" : `<div class="bt un">${b("v-complet", "J’ai comparé : tout y est")}</div>`}</div>` : "")
+      + (r.lecture.length ? `<div class="note"><b>Avant de conclure :</b><ul>${r.lecture.map(x => `<li>${esc(x)}</li>`).join("")}</ul>${r.complet ? "" : `<div class="bt un">${b("v-complet", "J’ai comparé : tout y est")}</div>`}</div>` : "")
       + (r.lecture.length && r.points.length ? '<p class="petit">Selon ce qui est lu pour l’instant :</p>' : "")
       + ["faute", "verif", "oubli"].flatMap(G).map(carte).join("")
       + (d.lignes.length ? `<div class="ctx un">${b("f", `<span>Catégorie du groupe, <u>changer</u></span><b>${r.cat.type ? TYPES[r.cat.type].nom : "À choisir"}</b><span>${esc(r.cat.dou)}</span>`, "", "v-type")}</div>` : "")
@@ -105,15 +118,16 @@ ${age ? `<label class="l2">Tarif<select data-vs="tarif|${l.id}">${V.TARIFS.map((
   };
 
   /* ---- Gestes ---- */
-  const neuve = d => { const p = d.lignes.at(-1); const l = { id: ++no, musee: p?.musee ?? app.S().musee, k: null, xtra: p?.xtra || false, tarif: p?.tarif ?? "", date: p?.date ?? null, m: p?.m ?? null, q: null, prix: null, total: null, flou: false, vu: true }; d.lignes.push(l); return l; };
+  const neuve = d => { const p = d.lignes.at(-1), tarif = d.lignes.findLast(l => AGE.includes(l.k))?.tarif ?? ""; const l = { id: ++no, musee: p?.musee ?? app.S().musee, k: null, xtra: p?.xtra || false, tarif, date: p?.date ?? null, m: p?.m ?? null, q: null, prix: null, total: null, flou: false, vu: true }; d.lignes.push(l); return l; };
   const propre = d => { d.lignes = d.lignes.filter(l => l.k || l.q !== null); }, touche = l => { l.vu = true; app.dessinerFeuille(); };
   const actions = {
     "v-ouvrir": id => { ouvert = +id; app.dire(""); app.dessiner(); }, "v-pile": () => { const d = doc(); propre(d); if (!d.lignes.length) pile = pile.filter(x => x !== d); ouvert = null; app.dire(""); app.dessiner(); },
     "v-oublier": n => { file = file.filter(x => x.no !== +n); app.dessiner(); },
     "v-retirer": () => { pile = pile.filter(x => x.id !== ouvert); ouvert = null; app.dessiner(); }, "v-vider": () => { pile = []; file = file.filter(x => !x.rate); app.fermer(); app.dessiner(); },
     "v-suivante": () => { const d = doc(); propre(d); const r = voir(d); app.dire(""); if (!r.lecture.length) { L = V.noter(L, d, r, app.jour()); if (!V.garder(localStorage, L)) app.dire("Le téléphone refuse d’enregistrer le compte des fautes."); } /* une lecture douteuse ne compte pas */ d.fini = true; ouvert = pile.find(x => !x.fini)?.id ?? null; app.dessiner(); },
-    "v-main": () => { const d = { id: ++no, no: "", date: null, piste: null, lignes: [], feuilles: [], type: null }; app.dire(""); pile.push(d); ouvert = d.id; actions["v-ajout"](); },
+    "v-main": () => { const d = { id: ++no, no: "", date: null, piste: null, lignes: [], feuilles: [], attente: [], type: null }; app.dire(""); pile.push(d); ouvert = d.id; actions["v-ajout"](); },
     "v-ajout": () => { const l = neuve(doc()); app.dessiner(); app.ouvrir("v-ligne", l.id); },
+    "v-sosie": k => { repondre(doc(), k); app.dire(""); app.dessiner(); },
     "v-complet": () => { doc().complet = true; app.dessiner(); },
     "v-type": k => { doc().type = k; app.fermer(); app.dessiner(); },
     "v-xtra": id => { const l = ligne(id); l.xtra = !l.xtra; touche(l); }, "v-frais": id => { const l = ligne(id); l.frais = !(l.frais || l.prix > 0); if (!l.frais) l.prix = 0; touche(l); },

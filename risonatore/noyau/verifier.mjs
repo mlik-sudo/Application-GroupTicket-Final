@@ -45,7 +45,7 @@ export function doutesLigne(l) {
 /* Le total du papier retrouve-t-il la somme des lignes ? Calculé sur la lecture d'origine (doc.feuilles) : corriger une ligne à l'écran ne prouve pas qu'il n'en manque pas une autre.
    Une feuille se suffit (une preuve par musée), ou se lit avec les suivantes (une preuve de plusieurs pages). null : total pas lu.
    doc.complet : la personne a comparé avec le papier et dit que tout y est. */
-export const feuille = p => ({ lu: p.lignes.some(l => l.total === null) ? null : euros(p.lignes.reduce((x, l) => x + l.total, 0)), montants: p.montants.map(m => Math.abs(euros(m))) });
+export const feuille = p => ({ trou: !!p.trou, lu: p.lignes.some(l => l.total === null) ? null : euros(p.lignes.reduce((x, l) => x + l.total, 0)), montants: p.montants.map(m => Math.abs(euros(m))) });
 export function sommeJuste(doc) {
   if (doc.complet || !doc.feuilles?.length) return true;
   let s = 0, M = [];
@@ -96,6 +96,9 @@ export function verifier(doc, connu = null) {
   const juste = sommeJuste(doc);
   if (juste === false) lecture.push("Les lignes lues ne donnent pas le total du papier : il en manque peut-être une, ou une page."); // l'écran propose « Tout y est »
   if (juste === null && doc.lignes.length) lecture.push("Le total du papier n’a pas été trouvé. S’il y a une autre page, ajoute-la.");
+  const trou = !doc.complet && !!doc.feuilles?.some(f => f.trou);
+  if (trou) lecture.push("Il y a un vide dans le tableau : une ligne est peut-être cachée. Compte les lignes du papier.");
+  if (doc.attente?.length) lecture.push("Une feuille qui ressemble à une autre attend ta réponse.");
   if (V.some(v => v.libres.fam)) lecture.push("Billet famille : l’app ne sait pas combien de personnes il compte.");
   const plusieurs = V.length > 1;
 
@@ -163,7 +166,7 @@ export function verifier(doc, connu = null) {
       if (!v.xtra && !av.length) dire("info", "xtra", "Un autre musée avant, le même jour ?", "Cette preuve n’en montre qu’un. Si oui, les billets devaient être en XTRA."); }
   }
   const rang = ["faute", "verif", "oubli", "info"]; points.sort((a, b) => rang.indexOf(a.n) - rang.indexOf(b.n));
-  return { points, lecture, cat, visites: V, somme: juste };
+  return { points, lecture, cat, visites: V, somme: juste, complet: juste === true && !trou };
 }
 // Ce que la calculatrice avait trouvé, si le groupe y est vraiment passé
 function calcule(r) { if (!r?.type || !Object.values(r.n).some(Boolean)) return null; const c = calculer(r); return c.classesConnues ? c : null; }

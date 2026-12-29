@@ -35,13 +35,17 @@ export function lirePreuve(mots) {
   for (const o of gauche) { const l = G.at(-1); if (l && Math.abs(l.v - o.v) < 0.5 * h) l.m.push(o); else G.push({ v: o.v, m: [o] }); }
   for (const l of G) l.t = l.m.sort((x, y) => x.u - y.u).map(o => o.texte).join(" ");
   const blocs = [{ t: "", v: [] }]; for (const l of G) { const x = blocs.at(-1); x.t += " " + l.t; x.v.push(l.v); if (HEURE.test(x.t)) blocs.push({ t: "", v: [] }); }
-  const pleins = blocs.filter(x => HEURE.test(x.t));
+  const G0 = rangs.length, pleins = blocs.filter(x => HEURE.test(x.t));
   // autant de libellés que de rangées : ils vont ensemble dans l'ordre. Sinon, chacun à sa hauteur ; un libellé sans chiffres devient une ligne à compléter, jamais une ligne oubliée.
   if (pleins.length !== rangs.length) for (const x of pleins) { const r = rangs.find(r => !r.t && r.v > x.v[0] - 0.8 * h && r.v < x.v.at(-1) + 0.8 * h); if (r) r.t = x.t; else rangs.push({ v: x.v[0], t: x.t }); } else rangs.forEach((r, i) => { r.t = pleins[i].t; });
+  /* Un vide dans le tableau : une ligne est peut-être cachée (pli, doigt, reflet). Une gratuité à 0,00 cachée ne change pas le total, seul ce vide la trahit. */
+  const ecarts = pleins.slice(1).map((x, i) => x.v[0] - pleins[i].v.at(-1)), pas = Math.min(0.95 * h, [...ecarts, ...pleins.flatMap(x => x.v.slice(1).map((v, i) => v - x.v[i]))].sort((x, y) => x - y)[Math.floor((ecarts.length + pleins.reduce((n, x) => n + x.v.length - 1, 0)) / 2)] ?? h);
+  const fin = pleins.at(-1)?.v.at(-1), suivant = montants.find(m => m.v > fin + 0.3 * h)?.v, trou = pleins.length > 0 && (ecarts.some(e => e > 1.6 * pas) || pleins[0].v[0] - v0 > 1.7 * h || suivant - fin > 2 * h);
+  const decale = pleins.length !== G0;
   rangs.sort((x, y) => x.v - y.v);
   const lignes = rangs.map((r, i) => {
     const suite = rangs[i + 1]?.v ?? Math.min(bas, r.v + 3.2 * h), L = lireLibelle(r.t ?? G.filter(l => l.v > r.v - 0.7 * h && l.v < suite - 0.7 * h).map(l => l.t).join(" "));
-    const prix = r.prix ?? null, total = r.total ?? null; let qte = r.q ?? null, flou = qte !== null && r.min < 0.9;
+    const prix = r.prix ?? null, total = r.total ?? null; let qte = r.q ?? null, flou = qte !== null && (r.min < 0.9 || decale); // libellés et chiffres pas en même nombre : une quantité à 0,00 a pu glisser d'une ligne
     if (qte === null && prix > 0 && total !== null && Math.abs(total / prix - Math.round(total / prix)) < 1e-6) { qte = Math.round(total / prix); flou = false; }
     return { ...L, q: qte, prix, total, flou, ...(qte === null ? { ou: { cx: uq * c - r.v * s, cy: uq * s + r.v * c, w: 2.4 * h, h: 1.1 * h, a } } : {}) };
   });
@@ -52,7 +56,7 @@ export function lirePreuve(mots) {
   const D = haut.map(o => DATE.exec(o.texte)).find(Boolean), date = D ? `${D[3]}-${D[1]}-${D[2]}` : lignes.find(l => l.date)?.date ?? null, vd = haut.filter(o => DATE.test(o.texte)).at(-1)?.v ?? R0?.v ?? -Infinity;
   const nom = haut.filter(o => o.v > vd + 0.6 * h && !est(o, "client", 0) && !/@|\d{5}/.test(o.texte)).slice(0, 1)[0]?.texte, piste = nom ? deviner(nom) : null;
   const pris = new Set(rangs.filter(r => r.total !== undefined).map(r => r.v));
-  return { no, date, piste, lignes, montants: montants.filter(m => ![...pris].some(v => Math.abs(v - m.v) < 0.7 * h)).map(m => m.x) };
+  return { no, date, piste, lignes, trou, montants: montants.filter(m => ![...pris].some(v => Math.abs(v - m.v) < 0.7 * h)).map(m => m.x) };
 }
 
 /* Une photo : on cherche le bon sens, puis on relit de près les quantités manquées (un « 1 » tout seul passe facilement inaperçu). */
