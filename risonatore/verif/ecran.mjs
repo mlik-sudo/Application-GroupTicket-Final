@@ -23,7 +23,7 @@ export function creerVerif(app) {
     for (const m of MUSEES) { const r = S.g[`${m}|${g.id}`]; if (!r) continue; if (r.type && !type) { type = r.type; dou = "comme dans la calculatrice"; } if (jour) { calc[m] = r; const a = MUSEES.filter(x => r.vis?.[x] === "avant"); if (a.length) avant[m] = a; } }
     if (jour) for (const v of g.visites || []) if (v.site && v.m !== null) { const a = g.visites.filter(x => x.site && x.site !== v.site && x.m !== null && x.m < v.m).map(x => x.site); if (a.length) avant[v.site] = [...new Set([...(avant[v.site] || []), ...a])]; }
     if (!type) { const x = deviner(g.nom); if (x.sur) { type = x.type; dou = "d’après le nom du groupe"; } }
-    return { type, dou, calc, avant, nom: g.nom };
+    return { type, dou, calc, avant, nom: g.nom, repas: jour && (g.suite || []).some(x => x.repas) };
   }
   const voir = d => V.verifier(d, connu(d));
 

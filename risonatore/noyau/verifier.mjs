@@ -23,17 +23,18 @@ export function lireLibelle(texte) {
   const musee = [["biodome", 0], ["biosphere", 1], ["insectarium", 2], ["jardin", 3], ["planetarium", 4]].find(([m]) => contient(s, m, m === "biodome" || m === "jardin" ? 1 : 2));
   const a = (...m) => m.some(x => contient(s, x)), gratuite = /grat/.test(s) || a("gratuite");
   let k = null;
-  if (a("autochtone")) k = "aut"; else if (a("chauffeur") || /chauf/.test(s)) k = "chauf"; else if (a("accompagnateur")) k = "acc";
+  if (/service|frais/.test(s) && !gratuite) k = "serv"; else if (a("autochtone")) k = "aut"; else if (a("chauffeur") || /chauf/.test(s)) k = "chauf"; else if (a("accompagnateur")) k = "acc";
   else if (gratuite) k = a("groupe") ? "groupe" : /ensei/.test(s) || a("enseignant") ? "prof" : /guide/.test(s) ? "guide" : /autre/.test(s) ? "autre" : null;
   else if (a("famille")) k = "fam"; else if (/0a?4ans/.test(s) || /0-4/.test(brut)) k = "bb"; else if (a("adulte")) k = "ad"; else if (/a[il1]ne/.test(s)) k = "ai"; else if (a("etudiant")) k = "et"; else if (a("enfant")) k = "en";
-  else if (/salle|diner|lunch|service/.test(s)) k = "serv";
-  return { musee: musee ? MUSEES[musee[1]] : null, k, xtra: contient(s, "xtra"), tarif: /camp/.test(s) ? "camp" : /TP(?![VS])|[IF1l]P[.,]?(?:BU|AG)/.test(brut) ? "TP" : "", date: q ? `${q[3]}-${q[1]}-${q[2]}` : null, m: q ? +q[4] * 60 + +q[5] : null };
+  else if (/salle|diner|lunch/.test(s)) k = "serv";
+  const petits = k === "serv" && (/0a?4ans/.test(s) || /0-4/.test(brut)); // « frais de service 0-4 ans » : la quantité est le nombre d'enfants
+  return { musee: musee ? MUSEES[musee[1]] : null, k, ...(petits ? { petits } : {}), xtra: contient(s, "xtra"), tarif: /camp/.test(s) ? "camp" : /TP(?![VS])|[IF1l]P[.,]?(?:BU|AG)/.test(brut) ? "TP" : "", date: q ? `${q[3]}-${q[1]}-${q[2]}` : null, m: q ? +q[4] * 60 + +q[5] : null };
 }
 
 const euros = x => Math.round(x * 100);
 /* Ce qui cloche dans la lecture elle-même : à régler avant de parler de faute. l.vu : la personne a confirmé la ligne. */
 export function doutesLigne(l) {
-  if (l.vu) return l.k && l.q !== null && l.musee ? [] : ["à compléter"];
+  if (l.vu) return l.k && l.q !== null && (l.musee || l.k === "serv") ? [] : ["à compléter"];
   const d = [];
   if (!l.k) d.push("sorte de billet"); if (!l.musee && l.k !== "serv") d.push("musée");
   if (l.q === null) d.push("quantité");
@@ -63,9 +64,11 @@ export function categorie(doc, connu = null) {
   return { type: null, dou: "pas écrite sur le papier", cles: ["st", "sc", "cj", "cv", "bp"] };
 }
 
-/* Un musée, un jour = une visite. */
+/* Un musée, un jour = une visite.
+   Moins de 5 ans : gratuits et hors du calcul, sauf si le groupe a payé des frais de service (salle de dîner, spectacle) : ils deviennent alors tous des payants.
+   Les frais se lisent sur la ligne « 0-4 ans » qui a un prix, ou sur une ligne de service. Payés une seule fois dans la réservation : dans un autre musée, ou pour une salle sans nombre d'enfants, on ne sait pas (v.ailleurs). */
 export function visites(doc) {
-  const V = new Map();
+  const V = new Map(), quand = l => l.date || doc.date || "", S = doc.lignes.filter(l => l.k === "serv" && l.q);
   for (const l of doc.lignes) {
     if (!l.musee || !l.k || l.q === null || !l.q) continue;
     const cle = `${l.date || doc.date || ""}|${l.musee}`; let v = V.get(cle);
@@ -75,7 +78,14 @@ export function visites(doc) {
     if (l.k === "serv") continue;
     v.l.push(l);
     if (paie) v.n[l.k] += l.q; else v.libres[l.k] = (v.libres[l.k] || 0) + l.q;
-    if (paie || l.k === "groupe") { const h = v.heures[l.m] ??= { P: 0, G: 0 }; h[paie ? "P" : "G"] += l.q; }
+    if (l.k !== "bb" && (paie || l.k === "groupe")) { const h = v.heures[l.m] ??= { P: 0, G: 0 }; h[paie ? "P" : "G"] += l.q; }
+  }
+  for (const v of V.values()) {
+    const s = S.filter(l => quand(l) === (v.date || "") && (!l.musee || l.musee === v.musee)), libres = v.libres.bb || 0, sur = s.filter(l => l.petits || l.q === libres), nb = Math.max(0, ...sur.map(l => l.q));
+    if (v.n.bb && libres && libres !== v.n.bb) v.partie = libres; // une partie seulement a payé
+    if (sur.length || v.n.bb) { if (!v.partie) { v.n.bb = Math.max(v.n.bb, libres, nb); delete v.libres.bb; } }
+    else if (libres) v.ailleurs = S.some(l => quand(l) === (v.date || "")) || [...V.values()].some(x => x !== v && x.date === v.date && x.n.bb);
+    if (v.n.bb) { const h = v.heures[Object.keys(v.heures)[0] ?? v.m] ??= { P: 0, G: 0 }; h.P += v.n.bb; }
   }
   return [...V.values()].map(v => { const age = v.l.filter(l => AGE.includes(l.k)); return { ...v, P: AGE.reduce((s, k) => s + v.n[k], 0), G: v.libres.groupe || 0, age, tarifs: [...new Set(age.filter(l => l.k !== "bb").map(l => l.tarif))], xtra: v.l.some(l => l.xtra), mixte: new Set(v.l.map(l => !!l.xtra)).size > 1 }; }).sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.m ?? 1e4) - (b.m ?? 1e4));
 }
@@ -107,13 +117,13 @@ export function verifier(doc, connu = null) {
     const ou = plusieurs ? ` ${auMusee(v.musee)}` : "", base = v.P + v.G, r = connu?.calc?.[v.musee], T = cat.type && TYPES[cat.type];
     if (!base) continue;
     /* 1. Combien de gratuités de groupe ? Le papier donne les payants ET les gratuits : ensemble, ils font le groupe. */
-    const possibles = new Set(cat.cles.flatMap(k => [...compter(k, base, v.P)]));
+    const petits = v.libres.bb || 0, nombres = plus => new Set(cat.cles.flatMap(k => [...compter(k, base + plus, v.P + plus)])), avecFrais = nombres(petits), possibles = nombres(0);
     const parHeure = Object.values(v.heures).reduce((s, h) => s + Math.floor((h.P + h.G) / 21), 0), aut = v.libres.aut || 0;
-    const compte = `${pl(v.P, "payant")} et ${pl(v.G, "gratuité")} : ${pl(base, "personne")}.`;
+    const compte = `${pl(v.P, "payant")}${v.n.bb ? ` (dont ${v.n.bb} de moins de 5 ans, payants à cause des frais de service)` : ""} et ${pl(v.G, "gratuité")} : ${pl(base, "personne")}.`;
     if (possibles.size > 1 || !possibles.has(v.G)) {
       const titre = `Gratuité de groupe${ou} : ${v.G} sur le papier`;
       if (!possibles.has(v.G)) {
-        const n = Object.keys(v.heures).length > 1 && parHeure === v.G ? "Le groupe est passé en plusieurs heures, et le compte est bon si on calcule chaque partie à part. Règle à confirmer." : aut && cat.cles.some(k => compter(k, base + aut, v.P + aut).has(v.G)) ? "Le compte est bon seulement si on ajoute les autochtones au groupe. Règle à confirmer." : "";
+        const n = Object.keys(v.heures).length > 1 && parHeure === v.G ? "Le groupe est passé en plusieurs heures, et le compte est bon si on calcule chaque partie à part. Règle à confirmer." : aut && cat.cles.some(k => compter(k, base + aut, v.P + aut).has(v.G)) ? "Le compte est bon seulement si on ajoute les autochtones au groupe. Règle à confirmer." : petits && avecFrais.has(v.G) ? `Le compte est bon seulement si les ${petits} enfants de moins de 5 ans ont payé des frais de service. Ces frais ne se voient pas ${plusieurs ? "pour ce musée" : "sur le papier"}.` : "";
         if (n) dire("verif", "gratuite", titre, `${compte} ${n}`);
         else { const p = [...possibles].sort((a, b) => a - b), veut = p.length > 1 ? `${p.slice(0, -1).join(", ")} ou ${p.at(-1)}` : `${p[0]}`;
           dire("faute", "gratuite", `${titre}, ${veut} attendue${p.at(-1) > 1 ? "s" : ""}`, `${compte} ${v.G > p.at(-1) ? `Il y a ${pl(v.G - p.at(-1), "gratuité")} de trop.` : v.G > p[0] ? "Ce nombre n’est juste selon aucune des règles possibles." : `Il manque ${p.length > 1 ? "au moins " : ""}${pl(p[0] - v.G, "gratuité")}.`}${!v.G && doc.feuilles?.length ? " Regarde sur le papier qu’il n’y a vraiment aucune ligne « Gratuité Groupe »." : ""}${T ? ` ${T.nom} : 1 gratuité par ${T.ratio} personnes, dès ${T.seuil}${T.autreSeuil ? ` ou ${T.autreSeuil}` : ""} payants${T.autreRatio ? " (à confirmer)" : ""}.` : ""}`); }
@@ -123,6 +133,12 @@ export function verifier(doc, connu = null) {
     /* 2. Assez de payants pour un tarif de groupe ? */
     const seuils = cat.cles.flatMap(k => [TYPES[k].seuil, TYPES[k].autreSeuil]).filter(Boolean), haut = T ? Math.max(...seuils) : Math.min(...seuils);
     if (v.P < haut) dire("verif", "seuil", `Seulement ${pl(v.P, "payant")}${ou}`, `Le tarif de groupe en demande ${[...new Set(seuils)].sort((a, b) => a - b).join(" ou ")}${T && !T.autreSeuil ? "" : ", selon la catégorie ou une règle à confirmer"}. Est-ce que le tarif régulier s’appliquait ?`);
+    /* Les moins de 5 ans : oublier qu'ils paient des frais de service fausse le tarif de groupe et la gratuité */
+    const seuilBas = Math.min(...seuils), enfants = pl(petits, "enfant") + " de moins de 5 ans";
+    if (v.partie) dire("verif", "frais", `Frais de service pour une partie des moins de 5 ans${ou}`, "Dans un même groupe, ils les paient tous ou aucun.");
+    else if (petits) { const change = v.P < seuilBas && v.P + petits >= seuilBas || ![...avecFrais].every(x => possibles.has(x)), G = [...avecFrais].sort((a, b) => a - b), indice = connu?.repas ? "Le Master prévoit un dîner. " : v.ailleurs ? "Il y a des frais de service ailleurs sur cette preuve. " : v.musee === "Planétarium" ? "Un spectacle au Planétarium entraîne aussi ces frais. " : "";
+      if ((change || connu?.repas) && (possibles.has(v.G) || !avecFrais.has(v.G))) dire(indice ? "verif" : "info", "frais", `Frais de service pour les moins de 5 ans${ou} ?`, `${enfants} sans frais. ${indice}S’il y a une salle de dîner ou un spectacle, ils paient des frais et comptent comme payants : ${pl(v.P + petits, "payant")}, et ${G.length > 1 ? `${G.slice(0, -1).join(", ")} ou ${G.at(-1)}` : G[0]} gratuité${G.at(-1) > 1 ? "s" : ""} de groupe.`); }
+    else if (v.n.bb && v.P >= seuilBas && v.P - v.n.bb < seuilBas) dire(possibles.has(v.G) ? "info" : "verif", "frais", `Tarif de groupe grâce aux moins de 5 ans${ou}`, `Avec leurs frais de service, le groupe compte ${pl(v.P, "payant")} : les autres billets doivent être au tarif de groupe, pas au tarif régulier. Le papier ne permet pas à l’app de le voir.`);
     /* 3. À qui la gratuité a été donnée. Le papier ne le dit pas ; la calculatrice, oui. */
     const meme = r && doc.lignes.length && calcule(r);
     if (meme) {
@@ -177,7 +193,7 @@ export const verdict = r => r.lecture.length ? "relire" : ["faute", "verif", "ou
 export const titreVerdict = (r, v = verdict(r)) => { const n = x => r.points.filter(p => p.n === x).length; return { relire: "À relire d’abord", faute: n("faute") > 1 ? `${n("faute")} fautes trouvées` : "1 faute trouvée", verif: n("verif") > 1 ? `${n("verif")} points à vérifier` : "1 point à vérifier", oubli: "Montant juste, un oubli", juste: "Aucune faute trouvée" }[v]; };
 
 /* ---- Les fautes qui reviennent : on compte les sortes de fautes, jamais les personnes ---- */
-export const CLE = "risonatore-verif", CODES = { gratuite: "Nombre de gratuités", quia: "Gratuité au mauvais billet", xtra: "XTRA oublié ou mal placé", categorie: "Catégorie changée entre deux musées", tarif: "Mauvais tarif pour la catégorie", seuil: "Trop peu de payants", prof: "Professeurs gratuits", guide: "Guide pas inscrit", acc: "Accompagnateurs", calcul: "Différent de la calculatrice" };
+export const CLE = "risonatore-verif", CODES = { gratuite: "Nombre de gratuités", quia: "Gratuité au mauvais billet", xtra: "XTRA oublié ou mal placé", categorie: "Catégorie changée entre deux musées", tarif: "Mauvais tarif pour la catégorie", seuil: "Trop peu de payants", frais: "Moins de 5 ans et frais de service", prof: "Professeurs gratuits", guide: "Guide pas inscrit", acc: "Accompagnateurs", calcul: "Différent de la calculatrice" };
 export function charger(mem) { try { const L = JSON.parse(mem.getItem(CLE)); return Array.isArray(L) ? L.filter(x => typeof x?.j === "string" && Array.isArray(x.c)) : []; } catch { return []; } }
 // Gardé : jour de la vérification, numéro de réservation (pour ne pas compter deux fois), sortes de points. Rien d'autre.
 export function noter(L, doc, r, jour) { const x = { j: jour, no: doc.no || "", c: [...new Set(r.points.filter(p => p.n !== "info").map(p => `${p.n}:${p.code}`))] }; return [...L.filter(y => !x.no || y.no !== x.no), x].slice(-2000); }
