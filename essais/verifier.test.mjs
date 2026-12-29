@@ -123,3 +123,8 @@ test("changé depuis la réservation : dîner annulé, musée annulé, nombre", 
   const mot = r => r.points.find(p => p.code === "change").texte; assert.match(mot(v(true, 1)), /25\spersonnes au Biodôme[^]*dîner ou le spectacle a été annulé/); assert.doesNotMatch(mot(v(false, 0)), /annulé/);
   assert.match(mot(verifier({ ...doc("Biodôme 10:00 TP ad25 groupe1", "Planétarium 13:00 xTP ad25 groupe1"), type: "to" })), /26\spersonnes au Biodôme et 26\spersonnes au Planétarium[^]*musée annulé/);
 });
+test("exemple de Saheb : 21 petits et 3 adultes réservés avec dîner, 15 petits venus", () => {
+  const c = bb => { const x = calculer({ type: "st", n: { ad: 3, ai: 0, et: 0, en: 0, bb }, frais: true }); return [x.base, x.tarif, x.gratuits, x.payes.ad]; }; assert.deepEqual([c(21), c(15)], [[24, true, 1, 2], [18, true, 0, 3]]);
+  const v = (ad, G, bb) => { const d = doc(`Biodôme 10:00 TP ad${ad}${G ? ` groupe${G}` : ""} bb${bb}`); d.lignes.forEach(l => { if (l.tarif) l.tarif = "TG"; if (l.k === "bb") { l.prix = 3; l.total = 3 * bb; } }); return verifier({ ...d, type: "st" }).points.filter(p => p.n !== "info"); };
+  assert.deepEqual(v(2, 1, 21), []); assert.deepEqual(v(3, 0, 15), []); const [p, ...reste] = v(2, 1, 15); assert.equal(reste.length, 0); assert.equal(`${p.n}:${p.code}`, "faute:gratuite"); assert.match(p.texte, /1\sgratuité de trop/);
+});
