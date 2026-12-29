@@ -2,7 +2,7 @@
 import test from "node:test"; import assert from "node:assert/strict"; import { readFileSync } from "node:fs";
 import { lireLibelle, verifier, verdict, doutesLigne, feuille, noter, compteur } from "../risonatore/noyau/verifier.mjs";
 import { calculer } from "../risonatore/noyau/regles.mjs"; import { lirePreuve } from "../risonatore/lecture/lire-preuve.mjs"; import { recoller } from "../risonatore/lecture/pdf.mjs";
-const T = { ad: "Adulte", ai: "Aîné", et: "Étudiant", en: "Enfant", bb: "0-4 ans", groupe: "Gratuité Groupe BU", prof: "Gratuité Enseignant BU", guide: "Gratuité Guide", aut: "Gratuité autochtone Adulte" }, PRIX = { ad: 15, ai: 13.25, et: 11, en: 7, bb: 0 };
+const T = { ad: "Adulte", ai: "Aîné", et: "Étudiant", en: "Enfant", bb: "0-4 ans", groupe: "Gratuité Groupe BU", prof: "Gratuité Enseignant BU", guide: "Gratuité Guide", acc: "Gratuité Accompagnateur BU", aut: "Gratuité autochtone Adulte" }, PRIX = { ad: 15, ai: 13.25, et: 11, en: 7, bb: 0 };
 // doc("Biodôme 10:00 TP ad20 groupe1", …)
 const doc = (...V) => ({ no: "9900001", date: "2027-01-20", piste: null, feuilles: [], lignes: V.flatMap(t => { const [m, h, tarif, ...q] = t.split(" "), x = tarif.startsWith("x"), n = tarif.replace(/^x/, ""); return q.map(y => { const [, k, a] = /^([a-z]+)(\d+)$/.exec(y), g = !(k in PRIX), prix = g ? 0 : PRIX[k]; return { ...lireLibelle(`${x ? "XTRA " : "Visite du "}${m} ${n === "camp" ? "Camp " : ""}${T[k]}${n === "TP" && !g ? " TP.BU" : " Rés. BU"} ${m} Visit 01/20/2027 ${h}`), q: +a, prix, total: prix * a, flou: false }; }); }) });
 const codes = (d, c, type) => verifier(type ? { ...d, type } : d, c).points.filter(p => p.n !== "info").map(p => `${p.n}:${p.code}`), sans = l => l.filter(x => x !== "oubli:guide");
@@ -29,6 +29,8 @@ test("règles pas confirmées : jamais « faute »", () => { const v = (t, type)
   // camp de jour Ville : la 11e gratuite, ou 11 payants puis 1 ; minimum pas écrit
   assert.deepEqual(v("camp ad4 en33 groupe3", "cv"), []); assert.deepEqual(v("camp ad10 en20 groupe3", "cv"), ["verif:gratuite"]); assert.deepEqual(v("camp ad4 en33 groupe1", "cv"), ["faute:gratuite"]); assert.deepEqual(v("camp ad4 en33 groupe4", "cv"), ["faute:gratuite"], "1 par 10 : écarté par le document");
   assert.deepEqual(v("camp en10 groupe1", "cv"), ["verif:gratuite", "verif:seuil", "verif:quia"], "10 payants et le 11e gratuit"); assert.deepEqual(v("camp ad2 en10 groupe1", "cv"), ["verif:gratuite", "verif:seuil"]);
+  // exemple de Saheb : 11 en tout, dont 1 accompagnateur gratuit : 10 comptent, aucune gratuité de groupe attendue
+  assert.deepEqual(v("camp en10 acc1", "cv"), ["verif:seuil"]); assert.deepEqual(v("- ad20 acc5", "bp"), []); assert.deepEqual(v("- ad20 acc5 groupe1", "bp"), []);
   // besoins particuliers : tarif de groupe dès 10 payants (document 2025), la 21e personne gratuite (Saheb)
   assert.deepEqual(v("- ad10", "bp"), []); assert.deepEqual(v("- ad9", "bp"), ["verif:seuil"]); assert.deepEqual(v("- ad25 groupe1", "bp"), []); assert.deepEqual(v("- ad10 groupe1", "bp"), ["faute:gratuite"]); assert.deepEqual(v("- ad20 groupe1", "bp"), []); assert.deepEqual(v("- ad25", "bp"), ["faute:gratuite"]);
   assert.deepEqual(v("camp ad4 en33 groupe3"), ["verif:gratuite"], "camp : de la Ville ou non ?"); assert.deepEqual(sans(codes(doc("Biodôme 10:00 TP ad42 aut2 groupe2"))), []); });
