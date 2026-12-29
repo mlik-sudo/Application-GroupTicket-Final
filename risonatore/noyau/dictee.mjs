@@ -215,7 +215,7 @@ function analyser(texte, type, entendus) {
   const notes = [], sans = new Set(), refus = t => ({ q: {}, choix: [], alertes: [t] }), TOTAUX = "Dis seulement les payants, puis les non payants à part, par exemple « 20 adultes, 5 autochtones ».";
   let annonce = null; // « 25 en tout » sert à vérifier, pas à compter
   let frais; // « moins de 5 ans avec service » : ils deviennent payants
-  const services = new Set(), prepare = preparer(texte, notes, sans).replace(SERVICE, (_, qui, mot) => { services.add(mot === "avec"); return qui + " "; });
+  const services = new Set(), prepare = preparer(texte, notes, sans).replace(SERVICE, (_, qui, mot) => { services.add(mot === "avec"); return qui + " "; }).replace(/\bmonit(?:eur|rice)(s?)\b/g, type === "cv" ? "guide$1" : "$&"); // moniteurs d'un camp de la Ville : gratuits, dans la case des guides ; ailleurs, on demande
   // Confirmé par Saheb : dans un groupe, ils ont tous le service, ou aucun
   if (services.size > 1) return refus("« Avec service » et « sans service » dans le même groupe : c’est l’un ou l’autre pour tous les moins de 5 ans. Redis la phrase."); if (services.size) [frais] = services;
   const net = prepare.replace(/\b(\d+)\s+(personnes?\s+)?(en tout|au total)\b/g, (_, n) => { annonce = +n; return " "; }), piege = net.match(PIEGE);
@@ -230,7 +230,7 @@ function analyser(texte, type, entendus) {
   if (inverse && L.some((x, i) => x.c && (x.dit === "classe" || L[i + 1]?.p === "," || L[i + 1]?.w))) return refus("Dis le nombre avant le mot, par exemple « 25 élèves, 2 professeurs, 1 classe »."); // « classe 201, élèves 25 »
   const cle = c => { // où ranger chaque mot selon la catégorie du groupe
     if (c === "accph") return type === "bp" ? "hote" : "acc";
-    if (c === "guide" || c === "acc") return (type === "to" && c === "guide") || (type === "bp" && c === "acc") ? "hote" : c === "acc" ? "ad" : null;
+    if (c === "guide" || c === "acc") return (["to", "cv"].includes(type) && c === "guide") || (type === "bp" && c === "acc") ? "hote" : c === "acc" ? "ad" : null;
     if (c === "educ") return "ad";
     if (c === "prof") return type === "sc" ? "prof" : "ad";
     if (c === "cl") return type === "sc" ? "cl" : null;

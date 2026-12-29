@@ -1,5 +1,6 @@
 /* ENTRÉE DE LA LECTURE. Photo ou PDF -> pages de fiches. Le document ne quitte jamais l'appareil et n'est pas gardé. */
 import { lirePage, motsPdf } from "./lire-master.mjs";
+import { lirePreuve } from "./lire-preuve.mjs";
 import { ouvrirPdf, motsDePage, pageEnImage } from "./pdf.mjs";
 
 const ICI = new URL("./", import.meta.url);
@@ -63,8 +64,9 @@ async function pixels(fichier) {
     return d;
   } finally { URL.revokeObjectURL(url); }
 }
-async function lirePixels(d) {
-  const r = await demander(await demarrer(), { type: "lire", pixels: d.data.buffer, largeur: d.width, hauteur: d.height }, [d.data.buffer], "lu");
+async function lirePixels(d, quoi = "master") {
+  const r = await demander(await demarrer(), { type: "lire", quoi, pixels: d.data.buffer, largeur: d.width, hauteur: d.height }, [d.data.buffer], "lu");
+  if (!r.page && quoi === "preuve") throw erreur("Je ne trouve pas le tableau des billets. Reprends la photo bien à plat, avec « Produit, Quantité, Prix, Total » dans l’image.", "illisible");
   if (!r.page) throw erreur("Page non reconnue : reprends-la bien à plat, toute la feuille visible.", "illisible");
   return { page: r.page, floue: r.nettete < 0.9 };
 }
@@ -84,6 +86,20 @@ export const lireUnPdf = (fichier, avance = () => {}) => chacunSonTour(async () 
       out.push(mots.length > 3 ? { page: lirePage(motsPdf(mots)), floue: false } : await lirePixels(await pageEnImage(pdf, i)).catch(e => { if (e.code !== "illisible") throw e; return { page: null, floue: true, no: i }; }));
     }
   } finally { pdf.loadingTask.destroy(); }
+  return out;
+});
+
+/** Une preuve de paiement, en photo ou en PDF -> [{ no, date, lignes, montants, piste }], une par page */
+export const lirePreuves = fichier => chacunSonTour(async () => {
+  if (!/pdf$/i.test(fichier.type || fichier.name)) return [(await lirePixels(await pixels(fichier), "preuve")).page];
+  const pdf = await ouvrirPdf(new Uint8Array(await fichier.arrayBuffer())).catch(() => { throw erreur("Ce PDF ne s’ouvre pas.", "fichier"); }), out = [];
+  try {
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const mots = await motsDePage(pdf, i), d = mots.length > 3 ? lirePreuve(mots) : (await lirePixels(await pageEnImage(pdf, i), "preuve").catch(e => { if (e.code !== "illisible") throw e; return {}; })).page;
+      if (d?.lignes.length) { for (const l of d.lignes) delete l.ou; out.push(d); }
+    }
+  } finally { pdf.loadingTask.destroy(); }
+  if (!out.length) throw erreur("Je ne trouve pas de tableau de billets dans ce PDF. Est-ce bien une preuve de paiement ?", "illisible");
   return out;
 });
 

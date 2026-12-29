@@ -1,0 +1,275 @@
+[
+ {
+  "cas": "P2",
+  "no": "9902374",
+  "date": "2027-01-22",
+  "lignes": [
+   {
+    "libelle": "Visite du Jardin Adulte TP.BU",
+    "musee": "Jardin botanique",
+    "heure": "10:45",
+    "q": 23,
+    "prix": 15
+   },
+   {
+    "libelle": "Visite du Jardin Gratuité Groupe BU",
+    "musee": "Jardin botanique",
+    "heure": "10:45",
+    "q": 1,
+    "prix": 0
+   },
+   {
+    "libelle": "Visite du Jardin Aîné TP.BU",
+    "musee": "Jardin botanique",
+    "heure": "10:45",
+    "q": 12,
+    "prix": 13.25
+   },
+   {
+    "libelle": "Visite du Jardin Enfant TP.BU",
+    "musee": "Jardin botanique",
+    "heure": "10:45",
+    "q": 3,
+    "prix": 7
+   },
+   {
+    "libelle": "Visite du Jardin Gratuité Guide",
+    "musee": "Jardin botanique",
+    "heure": "10:45",
+    "q": 1,
+    "prix": 0
+   }
+  ]
+ },
+ {
+  "cas": "P1",
+  "no": "9900683",
+  "date": "2027-01-18",
+  "lignes": [
+   {
+    "libelle": "Visite du Biodôme Adulte TP.BU",
+    "musee": "Biodôme",
+    "heure": "13:30",
+    "q": 31,
+    "prix": 15
+   },
+   {
+    "libelle": "Visite du Biodôme Gratuité Groupe BU",
+    "musee": "Biodôme",
+    "heure": "13:30",
+    "q": 3,
+    "prix": 0
+   },
+   {
+    "libelle": "Visite du Biodôme Aîné TP.BU",
+    "musee": "Biodôme",
+    "heure": "13:30",
+    "q": 9,
+    "prix": 13.25
+   },
+   {
+    "libelle": "Visite du Biodôme Enfant TP.BU",
+    "musee": "Biodôme",
+    "heure": "13:30",
+    "q": 4,
+    "prix": 7
+   },
+   {
+    "libelle": "Visite du Biodôme Gratuité Guide",
+    "musee": "Biodôme",
+    "heure": "13:30",
+    "q": 1,
+    "prix": 0
+   }
+  ]
+ },
+ {
+  "cas": "XTRA",
+  "no": "9901856",
+  "date": "2027-01-21",
+  "lignes": [
+   {
+    "libelle": "Visite du Biodôme Adulte TP.BU",
+    "musee": "Biodôme",
+    "heure": "10:15",
+    "q": 30,
+    "prix": 15
+   },
+   {
+    "libelle": "Visite du Biodôme Gratuité Groupe BU",
+    "musee": "Biodôme",
+    "heure": "10:15",
+    "q": 1,
+    "prix": 0
+   },
+   {
+    "libelle": "Visite du Biodôme Aîné TP.BU",
+    "musee": "Biodôme",
+    "heure": "10:15",
+    "q": 9,
+    "prix": 13.25
+   },
+   {
+    "libelle": "Visite du Biodôme Gratuité Guide",
+    "musee": "Biodôme",
+    "heure": "10:15",
+    "q": 1,
+    "prix": 0
+   },
+   {
+    "libelle": "Spectacle Planétarium Adulte TP.BU",
+    "musee": "Planétarium",
+    "heure": "13:00",
+    "q": 30,
+    "prix": 15
+   },
+   {
+    "libelle": "Spectacle Planétarium Gratuité Groupe BU",
+    "musee": "Planétarium",
+    "heure": "13:00",
+    "q": 1,
+    "prix": 0
+   },
+   {
+    "libelle": "Spectacle Planétarium Aîné TP.BU",
+    "musee": "Planétarium",
+    "heure": "13:00",
+    "q": 9,
+    "prix": 13.25
+   },
+   {
+    "libelle": "Spectacle Planétarium Gratuité Guide",
+    "musee": "Planétarium",
+    "heure": "13:00",
+    "q": 1,
+    "prix": 0
+   }
+  ]
+ },
+ {
+  "cas": "CAT",
+  "no": "9901902",
+  "date": "2027-01-21",
+  "lignes": [
+   {
+    "libelle": "Visite du Biodôme Adulte TP.BU",
+    "musee": "Biodôme",
+    "heure": "10:15",
+    "q": 19,
+    "prix": 15
+   },
+   {
+    "libelle": "Visite du Biodôme Gratuité Groupe BU",
+    "musee": "Biodôme",
+    "heure": "10:15",
+    "q": 2,
+    "prix": 0
+   },
+   {
+    "libelle": "Visite du Biodôme Étudiant TP.BU",
+    "musee": "Biodôme",
+    "heure": "10:15",
+    "q": 22,
+    "prix": 11
+   },
+   {
+    "libelle": "Visite du Biodôme Gratuité Guide",
+    "musee": "Biodôme",
+    "heure": "10:15",
+    "q": 1,
+    "prix": 0
+   },
+   {
+    "libelle": "XTRA Insectarium Adulte Rés. BU",
+    "musee": "Insectarium",
+    "heure": "14:00",
+    "q": 19,
+    "prix": 10
+   },
+   {
+    "libelle": "XTRA Insectarium Grat Groupe BU",
+    "musee": "Insectarium",
+    "heure": "14:00",
+    "q": 2,
+    "prix": 0
+   },
+   {
+    "libelle": "XTRA Insectarium Étudiant Rés. BU",
+    "musee": "Insectarium",
+    "heure": "14:00",
+    "q": 22,
+    "prix": 7
+   },
+   {
+    "libelle": "XTRA Insectarium Gratuité Guide",
+    "musee": "Insectarium",
+    "heure": "14:00",
+    "q": 1,
+    "prix": 0
+   }
+  ]
+ },
+ {
+  "cas": "ECOLE",
+  "no": "9902519",
+  "date": "2027-01-25",
+  "lignes": [
+   {
+    "libelle": "Visite du Biodôme Adulte Rés. BU",
+    "musee": "Biodôme",
+    "heure": "09:30",
+    "q": 2,
+    "prix": 15
+   },
+   {
+    "libelle": "Visite du Biodôme Gratuité Groupe BU",
+    "musee": "Biodôme",
+    "heure": "09:30",
+    "q": 1,
+    "prix": 0
+   },
+   {
+    "libelle": "Visite du Biodôme Enfant Rés. BU",
+    "musee": "Biodôme",
+    "heure": "09:30",
+    "q": 48,
+    "prix": 7
+   },
+   {
+    "libelle": "Visite du Biodôme Gratuité Enseignant BU",
+    "musee": "Biodôme",
+    "heure": "09:30",
+    "q": 2,
+    "prix": 0
+   }
+  ]
+ },
+ {
+  "cas": "CAMP",
+  "no": "9902733",
+  "date": "2027-01-26",
+  "lignes": [
+   {
+    "libelle": "Visite du Biodôme Camp Adulte BU",
+    "musee": "Biodôme",
+    "heure": "10:00",
+    "q": 4,
+    "prix": 3
+   },
+   {
+    "libelle": "Visite du Biodôme Camp Enfant BU",
+    "musee": "Biodôme",
+    "heure": "10:00",
+    "q": 33,
+    "prix": 3
+   },
+   {
+    "libelle": "Visite du Biodôme Gratuité Groupe BU",
+    "musee": "Biodôme",
+    "heure": "10:00",
+    "q": 3,
+    "prix": 0
+   }
+  ]
+ }
+]

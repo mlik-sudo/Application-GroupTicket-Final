@@ -11,6 +11,7 @@ import { etatBassin, panneau, poser, marges, MINUTE } from "./bassin/vue.mjs";
 import * as reserveBassin from "./bassin/reserve.mjs";
 import { assembler } from "./lecture/lire-master.mjs";
 import * as lecteur from "./lecture/lecteur.mjs";
+import { creerVerif } from "./verif/ecran.mjs";
 
 const $ = i => document.getElementById(i);
 const retardDit = n => (n < 60 ? `${n} min` : hm(n)) + " de retard";
@@ -51,21 +52,21 @@ const assemblage = () => { const r = assembler(S.imp.pages.map(p => p.page)); re
 /* ---- Morceaux d'écran ---- */
 const PDFI = '<svg viewBox="0 0 52 60" aria-hidden="true"><path d="M6 4h28l12 12v40H6z" fill="#fff" stroke="#0d4550" stroke-width="2.5" stroke-linejoin="round"/><path d="M34 4v12h12" fill="#a9d0d1" stroke="#0d4550" stroke-width="2.5" stroke-linejoin="round"/><path d="M13 25h26M13 32h26M13 39h17" stroke="#0d4550" stroke-width="2.5"/><path d="M13 45h15v5H13z" fill="#ff7a45"/></svg>';
 const CAM = '<svg viewBox="0 0 52 60" aria-hidden="true"><path d="M4 18h12l4-7h12l4 7h12v32H4z" fill="#0d4550" stroke="#a9d0d1" stroke-width="2" stroke-linejoin="round"/><circle cx="26" cy="33" r="11" fill="#fff"/><circle cx="26" cy="33" r="7" fill="#ff7a45"/></svg>';
-const ICONES = { calc: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="2.500" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 17h.01M12 17h.01M16 17h.01"/></svg>', bassin: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 12C6 6.500 13 6 17 12c-4 6-11 5.500-14.500 0zM17 12l4.500-4v8z"/><path d="M7 11h.01"/></svg>', master: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.500h8l5 5v14H6z"/><path d="M9 12h7M9 16h7"/></svg>' };
+const ICONES = { verif: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 21.500H6v-19h8l5 5V11"/><path d="M9 8h4M9 12h3M14 17.500l2.500 2.500 5-5.500"/></svg>', calc: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="2.500" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 17h.01M12 17h.01M16 17h.01"/></svg>', bassin: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 12C6 6.500 13 6 17 12c-4 6-11 5.500-14.500 0zM17 12l4.500-4v8z"/><path d="M7 11h.01"/></svg>', master: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.500h8l5 5v14H6z"/><path d="M9 12h7M9 16h7"/></svg>' };
 const MICRO = '<svg viewBox="0 0 16 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="1" width="6" height="12" rx="3" fill="currentColor"/><path d="M1.500 10a6.500 6.500 0 0 0 13 0M8 17v4"/></svg>';
 const pas = (k, v, titre, touche) => `<div class="step">${b("moins", "−", "", k, `aria-label="Un de moins, ${titre}"`)}<button class="n ${pave === k ? "on" : ""} ${v ? "" : "zero"}" ${touche ? `data-a="pave" data-v="${k}"` : 'tabindex="-1"'} aria-label="${titre} : ${v}${touche ? ", taper le nombre" : ""}">${v}</button>${b("plus", "+", "", k, `aria-label="Un de plus, ${titre}"`)}</div>`;
 const typesHtml = r => { const pistes = r.pistes || [], cles = [...pistes, ...Object.keys(TYPES).filter(k => !pistes.includes(k))];
-  return cles.map(k => { const t = TYPES[k]; return `<button class="opt" data-a="type" data-v="${k}" ${k === r.type ? 'aria-current="true"' : ""}><b>${t.nom}</b><span>1 gratuité par ${t.ratio} personnes${t.autreRatio ? " (à confirmer)" : ""}, dès ${t.seuil} payants</span>${t.hote ? `<span>${t.hote[0]} gratuits : ${t.hote[1]}</span>` : t.plus ? `<span>${t.plus}</span>` : ""}</button>`; }).join(""); };
+  return cles.map(k => { const t = TYPES[k]; return `<button class="opt" data-a="type" data-v="${k}" ${k === r.type ? 'aria-current="true"' : ""}><b>${t.nom}</b><span>1 gratuité par ${t.ratio} personnes, dès ${t.seuil}${t.autreSeuil ? ` ou ${t.autreSeuil}` : ""} payants${t.autreRatio ? " (à confirmer)" : ""}</span>${t.hote ? `<span>${t.hote[0]} gratuits : ${t.hote[1]}</span>` : t.plus ? `<span>${t.plus}</span>` : ""}</button>`; }).join(""); };
 const haut = (h, p, droite = "") => { $("haut").innerHTML = `<div><h1>${h}</h1><p>${p}</p></div>${droite}`; };
 const avisHtml = () => avis ? `<p class="note" role="status">${esc(avis)} ${b("avis", "D’accord", "txt")}</p>` : "";
 
 /* ---- Écrans ---- */
 function dessiner() { $("vue").classList.remove("cherche");
-  const v = $("vue"), y = v.scrollTop, cle = `${page()}|${S.ph}|${S.cur}|${S.musee}`;
+  const v = $("vue"), y = v.scrollTop, cle = `${page()}|${S.ph}|${S.cur}|${S.musee}|${verif.cle()}`;
   if (S.cur && !groupe()) S.cur = null;
   $("bas").innerHTML = "";
   const dedans = !!S.musee && page() === "bassin"; $("app").classList.toggle("eau", dedans); $("bassin").hidden = !dedans; if (!dedans) quitterBassin();
-  if (!S.musee) ecranMusee(); else if (dedans) ecranBassin(); else if (page() === "calc") S.cur ? ecranGroupe() : ecranListe(); else if (S.ph === "pages") ecranPages(); else if (S.ph === "relire") ecranRelire(); else ecranMaster();
+  if (!S.musee) ecranMusee(); else if (dedans) ecranBassin(); else if (page() === "verif") verif.ecran(); else if (page() === "calc") S.cur ? ecranGroupe() : ecranListe(); else if (S.ph === "pages") ecranPages(); else if (S.ph === "relire") ecranRelire(); else ecranMaster();
   dessinerOnglets();
   v.scrollTop = dessiner.cle === cle ? y : 0; dessiner.cle = cle;
   if (feuille) dessinerFeuille();
@@ -77,7 +78,7 @@ const etapes = n => `<ol class="etapes">${["Lire", "Vérifier", "Caisse"].map((t
 // Deux pages séparées : la calculatrice pour la caisse, le Master pour préparer la liste
 function dessinerOnglets() {
   const o = $("onglets"), lit = file.some(f => f.etat !== "ratee") || !!pdfEtat; o.hidden = !S.musee || (page() === "calc" && !!S.cur);
-  const h = [["calc", "Calculatrice", ""], ["bassin", "Bassin", ""], ["master", "Master", lit ? "lecture…" : echec ? "échec" : lecture() ? "à vérifier" : ""]].map(([v, l, p]) => `<button data-a="onglet" data-v="${v}" ${page() === v ? 'aria-current="page"' : ""}>${ICONES[v]}<span>${l}${p ? ` <i>${p}</i>` : ""}</span></button>`).join("");
+  const h = [["calc", "Calculatrice", ""], ["verif", "Vérifier", ""], ["bassin", "Bassin", ""], ["master", "Master", lit ? "lecture…" : echec ? "échec" : lecture() ? "à vérifier" : ""]].map(([v, l, p]) => `<button data-a="onglet" data-v="${v}" ${page() === v ? 'aria-current="page"' : ""}>${ICONES[v]}<span>${l}${p ? ` <i>${p}</i>` : ""}</span></button>`).join("");
   if (o.dataset.h !== h) { o.innerHTML = h; o.dataset.h = h; } // ne pas recréer un bouton qu'on est en train de toucher
 }
 const suivreLecture = () => { if (page() === "master") dessiner(); else { garder(); dessinerOnglets(); } }; // la lecture continue sans déranger la caisse
@@ -167,10 +168,12 @@ function ecranGroupe() {
   if (!r.type) { $("vue").innerHTML = tete + avisPetits + `<h2 class="ask">${r.pistes?.includes("cv") ? "Camp de jour : de la Ville ou non ?" : "Quelle catégorie de groupe ?"}</h2>${typesHtml(r)}`; return; }
   const c = calc(r), av = avant(r), mus = autres().filter(m => r.vis[m]);
   const notes = [];
-  if (c.classesConnues && c.base && !c.tarif) notes.push(`<b>${pl(c.base, "payant")}, il en faut ${c.T.seuil}.</b> Le tarif de groupe ne s’applique pas.`);
+  if (c.classesConnues && c.base && !c.tarif) notes.push(`<b>${pl(c.base, "payant")}, il en faut ${c.T.seuil}.</b> Le tarif de groupe ne s’applique pas, ni la gratuité, même si la réservation en prévoyait plus.${["to", "sc"].includes(r.type) ? " C’est pareil pour le tarif préférentiel." : ""} Change la catégorie dans Galaxy.${c.base + c.profG + r.hote + r.ch + (r.acc || 0) + r.aut >= c.T.seuil ? ` Les entrées gratuites (professeur, guide, accompagnateur) ne comptent pas pour atteindre ${c.T.seuil}.` : ""}`);
+  else if (c.classesConnues && c.base && c.base < Math.min(c.T.ratio, c.T.autreRatio || c.T.ratio)) notes.push(`<b>Tarif de groupe, mais pas de gratuité.</b> ${pl(c.base, "personne")} : la gratuité commence à la ${c.T.ratio}e. Si la réservation en prévoyait une, enlève-la.`);
   if (c.classesConnues && c.base) notes.push(...c.doutes.map(esc));
+  const diner = r.n.bb > 0 && !r.frais && (g.suite || []).some(x => x.repas); // un rappel, jamais une décision : la personne à la caisse voit la réservation
   const rang = ([k, l]) => { const aide = k === "cl" ? "« Combien de classes avez-vous, comme à l’école ? »" : k === "prof" ? r.prof && r.cl ? `${pl(c.profG, "gratuit")}${c.profA ? `, ${c.profA} compté${c.profA > 1 ? "s" : ""} adulte${c.profA > 1 ? "s" : ""}` : ""}` : "1 gratuit par classe" : { ai: "65 ans et plus", et: "18 ans et plus", en: r.type === "sc" ? "les élèves" : "", ad: petits ? "éducateurs, parents" : r.type === "sc" ? "parents, autres accompagnateurs" : "" }[k] || "";
-    return `<div class="row" id="r-${k}"><div><h2>${l}</h2>${aide ? `<p>${aide}</p>` : ""}</div>${pas(k, boite(r, k)[k], l, 1)}</div>` + (k === "bb" && r.n.bb ? `<div class="row"><div><h2>Dîner en salle ou spectacle</h2><p>${r.frais ? "Frais de service : ils comptent comme payants" : "Sans frais : ils ne comptent pas"}</p></div><button class="sw" data-a="frais" role="switch" aria-checked="${r.frais}" aria-label="Dîner en salle ou spectacle"></button></div>` : ""); };
+    return `<div class="row" id="r-${k}"><div><h2>${l}</h2>${aide ? `<p>${aide}</p>` : ""}</div>${pas(k, boite(r, k)[k], l, 1)}</div>` + (k === "bb" && r.n.bb ? `<div class="row"><div><h2>Frais de service payés${NB}?</h2><p>${r.frais ? "Oui : les moins de 5 ans comptent comme payants" : "À vérifier en premier : dîner en salle ou spectacle. Sans frais, ils ne comptent pas"}</p></div><button class="sw" data-a="frais" role="switch" aria-checked="${r.frais}" aria-label="Frais de service payés pour les moins de 5 ans"></button></div>${diner ? `<p class="note">Le Master prévoit un dîner pour ce groupe. Si les moins de 5 ans paient des frais de service, allume ce bouton : ils comptent alors comme payants, pour le tarif de groupe et la gratuité.</p>` : ""}` : ""); };
   $("vue").innerHTML = tete + avisPetits + `<div class="ctx">${b("f", `<span>Catégorie, <u>changer</u></span><b>${c.T.nom}</b>`, "", "types")}${b("f", `<span>Autres musées du jour</span><b>${mus.length > 1 ? mus.length + " musées" : mus.length ? `${mus[0]}, ${r.vis[mus[0]] === "?" ? "ordre à préciser" : r.vis[mus[0]]}` : "Aucun"}</b>`, "", "musees")}</div>`
     + (av.length ? `<p class="xt"><b>XTRA</b> Prévu avant ici : ${av.join(", ")}</p>` : "")
     + `<div class="sum"><strong>${pl(t && entier(r), "personne")} en tout</strong>${b("f", MICRO + "Dictée", "sec", "dictee")}</div>${zeroHtml()}`
@@ -181,7 +184,8 @@ function ecranGroupe() {
   // bas : le résultat et une seule prochaine étape
   const etape = !r.done && !r.tm ? "Commencer" : !c.classesConnues ? "Classes" : r.ok && !r.done ? "Terminer" : "Comparer", qui = AGES.filter(([k]) => c.retires[k]).map(([k, , m]) => pl(c.retires[k], m)).join(", ");
   const [gros, sous] = !c.classesConnues ? [`Combien de classes${NB}?`, r.tm ? "Il le faut pour les professeurs gratuits" : "Commencer démarre le chronomètre"] : !c.base ? [pl(0, "gratuité"), t ? "Que des entrées gratuites" : r.tm ? "Ajoute les personnes présentes" : "Commencer démarre le chronomètre"] : !c.tarif ? ["Pas de tarif de groupe", "Tarif régulier"] : [pl(c.gratuits, "gratuité"), `${qui ? `Retirée${c.gratuits > 1 ? "s" : ""} à : <b>${qui}</b><br>` : ""}${pl(c.payants, "payant")}${c.doutes.length ? ", règle à confirmer" : ""}`];
-  $("bas").innerHTML = `<section class="res"><div aria-live="polite"><div class="t ${!c.classesConnues || (c.base && !c.tarif) ? "mot" : ""}">${gros}</div><p>${etape === "Terminer" ? "Imprime d’abord les billets. Le groupe ira ensuite dans <b>Passés</b>, avec l’heure et la durée. Tu pourras annuler." : sous}</p></div><div class="dr">${r.tm && !r.done && !pave ? `<span class="chrono">${r.tm.run ? "Chronomètre en marche" : "Chronomètre en pause"}</span>${b("pause", r.tm.run ? "Pause" : "Reprendre", "txt")}` : ""}</div>${pave || (!t && etape === "Comparer") ? "" : `<div class="suite">${b("etape", { Classes: "Entrer le nombre de classes", Comparer: r.done ? "Comparer avec Galaxy" : "Suite : comparer avec Galaxy", Terminer: "Terminer : le groupe est passé" }[etape] || etape, "go", etape)}${etape === "Comparer" && !r.done ? b("etape", "Terminer sans comparer", "txt", "Terminer") : ""}</div>`}</section>`
+  const dAbord = r.n.bb && !r.frais && !r.done && c.classesConnues ? `<br>Moins de 5 ans : compté${r.n.bb > 1 ? "s" : ""} sans frais de service` : ""; // la première chose à vérifier, demandé par Saheb : visible là où on lit la réponse
+  $("bas").innerHTML = `<section class="res"><div aria-live="polite"><div class="t ${!c.classesConnues || (c.base && !c.tarif) ? "mot" : ""}">${gros}</div><p>${etape === "Terminer" ? "Imprime d’abord les billets. Le groupe ira ensuite dans <b>Passés</b>, avec l’heure et la durée. Tu pourras annuler." : sous + dAbord}</p></div><div class="dr">${r.tm && !r.done && !pave ? `<span class="chrono">${r.tm.run ? "Chronomètre en marche" : "Chronomètre en pause"}</span>${b("pause", r.tm.run ? "Pause" : "Reprendre", "txt")}` : ""}</div>${pave || (!t && etape === "Comparer") ? "" : `<div class="suite">${b("etape", { Classes: "Entrer le nombre de classes", Comparer: r.done ? "Comparer avec Galaxy" : "Suite : comparer avec Galaxy", Terminer: "Terminer : le groupe est passé" }[etape] || etape, "go", etape)}${etape === "Comparer" && !r.done ? b("etape", "Terminer sans comparer", "txt", "Terminer") : ""}</div>`}</section>`
     + (pave ? `<div class="pav" style="background:var(--deep)">${["1", "2", "3", "⌫", "4", "5", "6", "Fermer", "7", "8", "9", "Suivant", "0"].map(x => b("touche", x, x === "Suivant" ? "w ok" : x === "Fermer" ? "w" : "", x, `${x === "0" ? 'style="grid-column:1/4"' : ""} ${x === "⌫" ? 'aria-label="Effacer un chiffre"' : ""}`)).join("")}</div>` : "");
 }
 
@@ -236,7 +240,10 @@ async function donnerPdf(x, durees) { const f = fichierPdf(x, durees);
   if (navigator.canShare?.({ files: [f] })) { try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === "AbortError") return; } } // refermer la feuille de partage n'est pas une panne
   const u = URL.createObjectURL(f), l = document.createElement("a"); l.href = u; l.download = f.name; l.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 
-const FEUILLES = {
+// La page « Vérifier » vit dans verif/ : elle emprunte à l'app ses morceaux d'écran
+const verif = creerVerif({ S: () => S, page, dessiner, haut, titre, icones: { CAM, PDFI }, lecteur, jour: J.isoJour, avis: avisHtml, dire: t => { avis = t; }, avantLecture: rangerBassin, dessinerFeuille: () => dessinerFeuille(), ouvrir: (n, v) => ouvrir(n, v), fermer: () => fermer() });
+
+const FEUILLES = { ...verif.feuilles,
   musee: () => titre("Ton musée") + MUSEES.map(m => b("musee", `<b>${m}</b>`, "opt", m, m === S.musee ? 'aria-current="true"' : "")).join("") + '<p class="petit">Chaque musée garde sa propre liste de passages.</p>',
   horaire: () => { const { ouvre: o, ferme: f } = horaire(heures, S.musee), choix = (x, y, l, s) => b("horaire", `<b>${l}</b><span>${s}</span>`, "opt", `${x}|${y}`, x === o && y === f ? 'aria-current="true"' : ""), rang = (l, v, moins, plus) => `<div class="row"><div><h2>${l}</h2></div><div class="step">${b("horaire", "−", "", moins, `aria-label="${l} : une heure plus tôt"`)}<span class="n">${v}${NB}h</span>${b("horaire", "+", "", plus, `aria-label="${l} : une heure plus tard"`)}</div></div>`;
     return titre(`Heures d’ouverture, ${S.musee}`) + choix(9, 17, "Hiver", "9 h à 17 h") + choix(9, 18, "Été", "9 h à 18 h") + rang("Ouverture", o, `${o - 1}|${f}`, `${o + 1}|${f}`) + rang("Fermeture", f, `${o}|${f - 1}`, `${o}|${f + 1}`) + '<p class="petit">Pour la courbe du Bassin. Gardé sur ce téléphone, pour ce musée. À changer toi-même quand la saison change.</p>'; },
@@ -275,7 +282,7 @@ const FEUILLES = {
     if (r.ch) L.push(["ch", r.ch, "Gratuité chauffeur", "entrée gratuite"]);
     if (r.type !== "bp" && r.acc) L.push(["acc", r.acc, "Gratuité accompagnateur", "d’une personne handicapée"]);
     return titre("Pareil dans Galaxy ?") + L.map(([k, q, l, u]) => `<button class="l" data-a="coche" data-v="${k}" aria-pressed="${!!coches[k]}"><span class="q">${q}</span><span><b>${l}</b>${u}</span><i>${coches[k] ? "✓" : ""}</i></button>`).join("")
-      + `<div class="tot"><span>${c.T.nom}</span><b>${pl(L.reduce((s, l) => s + l[1], 0), "personne")}</b></div>` + (r.hote || r.ch || (r.type !== "bp" && r.acc) ? `<p class="why">Dans la liste et le bilan, le groupe compte ${pl(J.total(r), "personne")}, sans les guides, chauffeurs et accompagnateurs gratuits.</p>` : "") + (c.tarif ? "" : `<p class="note"><b>Tarif régulier.</b> Il faut ${c.T.seuil} payants pour le tarif de groupe.</p>`)
+      + `<div class="tot"><span>${c.T.nom}</span><b>${pl(L.reduce((s, l) => s + l[1], 0), "personne")}</b></div>` + (r.hote || r.ch || (r.type !== "bp" && r.acc) ? `<p class="why">Dans la liste et le bilan, le groupe compte ${pl(J.total(r), "personne")}, sans les guides, moniteurs, chauffeurs et accompagnateurs gratuits.</p>` : "") + (c.tarif ? "" : `<p class="note"><b>Tarif régulier.</b> Il faut ${c.T.seuil} payants pour le tarif de groupe.</p>`)
       + (x ? `<p class="note"><b>Produits XTRA ?</b> Prévu avant ici : ${avant(r).join(", ")}. Règle à confirmer.</p>` : "") + c.doutes.map(d => `<p class="why">${esc(d)}</p>`).join("")
       + (ecart ? '<div class="note" role="status"><b>Regarde d’abord :</b><ul><li>la catégorie du groupe</li><li>la quantité de chaque ligne</li><li>la ligne de gratuité</li></ul></div>' : "") + `<div class="act">${b("ecart", "Pas pareil", "sec")}${b("pareil", cur().done ? "C’est pareil" : "C’est pareil, continuer", "go")}</div>`; },
   bilan: () => { const x = B.relever(S, S.musee, heure()), reste = x.l.filter(g => ["attendu", "retard"].includes(g.e));
@@ -337,7 +344,7 @@ function poserMaster(avant = JSON.stringify({ ...S, imp: null, ph: "jour", cur: 
 const versListe = () => { S.onglet = "calc"; if (!S.imp) S.ph = "jour"; S.cur = null; pave = null; cherche = ""; filtre = "at"; };
 const corr = (cle, c) => { S.imp.corr[cle] = { ...S.imp.corr[cle], ...c }; };
 
-const A = {
+const A = { ...verif.actions,
   f: v => { const [n, x] = v.split("|"); pave = null; if (n === "dictee") { dit = ""; choisis = {}; gardee = false; } if (n === "comparer") ecart = false; dessiner(); ouvrir(n, x); },
   f: v => { const [n, x] = v.split("|"); pave = null; if (n === "dictee") { dit = ""; choisis = {}; } if (n === "comparer") ecart = false; if (n === "bilan" || n === "ancien") durees = false; dessiner(); ouvrir(n, x); },
   fermer, avis: () => { avis = ""; dessiner(); },
