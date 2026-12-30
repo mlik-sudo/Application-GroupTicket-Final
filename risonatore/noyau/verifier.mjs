@@ -1,7 +1,7 @@
 /* VÉRIFIER. Le calcul à l'envers : partir d'une preuve de paiement et trouver ce qui n'est pas juste.
    Mêmes règles que la calculatrice (regles.mjs). Une règle pas confirmée donne « à vérifier », jamais « faute ».
    Les prix lus servent seulement à contrôler la lecture (quantité × prix = total) ; ils ne sont ni affichés ni gardés. */
-import { SEPARE_REGLE, AGES, MUSEES, TYPES, calculer } from "./regles.mjs";
+import { AGES, MUSEES, TYPES, calculer } from "./regles.mjs";
 import { pl } from "./mots.mjs";
 
 const nu = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -92,8 +92,8 @@ export function visites(doc) {
   return [...V.values()].map(v => { const age = v.l.filter(l => AGE.includes(l.k)); return { ...v, P: AGE.reduce((s, k) => s + v.n[k], 0), G: v.libres.groupe || 0, age, tarifs: [...new Set(age.filter(l => l.k !== "bb").map(l => l.tarif))], xtra: v.l.some(l => l.xtra), mixte: new Set(v.l.map(l => !!l.xtra)).size > 1 }; }).sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.m ?? 1e4) - (b.m ?? 1e4));
 }
 
-/* Tous les nombres de gratuités possibles pour ce groupe, selon les règles pas encore confirmées : les mêmes que la calculatrice. base : payants + gratuits ; P : payants seuls. */
-const compter = (k, base, P) => { const T = TYPES[k], tous = (...x) => x.filter(Boolean); return new Set(tous(T.seuil, T.autreSeuil).flatMap(s => tous(T.ratio, T.autreRatio).map(x => P >= s ? Math.floor(base / x) : 0))); };
+/* Le nombre de gratuités de groupe selon la règle, le même que dans la calculatrice. base : payants + gratuits ; P : payants seuls. */
+const compter = (k, base, P) => new Set([P >= TYPES[k].seuil ? Math.floor(base / TYPES[k].ratio) : 0]);
 const dit = l => l.length > 1 ? `${l.slice(0, -1).join(", ")} et ${l.at(-1)}` : l[0];
 const auMusee = m => ({ "Biosphère": "à la Biosphère", "Insectarium": "à l’Insectarium" }[m] || `au ${m}`);
 const leMusee = m => ({ "Biosphère": "la Biosphère", "Insectarium": "l’Insectarium" }[m] || `le ${m}`);
@@ -116,8 +116,39 @@ export function verifier(doc, connu = null) {
   const plusieurs = V.length > 1;
   if (!cat.type && doc.lignes.length) dire("verif", "cat", "Quelle catégorie de groupe ?", "Tout part de là : le minimum de payants, la gratuité et le tarif. Le papier ne le dit pas clairement.");
 
-  // Une partie du groupe seulement ? Nettement moins de monde que dans un autre musée le même jour, deux musées à la même heure, XTRA seul sur le papier, ou dit dans la calculatrice.
-  const monde = v => v.P + v.G, separe = v => { if (SEPARE_REGLE) return false; if (connu?.calc?.[v.musee]?.divise) return true; const autres = V.filter(x => x !== v && x.date === v.date && monde(x)); return autres.length ? autres.some(x => monde(v) < 0.9 * monde(x) || v.m !== null && x.m === v.m) : v.xtra; };
+  // Une partie du groupe seulement ? Nettement moins de monde que dans un autre musée le même jour, deux musées à la même heure, ou dit dans la calculatrice.
+  const monde = v => v.P + v.G, separe = v => { const autres = V.filter(x => x !== v && x.date === v.date && monde(x)); return autres.some(x => monde(v) < 0.9 * monde(x) || v.m !== null && x.m === v.m); };
+  /* Une réservation = un groupe : la gratuité et le minimum se comptent sur la réservation entière, même si le groupe se sépare (réponse du travail, 29 décembre 2026).
+     Une faute seulement si le papier le prouve : les parties refont exactement le groupe vu en entier dans un autre musée. Sinon, on demande. */
+  const parties = new Set(), divise = v => !!connu?.calc?.[v.musee]?.divise, attendu = n => cat.cles.map(k => n >= TYPES[k].seuil ? Math.floor(n / TYPES[k].ratio) : 0), somme = Q => Q.reduce((s, v) => s + monde(v), 0), seulJuste = v => cat.cles.every(k => compter(k, monde(v), v.P).has(v.G));
+  // Tous les ensembles d'au moins deux musées (cinq musées au plus)
+  const ensembles = L => Array.from({ length: 2 ** L.length }, (_, i) => L.filter((_, k) => i >> k & 1)).filter(Q => Q.length > 1);
+  const separes = [...new Set(V.map(v => v.date))].flatMap(jour => {
+    const L = V.filter(v => v.date === jour && monde(v)), memes = [true, false].map(x => L.filter(v => v.xtra === x)).filter(C => C.length > 1);
+    if (L.length === 1) return divise(L[0]) || L[0].xtra && !(monde(L[0]) >= Math.max(...cat.cles.map(k => TYPES[k].seuil)) && seulJuste(L[0])) ? [[L, L]] : [];
+    // 1) des visites du même genre (toutes XTRA, ou aucune) refont exactement un groupe vu en entier : c'est prouvé
+    const sur = memes.flatMap(ensembles).find(Q => L.some(v => !Q.includes(v) && monde(v) === somme(Q)));
+    if (sur) return [[sur, L]];
+    // 2) la calculatrice le dit pour l'une d'elles : les autres visites plus petites que la réservation en font partie aussi
+    const dit = L.filter(divise), tot = Math.max(0, ...dit.map(v => connu.calc[v.musee].tot || 0));
+    if (dit.length) return [[L.filter(v => divise(v) || v.xtra === dit[0].xtra && monde(v) < tot), L]];
+    // 3) nettement moins de monde qu'ailleurs, ou deux musées à la même heure
+    const p = L.filter(separe); if (p.length) return [[p, L]];
+    // 4) musée par musée, le compte est faux, mais il est bon si ces visites sont les parties d'une seule réservation
+    const Q = memes.find(C => C.some(v => !seulJuste(v)) && attendu(somme(C)).includes(C.reduce((s, v) => s + v.G, 0))); return Q ? [[Q, L, true]] : [];
+  });
+  for (const [p, L, demander] of separes) {
+    p.forEach(v => parties.add(v));
+    const S = p.reduce((s, v) => s + monde(v), 0), P = p.reduce((s, v) => s + v.P, 0), G = S - P, entiers = L.filter(v => !p.includes(v)), tot = Math.max(0, ...p.map(v => connu?.calc?.[v.musee]?.divise && connu.calc[v.musee].tot || 0)), groupe = Math.max(0, ...entiers.map(monde)) || tot;
+    const entier = groupe || S, veut = [...new Set(cat.cles.map(k => entier >= TYPES[k].seuil ? Math.floor(entier / TYPES[k].ratio) : 0))].sort((a, b) => a - b), choix = veut.length > 1 ? `${veut.slice(0, -1).join(", ")} ou ${veut.at(-1)}` : `${veut[0]}`, doute = p.some(v => v.libres.bb || v.partie || v.service || v.libres.aut);
+    const vu = dit(p.map(v => `${pl(monde(v), "personne")} ${auMusee(v.musee)}, dont ${pl(v.G, "gratuité")}`)), regle = "La gratuité se compte sur la réservation entière, une seule fois, même si le groupe se sépare.", prevu = `Pour ${pl(entier, "personne")} : ${choix} gratuité${veut.at(-1) > 1 ? "s" : ""}.`;
+    // le minimum se compte aussi sur l'ensemble
+    const mini = Math.min(...cat.cles.map(k => TYPES[k].seuil)), tarif = p.flatMap(v => v.tarifs).find(t => t === "TP" || t === "TG"), min = p.length > 1 && !entiers.length && entier < mini;
+    if (min) dire("verif", "seuil", `Groupe séparé : ${pl(entier, "personne")} en tout`, `Il en faut ${mini} pour ${tarif ? `le ${nomTarif(tarif)}` : "un tarif de groupe"}, même en réunissant les musées. Est-ce bien une seule réservation ?`);
+    if (!demander && S === entier && p.length > 1 && veut.includes(G) || p.length === 1 && !entiers.length && tot >= S && veut.length === 1 && veut[0] === G) continue; // le compte est bon sur l'ensemble, ou pareil que dans la calculatrice
+    if (p.length > 1 && groupe && S === groupe && !doute) dire("faute", "gratuite", `Groupe séparé : ${G} gratuité${G > 1 ? "s" : ""} sur le papier, ${choix} attendue${veut.at(-1) > 1 ? "s" : ""}`, `${vu}. ${prevu} ${regle}`);
+    else dire("verif", "separe", `Groupe séparé${p.length === 1 && plusieurs ? ` ${auMusee(p[0].musee)}` : ""} ?`, `${vu}. ${regle} ${groupe || p.length > 1 ? prevu : ""} ${groupe && S > groupe ? `Ici, on en voit ${S}, plus que le groupe : regarde les heures et les quantités.` : groupe && S < groupe ? `Ici, on en voit ${S} : le reste du groupe est-il ailleurs, ou absent ?` : groupe || p.length > 1 ? "Est-ce bien une seule réservation ?" : "Combien de personnes compte la réservation entière ?"}`.replace(/ {2,}/g, " "));
+  }
 
   for (const v of V) {
     const ou = plusieurs ? ` ${auMusee(v.musee)}` : "", base = v.P + v.G, r = connu?.calc?.[v.musee], T = cat.type && TYPES[cat.type];
@@ -126,25 +157,27 @@ export function verifier(doc, connu = null) {
     const petits = v.libres.bb || 0, nombres = plus => new Set(cat.cles.flatMap(k => [...compter(k, base + plus, v.P + plus)])), avecFrais = nombres(petits), possibles = nombres(0);
     const parHeure = Object.values(v.heures).reduce((s, h) => s + Math.floor((h.P + h.G) / 21), 0), aut = v.libres.aut || 0;
     const compte = `${pl(v.P, "payant")}${v.n.bb ? ` (dont ${v.n.bb} de moins de 5 ans, avec frais de service)` : ""} et ${pl(v.G, "gratuité")} : ${pl(base, "personne")}.`;
-    const seul = !V.some(x => x !== v && x.date === v.date && monde(x)), juste1 = possibles.size === 1 && possibles.has(v.G) && base >= Math.max(...cat.cles.map(k => TYPES[k].seuil)), part = base && separe(v) && !(seul && juste1); // XTRA seul et compte juste : rien à demander
-    if (part) { const p = [...possibles].sort((a, b) => a - b); dire("verif", "separe", `Groupe séparé${ou} ?`, `${compte} ${plusieurs ? "Le groupe semble s’être divisé entre deux musées." : "Ce billet XTRA est seul sur le papier : le groupe s’est peut-être divisé."} Si on compte cette partie à part, ce serait ${p.join(" ou ")} gratuité${p.at(-1) > 1 ? "s" : ""}${base < Math.min(...cat.cles.map(k => TYPES[k].seuil)) ? ", et le minimum n’est pas atteint" : ""}. Si on compte le groupe entier, la réponse peut changer. Règle à confirmer.`); }
+    const part = parties.has(v); // groupe séparé : la gratuité et le minimum sont comptés plus haut, sur la réservation entière
+    if (part) { /* déjà dit */ }
     else if (possibles.size > 1 || !possibles.has(v.G)) {
-      const titre = `Gratuité de groupe${ou} : ${v.G} sur le papier`;
+      const titre = `Gratuité de groupe${ou} : ${v.G} sur le papier`, moniteurs = [1, 2, 3, 4, 5].find(m => m <= v.G && compter("cv", base - m, v.P).has(v.G - m)); // moniteur du camp de la Ville inscrit en « Gratuité Groupe » : sa gratuité n'est pas confirmée
       if (!possibles.has(v.G)) {
-        const n = Object.keys(v.heures).length > 1 && parHeure === v.G ? "Le groupe est passé en plusieurs heures, et le compte est bon si on calcule chaque partie à part. Règle à confirmer." : aut && cat.cles.some(k => compter(k, base + aut, v.P + aut).has(v.G)) ? "Le compte est bon seulement si on ajoute les autochtones au groupe. Règle à confirmer." : v.partie ? "Le compte dépend des frais de service des moins de 5 ans : règle d’abord ce point." : petits && avecFrais.has(v.G) ? `Le compte est bon seulement si les ${petits} enfants de moins de 5 ans ont payé des frais de service. Ces frais ne se voient pas ${plusieurs ? "pour ce musée" : "sur le papier"}.` : "";
+        const n = Object.keys(v.heures).length > 1 && parHeure === v.G ? "Le groupe est passé en plusieurs heures, et le compte est bon seulement si ce sont des réservations différentes. Une seule réservation se compte en entier." : aut && cat.cles.some(k => compter(k, base + aut, v.P + aut).has(v.G)) ? "Le compte est bon seulement si on ajoute les autochtones au groupe. Règle à confirmer." : cat.cles[0] === "cv" && moniteurs ? `Le compte est bon si ${moniteurs > 1 ? `${moniteurs} de ces gratuités sont celles de moniteurs` : "une de ces gratuités est celle d’un moniteur"} du camp. À confirmer.` : v.partie ? "Le compte dépend des frais de service des moins de 5 ans : règle d’abord ce point." : petits && avecFrais.has(v.G) ? `Le compte est bon seulement si les ${petits} enfants de moins de 5 ans ont payé des frais de service. Ces frais ne se voient pas ${plusieurs ? "pour ce musée" : "sur le papier"}.` : "";
         if (n) dire("verif", "gratuite", titre, `${compte} ${n}`);
         else { const p = [...possibles].sort((a, b) => a - b), veut = p.length > 1 ? `${p.slice(0, -1).join(", ")} ou ${p.at(-1)}` : `${p[0]}`;
-          dire("faute", "gratuite", `${titre}, ${veut} attendue${p.at(-1) > 1 ? "s" : ""}`, `${compte} ${v.G > p.at(-1) ? `Il y a ${pl(v.G - p.at(-1), "gratuité")} de trop.` : v.G > p[0] ? "Ce nombre n’est juste selon aucune des règles possibles." : `Il manque ${p.length > 1 ? "au moins " : ""}${pl(p[0] - v.G, "gratuité")}.`}${!v.G && doc.feuilles?.length ? " Regarde sur le papier qu’il n’y a vraiment aucune ligne « Gratuité Groupe »." : ""}${T ? ` ${T.nom} : 1 gratuité par ${T.ratio} personnes, dès ${T.seuil}${T.autreSeuil ? ` ou ${T.autreSeuil}` : ""} payants${T.autreRatio ? " (à confirmer)" : ""}.` : ""}`); }
-      } else if (!cat.type) dire("verif", "gratuite", titre, `${compte} Ça peut être juste pour : ${dit(cat.cles.filter(k => compter(k, base, v.P).has(v.G)).map(k => TYPES[k].nom))}. Choisis la catégorie du groupe pour savoir.`);
-      else dire("verif", "gratuite", titre, `${compte} Selon la règle, ce serait ${[...possibles].sort((a, b) => a - b).join(", ").replace(/, (\d+)$/, " ou $1")}. ${v.P < Math.max(T.seuil, T.autreSeuil || 0) ? `Le minimum de payants pour « ${T.nom} » n’est pas écrit dans le document 2025.` : `La ${T.ratio}e personne est-elle gratuite, ou faut-il ${T.ratio} payants avant la gratuité ?`} À confirmer.${cat.type === "cv" && v.G === Math.floor(base / 21) ? " Attention : ce compte est celui d’un groupe ordinaire, 1 sur 21. Un camp de la Ville, c’est 1 sur 11." : ""}`);
+          dire("faute", "gratuite", `${titre}, ${veut} attendue${p.at(-1) > 1 ? "s" : ""}`, `${compte} ${v.G > p.at(-1) ? `Il y a ${pl(v.G - p.at(-1), "gratuité")} de trop.` : v.G > p[0] ? "Ce nombre n’est juste selon aucune des règles possibles." : `Il manque ${p.length > 1 ? "au moins " : ""}${pl(p[0] - v.G, "gratuité")}.`}${!v.G && doc.feuilles?.length ? " Regarde sur le papier qu’il n’y a vraiment aucune ligne « Gratuité Groupe »." : ""}${T ? ` ${T.nom} : 1 gratuité par ${T.ratio} personnes, dès ${T.seuil} payants.` : ""}${cat.type === "cv" && v.G < p[0] && v.G === Math.floor(base / 21) ? " Ce compte est celui d’un groupe ordinaire, 1 sur 21." : ""}`); }
+      } else dire("verif", "gratuite", titre, `${compte} Ça peut être juste pour : ${dit(cat.cles.filter(k => compter(k, base, v.P).has(v.G)).map(k => TYPES[k].nom))}. Choisis la catégorie du groupe pour savoir.`);
     }
+    if (!part && aut && possibles.has(v.G) && ![...new Set(cat.cles.flatMap(k => [...compter(k, base + aut, v.P + aut)]))].includes(v.G)) dire("verif", "gratuite", `${pl(aut, "autochtone")}${ou} : compté${aut > 1 ? "s" : ""} dans le groupe ?`, `Sans ${aut > 1 ? "les" : "le"} compter, la gratuité est juste. En ${aut > 1 ? "les" : "le"} comptant, ils seraient ${base + aut} et ce nombre changerait. Règle à confirmer.`);
     /* 2. Assez de payants pour un tarif de groupe ? */
-    const seuils = cat.cles.flatMap(k => [TYPES[k].seuil, TYPES[k].autreSeuil]).filter(Boolean), haut = T ? Math.max(...seuils) : Math.min(...seuils);
+    const seuils = cat.cles.map(k => TYPES[k].seuil), haut = T ? Math.max(...seuils) : Math.min(...seuils);
     // TP ou TG écrit sur des billets, et trop peu de monde : la catégorie ne va pas avec le nombre. Certain seulement si rien d'autre ne peut faire monter le compte.
-    const ecrit = v.tarifs.find(t => t === "TP" || t === "TG"), doute = petits || v.partie || v.service || aut || T?.autreSeuil || v.xtra || V.some(x => x !== v && x.date === v.date), bas = Math.min(...(ecrit === "TP" && !T ? [TYPES.to.seuil] : seuils));
-    const roles = ["prof", "guide", "acc", "chauf", "autre"].reduce((s, k) => s + (v.libres[k] || 0), 0), gratuits = roles && base < Math.min(...seuils) ? ` ${roles > 1 ? `Les ${roles} gratuits` : v.libres.prof ? "Le professeur gratuit" : "La personne gratuite"} ne compte${roles > 1 ? "nt" : ""} pas pour atteindre le minimum.` : "";
-    if (part) { /* déjà dit : une seule question */ } else if (ecrit && base < bas) dire(doute ? "verif" : "faute", "seuil", `${nomTarif(ecrit).replace(/^./, c => c.toUpperCase())} à ${pl(base, "payant")}${ou}`, `Il faut ${bas} payants pour ce tarif : à ${base}, c’est le tarif régulier, sans gratuité.${gratuits} ${doute ? "À vérifier : " + (petits || v.partie || v.service ? "commence par les frais de service. S’ils n’ont pas été payés, par exemple parce que le dîner a été annulé, c’est une faute." : aut ? "des autochtones étaient là, et on ne sait pas encore s’ils comptent." : T?.autreSeuil ? "le minimum de cette catégorie n’est pas confirmé." : "le groupe a visité un autre musée le même jour, il s’est peut-être divisé.") : "Le groupe est peut-être venu moins nombreux que réservé."}`);
-    else if (base < haut) dire("verif", "seuil", base ? `Seulement ${pl(base, "payant")}${ou}` : `Aucun payant${ou}`, T?.autreSeuil && base >= T.seuil ? `C’est assez si le minimum est ${T.seuil}, pas s’il est ${T.autreSeuil}. À confirmer.` : `Le tarif de groupe en demande ${[...new Set(seuils)].sort((a, b) => a - b).join(" ou ")}${new Set(seuils).size > 1 ? ", selon la catégorie ou une règle à confirmer" : ""}. ${(petits || v.partie) && v.P + (v.libres.bb || 0) >= Math.min(...seuils) ? "La réponse sur les frais de service peut tout changer : commence par elle." : "Si le groupe est venu moins nombreux que réservé, il sort du tarif de groupe ou du tarif préférentiel : c’est alors le tarif régulier."}${gratuits}`);
+    const profs1 = base < Math.min(...seuils) && (!T || cat.type === "sc") && v.libres.prof || 0, roles = [...(profs1 ? [] : ["prof"]), "guide", "acc", "chauf", "autre"].reduce((s, k) => s + (v.libres[k] || 0), 0), gratuits = roles && base < Math.min(...seuils) ? ` ${roles > 1 ? `Les ${roles} gratuits` : "La personne gratuite"} ne compte${roles > 1 ? "nt" : ""} pas pour atteindre le minimum.` : "", profs = profs1 && base + profs1 >= Math.min(...seuils) ? profs1 : 0, enseignant = profs ? ` ${profs > 1 ? "Si les professeurs payaient comme des adultes, ils seraient" : "Si le professeur payait comme un adulte, ils seraient"} ${base + profs} : le tarif de groupe serait possible, sans gratuité de professeur.` : profs1 ? ` Sans groupe, ${profs1 > 1 ? "les professeurs paient comme des adultes" : "le professeur paie comme un adulte"}.` : "";
+    // pas tranché au travail : le moniteur du camp de la Ville et l'éducateur de CPE comptent-ils ? Et sans catégorie, un groupe à besoins particuliers se contente de 10.
+    const petite = !!(doc.piste?.petite || connu?.petite), fonction = ["prof", "guide", "autre"].reduce((s, k) => s + (v.libres[k] || 0), 0), horsRegle = (cat.type === "cv" || petite) && fonction && base + fonction >= Math.min(...seuils), inconnue = !T && base >= TYPES.bp.seuil;
+    const ecrit = v.tarifs.find(t => t === "TP" || t === "TG"), doute = petits || v.partie || v.service || aut || profs || horsRegle || inconnue || v.xtra || V.some(x => x !== v && x.date === v.date), bas = Math.min(...(ecrit === "TP" && !T ? [TYPES.to.seuil] : seuils));
+    if (part) { /* déjà dit : une seule question */ } else if (ecrit && base < bas) dire(doute ? "verif" : "faute", "seuil", `${nomTarif(ecrit).replace(/^./, c => c.toUpperCase())} à ${pl(base, "payant")}${ou}`, `Il faut ${bas} payants pour ce tarif : à ${base}, c’est le tarif régulier, sans gratuité.${gratuits}${enseignant} ${doute ? "À vérifier : " + (petits || v.partie || v.service ? "commence par les frais de service. S’ils n’ont pas été payés, par exemple parce que le dîner a été annulé, c’est une faute." : aut ? "des autochtones étaient là, et on ne sait pas encore s’ils comptent." : profs ? "ce cas n’est pas encore confirmé au travail." : horsRegle ? `on ne sait pas encore si ${cat.type === "cv" ? "les moniteurs du camp" : "les éducateurs de la petite enfance"} sont gratuits ou comptés.` : inconnue ? `choisis d’abord la catégorie. Un groupe à besoins particuliers a droit au tarif dès ${TYPES.bp.seuil}.` : "le groupe a visité un autre musée le même jour, il s’est peut-être séparé.") : "Le groupe est peut-être venu moins nombreux que réservé."}`);
+    else if (base < haut) dire("verif", "seuil", base ? `Seulement ${pl(base, "payant")}${ou}` : `Aucun payant${ou}`, `Le tarif de groupe en demande ${[...new Set(seuils)].sort((a, b) => a - b).join(" ou ")}${new Set(seuils).size > 1 ? ", selon la catégorie ou une règle à confirmer" : ""}. ${(petits || v.partie) && v.P + (v.libres.bb || 0) >= Math.min(...seuils) ? "La réponse sur les frais de service peut tout changer : commence par elle." : "Si le groupe est venu moins nombreux que réservé, il sort du tarif de groupe ou du tarif préférentiel : c’est alors le tarif régulier."}${gratuits}${enseignant}${profs ? " À confirmer." : ""}`);
     /* Les moins de 5 ans : oublier qu'ils paient des frais de service fausse le tarif de groupe et la gratuité */
     const seuilBas = Math.min(...seuils);
     if (v.memes) dire("verif", "frais", `Moins de 5 ans${ou} : ${v.partie} avec frais de service, ${v.partie} sans`, `Si ce sont les mêmes enfants sur deux lignes, le groupe en a ${v.partie}, et c’est ce que l’app a compté. Sinon, il y en a ${2 * v.partie}, et tous devraient payer les frais.`);
@@ -152,10 +185,10 @@ export function verifier(doc, connu = null) {
     else if (v.partie) dire("verif", "frais", `Frais de service pour une partie des moins de 5 ans${ou}`, "Dans un même groupe, ils les paient tous ou aucun.");
     else if (v.service) dire(v.service.petits ? "verif" : "info", "frais", `Frais de service, mais aucun enfant de moins de 5 ans${ou}`, "Si des enfants de moins de 5 ans ont payé ces frais, ils comptent comme payants, pour le tarif de groupe et la gratuité. Combien étaient-ils ?");
     else if (petits) { const change = v.P < seuilBas && v.P + petits >= seuilBas || ![...avecFrais].every(x => possibles.has(x)), G = [...avecFrais].sort((a, b) => a - b), indice = r?.frais && r.n.bb ? "Dans la calculatrice, tu avais noté des frais payés. " : connu?.repas ? "Le Master prévoit un dîner. " : v.ailleurs ? "Il y a des frais de service sur cette preuve. " : v.musee === "Planétarium" ? "Un spectacle au Planétarium entraîne aussi ces frais. " : "";
-      if ((possibles.has(v.G) || !avecFrais.has(v.G))) dire(change || connu?.repas || r?.frais ? "verif" : "info", "frais", `Frais de service pour les moins de 5 ans${ou} ?`, `Aucuns frais lus pour ${pl(petits, "enfant")} de moins de 5 ans. ${indice}À vérifier en premier : avec une salle de dîner ou un spectacle payé, le groupe compte ${pl(base + petits, "personne")} au lieu de ${base}, ${v.P + petits < seuilBas ? "sans atteindre le tarif de groupe" : `avec le tarif de groupe et ${G.length > 1 ? `${G.slice(0, -1).join(", ")} ou ${G.at(-1)}` : G[0]} gratuité${G.at(-1) > 1 ? "s" : ""}`}.`); }
+      if ((possibles.has(v.G) || !avecFrais.has(v.G))) dire(change || connu?.repas || r?.frais ? "verif" : "info", "frais", `Frais de service pour les moins de 5 ans${ou} ?`, `Pas de frais lus pour ${pl(petits, "enfant")} de moins de 5 ans. ${indice}À vérifier en premier : avec une salle de dîner ou un spectacle payé, le groupe compte ${pl(base + petits, "personne")} au lieu de ${base}, ${v.P + petits < seuilBas ? "sans atteindre le tarif de groupe" : `avec le tarif de groupe et ${G.length > 1 ? `${G.slice(0, -1).join(", ")} ou ${G.at(-1)}` : G[0]} gratuité${G.at(-1) > 1 ? "s" : ""}`}.`); }
     else if (v.n.bb && v.P >= seuilBas && v.P > v.n.bb && v.P - v.n.bb < seuilBas && v.tarifs.includes("")) dire(possibles.has(v.G) ? "info" : "verif", "frais", `Tarif de groupe grâce aux moins de 5 ans${ou}`, `Avec leurs frais de service, le groupe compte ${pl(v.P, "payant")} : les autres billets doivent être au tarif de groupe, pas au tarif régulier. L’app n’y a lu ni TP, ni TG.`);
     /* 3. À qui la gratuité a été donnée. Le papier ne le dit pas ; la calculatrice, oui. */
-    const meme = r && doc.lignes.length && calcule(r);
+    const meme = r && !r.divise && doc.lignes.length && calcule(r);
     if (meme) {
       const ecarts = AGES.filter(([k]) => (meme.payes[k] || 0) !== v.n[k]).map(([k, t]) => `${k === "bb" ? "moins de 5 ans payants" : t.toLowerCase()} : ${v.n[k]} sur le papier, ${meme.payes[k] || 0} dans la calculatrice`);
       if (ecarts.length) { const deplace = meme.base === base && meme.gratuits === v.G; dire("verif", deplace ? "quia" : "calcul", deplace ? `Gratuité donnée au mauvais billet${ou} ?` : `Pas pareil que la calculatrice${ou}`, `${ecarts.join(" ; ")}.${deplace ? " La gratuité va d’abord aux adultes, puis aux aînés, aux étudiants et aux enfants." : ""}`.replace(/^./, c => c.toUpperCase())); }
@@ -175,7 +208,7 @@ export function verifier(doc, connu = null) {
       if (t === "camp" && !["cv", "cj"].includes(cat.type)) dire("verif", "tarif", `Billets Camp${ou}`, `Ce groupe est noté « ${T.nom} ».`); }
     /* 5. Les gratuités de fonction */
     const { prof = 0, guide = 0, acc = 0 } = v.libres;
-    if (prof && cat.type === "sc") { if (r?.type === "sc" && r.cl) { if (prof > r.cl) dire("faute", "prof", `${pl(prof, "professeur")} gratuit${prof > 1 ? "s" : ""}${ou}, ${pl(r.cl, "classe")}`, "La règle : 1 professeur gratuit par classe."); } else dire("info", "prof", `${pl(prof, "professeur")} gratuit${prof > 1 ? "s" : ""}${ou}`, `C’est juste si le groupe a ${prof > 1 ? `au moins ${prof} classes` : "au moins 1 classe"} : 1 professeur gratuit par classe.`); }
+    if (prof && cat.type === "sc") { if (r?.type === "sc" && !r.divise && r.prof && r.prof !== prof) dire("verif", "prof", `${pl(prof, "professeur")} gratuit${prof > 1 ? "s" : ""}${ou}, ${r.prof} dans la calculatrice`, "Combien étaient-ils vraiment ?"); else if (base >= T.seuil || part) dire("info", "prof", `${pl(prof, "professeur")} gratuit${prof > 1 ? "s" : ""}${ou}`, "C’est normal dans un groupe scolaire. Vérifie seulement leur nombre."); }
     else if (prof && cat.type) dire("verif", "prof", `${pl(prof, "professeur")} gratuit${prof > 1 ? "s" : ""}${ou}`, cat.type === "cv" ? "Si c’est un moniteur du camp, il est gratuit : à confirmer." : cat.type === "to" ? "Une école passée par un tour opérateur n’a pas droit aux professeurs gratuits." : `Cette gratuité est pour les écoles, et ce groupe est noté « ${T.nom} ».`);
     if (cat.type === "to" && !guide) dire("oubli", "guide", `Guide pas inscrit${ou}`, "Il a droit à sa gratuité. Le montant ne change pas, mais son entrée n’est pas comptée.");
     if (cat.type === "bp" && acc > v.P) dire("verif", "acc", `Plus d’accompagnateurs gratuits que de payants${ou}`, "La règle : 1 par personne handicapée.");
@@ -188,17 +221,17 @@ export function verifier(doc, connu = null) {
 
   /* 6. D'un musée à l'autre, le même jour : XTRA dès le deuxième, et la même catégorie de tarif */
   for (const jour of new Set(V.map(v => v.date))) {
-    const L = V.filter(v => v.date === jour && v.P + v.G), divise = L.some(v => connu?.calc?.[v.musee]?.divise);
+    const L = V.filter(v => v.date === jour && v.P + v.G), divise = L.some(v => parties.has(v) || connu?.calc?.[v.musee]?.divise);
     for (const v of L) if (v.mixte) dire("verif", "xtra", `XTRA sur une partie des billets ${auMusee(v.musee)}`, "Tous les billets d’une même visite devraient être pareils.");
     if (L.length > 1) {
       const sans = L.filter(v => !v.xtra), premier = L[0], ordre = L.every(v => v.m !== null) && new Set(L.map(v => v.m)).size === L.length;
       if (sans.length > 1) for (const v of sans.filter(v => v !== (sans.includes(premier) ? premier : sans[0]))) {
-        if (!ordre || divise) dire("verif", "xtra", `Pas de XTRA ${ordre ? auMusee(v.musee) : `sur ${sans.length} musées`}`, divise ? "Le groupe s’est divisé : règle à confirmer." : "Les visites sont à la même heure, ou l’heure n’est pas lue. Si le même groupe a fait les deux, la deuxième visite devait être en XTRA."); else dire("faute", "xtra", `XTRA oublié ${auMusee(v.musee)}`, `Le groupe a visité ${premier.musee === v.musee ? "un autre musée" : leMusee(premier.musee)} avant, le même jour. Dès le deuxième musée, les billets sont en XTRA, moins chers.`);
+        if (!ordre || divise) dire("verif", "xtra", `Pas de XTRA ${ordre ? auMusee(v.musee) : `sur ${sans.length} musées`}`, divise ? "Le groupe s’est peut-être séparé. Ceux qui ont déjà visité un autre musée ce jour-là devaient être en XTRA." : "Les visites sont à la même heure, ou l’heure n’est pas lue. Si le même groupe a fait les deux, la deuxième visite devait être en XTRA."); else dire("faute", "xtra", `XTRA oublié ${auMusee(v.musee)}`, `Le groupe a visité ${premier.musee === v.musee ? "un autre musée" : leMusee(premier.musee)} avant, le même jour. Dès le deuxième musée, les billets sont en XTRA, moins chers.`);
         if (!ordre) break; }
       if (!sans.length) dire("verif", "xtra", "XTRA partout, même au premier musée", "C’est juste seulement si une autre visite, payée ailleurs, a eu lieu avant.");
       else if (sans.length === 1 && ordre && sans[0] !== premier) dire("verif", "xtra", `XTRA ${auMusee(premier.musee)}, la première visite`, `C’est ${auMusee(sans[0].musee)}, plus tard, que le XTRA était attendu.`);
       const T = L.filter(v => v.tarifs.length === 1), t = [...new Set(T.map(v => v.tarifs[0]))];
-      if (t.length > 1) dire("faute", "categorie", "La catégorie change d’un musée à l’autre", `${T.map(v => `${v.musee} : ${nomTarif(v.tarifs[0])}`).join(" ; ")}. Le même groupe garde la même catégorie toute la journée.`);
+      if (t.length > 1) dire(t.every(x => x === "TP" || x === "TG") ? "verif" : "faute", "categorie", "La catégorie change d’un musée à l’autre", `${T.map(v => `${v.musee} : ${nomTarif(v.tarifs[0])}`).join(" ; ")}. Le même groupe garde la même catégorie toute la journée.`);
     } else if (L.length) { const [v] = L, av = connu?.avant?.[v.musee] || [];
       if (!v.xtra && av.length) dire("verif", "xtra", `XTRA oublié ${auMusee(v.musee)} ?`, `Le Master prévoit ${dit(av.map(leMusee))} avant, le même jour. Si le groupe y est allé, ces billets devaient être en XTRA.`);
       if (v.xtra && !av.length) dire("info", "xtra", `Billets XTRA ${auMusee(v.musee)}`, "C’est juste si le groupe a visité un autre musée avant, le même jour.");
@@ -208,7 +241,7 @@ export function verifier(doc, connu = null) {
   return { points, lecture, cat, visites: V, somme: juste, complet: juste === true && !trou };
 }
 // Ce que la calculatrice avait trouvé, si le groupe y est vraiment passé
-function calcule(r) { if (!r?.type || !Object.values(r.n).some(Boolean)) return null; const c = calculer(r); return c.classesConnues ? c : null; }
+function calcule(r) { if (!r?.type || !Object.values(r.n).some(Boolean)) return null; return calculer(r); }
 
 /* Le verdict en un mot. « relire » passe avant tout : on n'accuse pas sur une lecture douteuse. */
 export const verdict = r => r.lecture.length ? "relire" : ["faute", "verif", "oubli"].find(n => r.points.some(p => p.n === n)) || "juste";

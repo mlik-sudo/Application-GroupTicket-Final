@@ -1,6 +1,6 @@
 /* PAGE « VÉRIFIER » : photo ou PDF d'une preuve de paiement -> ce qui n'est pas juste.
    La pile vit en mémoire seulement : elle disparaît quand l'app se ferme. Aucun prix à l'écran. */
-import { AGES, MUSEES, TYPES, deviner } from "../noyau/regles.mjs";
+import { petiteEnfance, AGES, MUSEES, TYPES, deviner } from "../noyau/regles.mjs";
 import { NB, pl, esc, hm, b } from "../noyau/mots.mjs";
 import * as V from "../noyau/verifier.mjs";
 
@@ -23,7 +23,7 @@ export function creerVerif(app) {
     for (const m of MUSEES) { const r = S.g[`${m}|${g.id}`]; if (!r) continue; if (r.type && !type) { type = r.type; dou = "comme dans la calculatrice"; } if (jour) { calc[m] = r; const a = MUSEES.filter(x => r.vis?.[x] === "avant"); if (a.length) avant[m] = a; } }
     if (jour) for (const v of g.visites || []) if (v.site && v.m !== null) { const a = g.visites.filter(x => x.site && x.site !== v.site && x.m !== null && x.m < v.m).map(x => x.site); if (a.length) avant[v.site] = [...new Set([...(avant[v.site] || []), ...a])]; }
     if (!type) { const x = deviner(g.nom); if (x.sur) { type = x.type; dou = "d’après le nom du groupe"; } }
-    return { type, dou, calc, avant, nom: g.nom, repas: jour && (g.suite || []).some(x => x.repas) };
+    return { type, dou, calc, avant, nom: g.nom, petite: petiteEnfance(g.nom), repas: jour && (g.suite || []).some(x => x.repas) };
   }
   const voir = d => V.verifier(d, connu(d));
 
@@ -83,7 +83,7 @@ ${b("fichier", "Choisir des photos déjà prises", "txt", "v-photos")}</div>
     return `<div class="note"><b>Ces deux feuilles se ressemblent</b><p>Déjà lue, ${dit(d.lignes.filter(l => l.f === sosie))}.</p><p>Nouvelle, ${dit(lignes)}.</p><div class="bt un">${b("v-sosie", "Même feuille : garder la nouvelle", "", "meme")}${b("v-sosie", "Même feuille : garder l’ancienne", "", "ancienne")}${b("v-sosie", "Deux feuilles différentes : garder les deux", "", "deux")}</div></div>`;
   }
   // les possibles d'abord, quand les billets donnent un indice
-  const types = r => Object.entries(TYPES).sort(([x], [y]) => (r.cat.cles.includes(y)) - (r.cat.cles.includes(x))).map(([k, t]) => b("v-type", `<b>${t.nom}</b><span>1 gratuité par ${t.ratio} personnes, dès ${t.seuil}${t.autreSeuil ? ` ou ${t.autreSeuil}` : ""} payants${t.autreSeuil ? " (à confirmer)" : ""}</span>`, "opt", k, k === r.cat.type ? 'aria-current="true"' : "")).join("");
+  const types = r => Object.entries(TYPES).sort(([x], [y]) => (r.cat.cles.includes(y)) - (r.cat.cles.includes(x))).map(([k, t]) => b("v-type", `<b>${t.nom}</b><span>1 gratuité par ${t.ratio} personnes, dès ${t.seuil} payants</span>`, "opt", k, k === r.cat.type ? 'aria-current="true"' : "")).join("");
   function ecranDoc(d) {
     const r = voir(d), v = V.verdict(r), c = connu(d), G = n => r.points.filter(p => p.n === n), carte = p => { const doute = r.lecture.length && p.n === "faute"; return `<div class="pt ${doute ? "verif" : p.n}"><span>${doute ? "Peut-être une faute" : MOT[p.n]}</span><b>${esc(p.titre)}</b><p>${esc(p.texte)}</p></div>`; };
     app.haut(d.no ? `nº ${esc(d.no)}` : "Preuve sans numéro", `${c?.nom ? esc(c.nom) + " · " : ""}Visite : ${court(d.date)}`, b("v-pile", "‹ Preuves", "pil"));

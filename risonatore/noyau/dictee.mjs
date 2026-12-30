@@ -240,7 +240,7 @@ function analyser(texte, type, entendus) {
     const k = cle(c);
     if (n > 999) return alertes.push(`${n} ${dit} : trop grand. Un nombre a 3 chiffres au maximum.`);
     if (n >= 300) alertes.push(`${n} ${dit} : c’est rare. Vérifie bien le nombre.`);
-    if (!k) return alertes.push(c === "cl" ? "Les classes ne comptent que pour un groupe scolaire." : `« ${n} ${dit} » : pas prévu pour cette catégorie de groupe.`);
+    if (!k) return alertes.push(c === "cl" ? "Les classes ne servent pas au calcul." : `« ${n} ${dit} » : pas prévu pour cette catégorie de groupe.`);
     if (k === "ad" && c !== "ad") alertes.push(`${n} ${dit} : compté${n > 1 ? "s" : ""} avec les adultes.${/^accompagnat/.test(dit) ? " S’il est là pour une personne handicapée, il est gratuit : utilise plutôt sa case, dans Non payants." : ""}`);
     (vus[k] ??= []).push({ n, c });
   };
