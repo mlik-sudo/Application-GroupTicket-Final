@@ -80,8 +80,10 @@ function dessiner() { $("vue").classList.remove("cherche");
 const majHtml = () => nouvelleVersion ? `<p class="note">Une nouvelle version est prête. ${b("maj", "Mettre à jour", "txt")}</p>` : "";
 const etapes = n => `<ol class="etapes">${["Lire", "Vérifier", "Caisse"].map((t, i) => `<li${i + 1 === n ? ' aria-current="step"' : ""}>${i + 1}. ${t}</li>`).join("")}</ol>`;
 // Deux pages séparées : la calculatrice pour la caisse, le Master pour préparer la liste
+// Un ordinateur (souris ou pavé tactile) : les onglets sont en haut et ne disparaissent jamais. Sur l'iPhone, rien ne change.
+const ORDI = matchMedia("(hover:hover) and (pointer:fine)"); ORDI.addEventListener("change", () => dessinerOnglets());
 function dessinerOnglets() {
-  const o = $("onglets"), lit = file.some(f => f.etat !== "ratee") || !!pdfEtat; o.hidden = !S.musee || (page() === "calc" && !!S.cur);
+  const o = $("onglets"), lit = file.some(f => f.etat !== "ratee") || !!pdfEtat; o.hidden = !ORDI.matches && (!S.musee || (page() === "calc" && !!S.cur));
   const h = [["calc", "Calculatrice", ""], ["verif", "Vérifier", ""], ["bassin", "Bassin", ""], ["master", "Master", lit ? "lecture…" : echec ? "échec" : lecture() ? "à vérifier" : ""]].map(([v, l, p]) => `<button data-a="onglet" data-v="${v}" ${page() === v ? 'aria-current="page"' : ""}>${ICONES[v]}<span>${l}${p ? ` <i>${p}</i>` : ""}</span></button>`).join("");
   if (o.dataset.h !== h) { o.innerHTML = h; o.dataset.h = h; } // ne pas recréer un bouton qu'on est en train de toucher
 }
@@ -91,7 +93,7 @@ function horsLigne() {
   return majHtml() + (t ? `<p class="petit" id="hors">${t}</p>` : "");
 }
 function ecranMusee() {
-  haut("Risonatore", "Bienvenue");
+  haut("Risonatore", ORDI.matches ? "Bienvenue. Choisis ton musée pour commencer." : "Bienvenue");
   $("vue").innerHTML = avisHtml() + `<h2 class="ask">Dans quel musée es-tu aujourd’hui ?</h2>${MUSEES.map(m => b("musee", `<b>${m}</b>`, "opt", m)).join("")}${horsLigne()}`;
 }
 const resume = x => [x.venus ? pl(x.venus, "passage") : "", x.tards ? `${x.tards} en retard sur ${x.compares}, ${duMin(x.moyenne)} en moyenne` : x.compares ? "aucun retard" : "", x.exigeants ? `${pl(x.exigeants, "exigeant")} sur ${x.venus}` : "", x.absents ? pl(x.absents, "absence") : ""].filter(Boolean).join(" · ");
@@ -206,7 +208,7 @@ function lancerBassin() {
     perdu: () => { if (moteur !== p) return; rangerBassin(); if (page() === "bassin") ecranBassin(); } }))
     .then(m => { if (moteur !== p) { m.fermer(); return null; } dire(""); toile.classList.add("pret"); return m; }, e => { if (moteur === p) dire(e.code === "reseau" ? esc(e.message) : "Les poissons ne peuvent pas s’afficher ici. Les chiffres restent justes.", b("refaire-bassin", "Réessayer", "txt")); return null; });
 }
-function quitterBassin() { if (sonOn) { son(); sonOn = false; } plein = false; choisi = tranche = null; $("app").classList.remove("plein"); $("onglets").inert = false; moteur?.then(m => { if (page() !== "bassin") m?.marche(false); }); }
+function quitterBassin() { if (plein) ecranEntier(false); if (sonOn) { son(); sonOn = false; } plein = false; choisi = tranche = null; $("app").classList.remove("plein"); $("onglets").inert = false; moteur?.then(m => { if (page() !== "bassin") m?.marche(false); }); }
 function rangerBassin() { const p = moteur; moteur = null; p?.then(m => m?.fermer()); } // rend la mémoire, par exemple pendant la lecture de photos
 function ecranBassin() {
   const t = Date.now(), B = etatBassin(S, t); $("app").classList.toggle("plein", plein); $("onglets").inert = $("panneau").inert = plein; $("sortir-plein").hidden = !plein;
@@ -219,6 +221,9 @@ function ecranBassin() {
 let tranche = null, heures = {}; try { heures = JSON.parse(localStorage.getItem("risonatore-heures")) || {}; } catch { /* illisible : heures de départ */ }
 const piedBassin = () => { const { ouvre, ferme } = horaire(heures, S.musee); return b("son", sonOn ? "Couper le son de l’eau" : "Son de l’eau", "sec plein", "", `aria-pressed="${sonOn}"`) + b("f", `Heures du musée : ${ouvre}${NB}h à ${ferme}${NB}h, <u>changer</u>`, "txt plein", "horaire"); };
 setInterval(() => { if (S.musee && page() === "bassin" && !document.hidden) ecranBassin(); }, 5000);
+// Sur ordinateur, le plein écran prend tout l'écran, sans le cadre du navigateur. Refusé ou absent : l'eau remplit la fenêtre, comme avant.
+function ecranEntier(oui) { try { (oui ? ORDI.matches && !document.fullscreenElement && document.documentElement.requestFullscreen?.() : document.fullscreenElement && document.exitFullscreen()).catch?.(() => {}); } catch { /* pas permis ici */ } }
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && plein) A.plein("non"); }); // Échap sort des deux à la fois
 document.addEventListener("keydown", e => { if (e.key === "Escape" && plein) A.plein("non"); });
 
 /* ---- Feuilles (panneaux du bas) ---- */
@@ -354,12 +359,12 @@ const A = { ...verif.actions,
   f: v => { const [n, x] = v.split("|"); pave = null; if (n === "dictee") { dit = ""; choisis = {}; gardee = false; } if (n === "comparer") ecart = false; dessiner(); ouvrir(n, x); },
   f: v => { const [n, x] = v.split("|"); pave = null; if (n === "dictee") { dit = ""; choisis = {}; } if (n === "comparer") ecart = false; if (n === "bilan" || n === "ancien") durees = false; dessiner(); ouvrir(n, x); },
   fermer, avis: () => { avis = ""; dessiner(); },
-  musee: m => { S.musee = m; S.cur = null; retour = null; fermer(); dessiner(); },
-  plein: v => { plein = v === "oui"; choisi = null; ecranBassin(); (plein ? $("sortir-plein") : $("panneau").querySelector('[data-a="plein"]'))?.focus({ preventScroll: true }); },
+  musee: m => { if (!S.musee) avis = ""; S.musee = m; S.cur = null; retour = null; fermer(); dessiner(); },
+  plein: v => { plein = v === "oui"; choisi = null; ecranEntier(plein); ecranBassin(); (plein ? $("sortir-plein") : $("panneau").querySelector('[data-a="plein"]'))?.focus({ preventScroll: true }); },
   tranche: h => { tranche = tranche === +h ? null : +h; ecranBassin(); },
   horaire: v => { const [ouvre, ferme] = v.split("|").map(Number), H = { ...heures, [S.musee]: { ouvre, ferme } }; if (horaire(H, S.musee) !== H[S.musee]) return; heures = H; tranche = null; try { localStorage.setItem("risonatore-heures", JSON.stringify(heures)); } catch { avis = "Le téléphone refuse d’enregistrer les heures du musée."; } dessinerFeuille(); if (page() === "bassin") ecranBassin(); },
   poisson: id => { choisi = choisi === id ? null : id; ecranBassin(); }, son: async () => { const { creerSon } = await import("./bassin/son.mjs"); son ??= creerSon(); sonOn = son(); ecranBassin(); }, "refaire-bassin": () => { moteur = null; ecranBassin(); },
-  onglet: v => { S.onglet = v; retour = null; if (!echec) avis = ""; if (v === "master") echec = false; dessiner(); },
+  onglet: v => { if (v === "calc" && page() === "calc" && S.cur) { S.cur = null; pave = null; } S.onglet = v; retour = null; if (!echec) avis = S.musee ? "" : "Choisis d’abord ton musée."; if (v === "master") echec = false; dessiner(); },
   sortir: id => { const g = J.tous(S).find(g => g.id === id), tout = JSON.stringify(S); if (g.extra) S.x = S.x.filter(x => x.id !== id); else { const h = S.groupes.find(x => x.id === id), v = J.visite(h, S.musee); h.visites = h.visites.filter(x => x !== v); if (!h.visites.length) S.groupes = S.groupes.filter(x => x !== h); } delete S.g[`${S.musee}|${id}`]; retour = { txt: `${nom(g)} : retiré de la liste`, tout }; dessiner(); }, liste: () => { avis = ""; retour = null; versListe(); dessiner(); },
   neuf: () => { const { imp, src, ph } = S, garde = lecture() || pdfEtat, tout = JSON.stringify(S), bil = bilans, plein = S.groupes.length || S.x.length; if (!mettreDeCote()) { fermer(); return dessiner(); } S = J.neuve(S.musee); if (garde) Object.assign(S, { imp, src, ph, onglet: "master" }); else file = []; retour = plein && !garde ? { txt: "Nouvelle journée commencée", tout, bil } : null; cherche = ""; filtre = "at"; fermer(); dessiner(); },
   fichier: v => { const i = $(v); i.value = ""; i.click(); },
