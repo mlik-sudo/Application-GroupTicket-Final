@@ -1,5 +1,5 @@
 /* Les images et modèles du bassin, gardés sur le téléphone une fois pour toutes, à part de l'app : une mise à jour ne les retélécharge pas. */
-export const RESERVE = "risonatore-bassin-3"; // changer le numéro si une pièce change
+export const RESERVE = "risonatore-bassin-4"; // changer le numéro si une pièce change
 export const PIECES = {
   "decor/amb.webp": 1209958,
   "decor/sun.webp": 1011254,
@@ -9,6 +9,10 @@ export const PIECES = {
   "modeles/etoile.glb": 34972,
   "modeles/gadus-morhua-peau.webp": 48046,
   "modeles/huso-huso-peau.webp": 31026,
+  "modeles/koi-asagi-peau.webp": 58758,
+  "modeles/koi-kohaku-peau.webp": 65778,
+  "modeles/koi-sanke-peau.webp": 62090,
+  "modeles/poisson-dore-peau.webp": 98880,
   "modeles/raja-clavata-peau.webp": 55386,
   "modeles/raja-clavata.glb": 146212,
   "modeles/salmo-salar-peau.webp": 82998,

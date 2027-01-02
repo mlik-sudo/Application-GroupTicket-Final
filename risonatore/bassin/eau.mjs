@@ -6,7 +6,7 @@ export const TUILE = 1.7;               // taille en mètres du motif de caustiq
 export const NB_OMBRES = 32;
 
 export const commun = {
-  temps: { value: 0 }, caustiques: { value: null }, soleil: { value: SOLEIL },
+  temps: { value: 0 }, nuit: { value: 0 }, caustiques: { value: null }, soleil: { value: SOLEIL },
   nbOmbres: { value: 0 }, brume: { value: null }, taille: { value: new T.Vector2(1, 1) },
   pieds: { value: Array.from({ length: 12 }, () => new T.Vector4(0, -9, 0, 0)) },   // ombre de contact des étoiles de mer
   ombres: { value: Array.from({ length: NB_OMBRES }, () => new T.Vector4(0, -9, 0, 0)) },
@@ -351,3 +351,31 @@ export function creerNeige(n = 420) {
     fragmentShader: `varying float vA; void main(){ float r=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(.72,.93,.86,vA*smoothstep(1.,.25,r)); }` });
   const o = new T.Points(g, m); o.frustumCulled = false; o.renderOrder = 9; return o;
 }
+
+// --- La nuit : un voile bleu qui assombrit tout ce qui est dessiné avant lui. Le poisson doré passe après : sa lumière reste.
+export const matiereNuit = () => new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.DstColorFactor, blendDst: T.ZeroFactor, uniforms: { nuit: commun.nuit },
+  vertexShader: `varying vec2 v; void main(){ v=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`,
+  fragmentShader: `uniform float nuit; varying vec2 v; void main(){ gl_FragColor=vec4(mix(vec3(1.),vec3(.20,.34,.56)*(.72+.5*v.y),nuit),1.); }` });
+// --- La lueur du poisson doré : ce qui le fait trouver d'un coup d'œil, sans jamais l'éblouir.
+export const matiereLueur = () => new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, uniforms: { temps: commun.temps, nuit: commun.nuit, force: { value: 1 } },
+  vertexShader: `varying vec2 v; void main(){ v=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform float temps,nuit,force; varying vec2 v; float g(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); } void main(){ float r=length(v), a=pow(max(0.,1.-r),2.4)*(.92+.08*sin(temps*.8)); vec3 c=vec3(1.,.60,.18)*a*mix(.26,.46,nuit)*force; gl_FragColor=vec4(c+(g(gl_FragCoord.xy)-.5)/200.*step(.004,a),1.); }` });
+/* --- L'eau de verre : sous l'aquarium, la même eau vue à travers un verre dépoli. Les mêmes vagues y dessinent des filets de lumière,
+   derrière les chiffres. Une ligne d'eau, et non un bord, sépare les deux. C'est l'idée « glass water » de Saheb. */
+export const matiereVerre = () => new T.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { temps: commun.temps, nuit: commun.nuit, caustiques: commun.caustiques, haut: { value: 0 }, dim: { value: new T.Vector3(1, 1, 1) }, glisse: { value: 0 }, calme: { value: 0 } },
+  vertexShader: `void main(){ gl_Position=vec4(position.xy,0.,1.); }`,
+  fragmentShader: `uniform sampler2D caustiques; uniform float temps,nuit,haut,glisse,calme; uniform vec3 dim;
+    float g(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
+    void main(){
+      vec2 q=vec2(gl_FragCoord.x,dim.y*dim.z-gl_FragCoord.y)/dim.z; float t=temps*mix(1.,.25,calme);          // en points, depuis le haut
+      float onde=3.2*sin(q.x*.021+t*.55)+1.9*sin(q.x*.047-t*.8+1.3)+1.1*sin(q.x*.09+t*1.15), y=q.y-haut-onde; if(y<-3.) discard;
+      vec2 u=vec2(q.x,q.y+glisse*.35)/430.; u+=.030*vec2(sin(u.y*6.+t*.21),cos(u.x*5.+t*.17));
+      float a=textureLod(caustiques,u*.80+vec2(t*.0045,-t*.006),.55).r, b=textureLod(caustiques,mat2(.80,.60,-.60,.80)*u*.47+vec2(.31-t*.003,.17),.6).r, large=textureLod(caustiques,u*.21+vec2(.4,t*.004),3.).r;
+      float fil=smoothstep(1.05,3.1,a)*.62+smoothstep(1.10,3.4,b)*.72, nappe=smoothstep(.5,1.6,textureLod(caustiques,u*.80+vec2(t*.0045,-t*.006),3.).r), fort=.55+.75*smoothstep(.55,1.45,large); fil*=fort;
+      float k=clamp(y/(dim.y-haut),0.,1.);
+      vec3 jour=mix(vec3(.835,.925,.940),vec3(.680,.845,.890),pow(k,.8)); jour+=vec3(.05,.03,.02)*nappe; jour=mix(jour,vec3(1.),clamp(fil*.80,0.,.88)); jour-=vec3(.085,.045,.030)*(1.-nappe)*.55*fort;
+      vec3 noir=mix(vec3(.030,.135,.180),vec3(.012,.062,.096),pow(k,.7)); noir+=vec3(.020,.055,.065)*nappe+vec3(.10,.27,.31)*clamp(fil*.62,0.,.95);
+      vec3 c=mix(jour,noir,nuit);
+      float al=mix(.62,1.,smoothstep(0.,34.,y))*smoothstep(-1.,1.,y);               // le sable se devine encore, juste sous la ligne d'eau
+      float ligne=exp(-pow((y-1.6)/1.15,2.)), sous=exp(-pow((y-7.)/4.5,2.)); c=mix(c,mix(vec3(1.),vec3(.62,.90,.96),nuit),ligne*.85); c+=mix(vec3(.05),vec3(.04,.10,.12),nuit)*sous; al=max(al,ligne*.9);
+      gl_FragColor=vec4(c+(g(gl_FragCoord.xy)-.5)/200.,al); }` });

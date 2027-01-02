@@ -9,9 +9,9 @@ const s = http.createServer((q, r) => { const p = path.join(R, decodeURIComponen
     const vus = () => p.evaluate(() => { const r = document.getElementById("onglets").getBoundingClientRect(); return r.height > 20 && r.top >= 0 && r.bottom <= innerHeight; }), tape = q => p.locator(q).first().evaluate(x => x.click());
     assert.equal(await vus(), !ici, nom + " : avant le musée"); if (!ici) { await tape('#onglets [data-v="calc"]'); assert.match(await p.locator("#vue").innerText(), /Choisis d’abord ton musée/); }
     await tape('[data-a="musee"]'); assert.ok(await vus()); await tape('#onglets [data-v="calc"]'); await tape('[data-a="nouveau"]'); assert.equal(await vus(), !ici, nom + " : groupe ouvert"); if (ici) await tape('[data-a="liste"]'); else { await tape('#onglets [data-v="calc"]'); assert.ok(await p.locator('[data-a="nouveau"]').isVisible(), "Calculatrice ramène à la liste"); }
-    await tape('#onglets [data-v="bassin"]'); await p.locator('#panneau [data-a="plein"]').waitFor(); if (!ici) { const b = await p.locator('#panneau [data-a="plein"]').boundingBox(); await p.mouse.click(b.x + 30, b.y + 20); await p.waitForFunction(() => document.fullscreenElement && document.querySelector("#app.plein"));
+    await tape('#onglets [data-v="bassin"]'); await p.locator('#commandes [data-a="plein"]').waitFor(); if (!ici) { const b = await p.locator('#commandes [data-a="plein"]').boundingBox(); await p.mouse.click(b.x + 20, b.y + 20); await p.waitForFunction(() => document.fullscreenElement && document.querySelector("#app.plein"));
       await p.evaluate(() => document.exitFullscreen()); await p.waitForFunction(() => !document.fullscreenElement && !document.querySelector("#app.plein")); assert.ok(await vus()); }
-    else { await tape('#panneau [data-a="plein"]'); assert.equal(await p.evaluate(() => !!document.fullscreenElement), false); }
+    else { await tape('#commandes [data-a="plein"]'); assert.equal(await p.evaluate(() => !!document.fullscreenElement), false); }
     console.log("✓ " + nom); await c.close(); }
   await n.close(); s.close();
 })().catch(e => { console.error(e); process.exit(1); });
