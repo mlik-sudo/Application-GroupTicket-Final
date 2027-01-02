@@ -13,6 +13,7 @@ import * as reserveBassin from "./bassin/reserve.mjs";
 import { assembler } from "./lecture/lire-master.mjs";
 import * as lecteur from "./lecture/lecteur.mjs";
 import { creerVerif } from "./verif/ecran.mjs";
+import { creerMiroir } from "./miroir/ecran.mjs";
 
 const $ = i => document.getElementById(i);
 const retardDit = n => (n < 60 ? `${n} min` : hm(n)) + " de retard";
@@ -78,8 +79,8 @@ function dessiner() { $("vue").classList.remove("cherche");
   const v = $("vue"), y = v.scrollTop, cle = `${page()}|${S.ph}|${S.cur}|${S.musee}|${verif.cle()}`;
   if (S.cur && !groupe()) S.cur = null;
   $("bas").innerHTML = "";
-  const dedans = !!S.musee && page() === "bassin"; $("app").classList.toggle("eau", dedans); $("bassin").hidden = !dedans; if (!dedans) quitterBassin();
-  if (!S.musee) ecranMusee(); else if (dedans) ecranBassin(); else if (page() === "verif") verif.ecran(); else if (page() === "calc") S.cur ? ecranGroupe() : ecranListe(); else if (S.ph === "pages") ecranPages(); else if (S.ph === "relire") ecranRelire(); else ecranMaster();
+  const dedans = !!S.musee && page() === "bassin"; $("app").classList.toggle("eau", dedans); $("bassin").hidden = !dedans; if (!dedans) quitterBassin(); if (page() !== "miroir") miroir.quitter();
+  if (!S.musee) ecranMusee(); else if (dedans) ecranBassin(); else if (page() === "verif") verif.ecran(); else if (page() === "miroir") miroir.ecran(); else if (page() === "calc") S.cur ? ecranGroupe() : ecranListe(); else if (S.ph === "pages") ecranPages(); else if (S.ph === "relire") ecranRelire(); else ecranMaster();
   dessinerOnglets();
   v.scrollTop = dessiner.cle === cle ? y : 0; dessiner.cle = cle;
   if (feuille) dessinerFeuille();
@@ -92,7 +93,7 @@ const etapes = n => `<ol class="etapes">${["Lire", "Vérifier", "Caisse"].map((t
 // Un ordinateur (souris ou pavé tactile) : les onglets sont en haut et ne disparaissent jamais. Sur l'iPhone, rien ne change.
 const ORDI = matchMedia("(hover:hover) and (pointer:fine)"); ORDI.addEventListener("change", () => dessinerOnglets());
 // La barre est construite une seule fois : la lentille de verre glisse d'une page à l'autre, et un bouton touché n'est jamais recréé
-const MIROIR = false, ONGLETS = [["calc", "Calculatrice"], ["verif", "Vérifier"], ["bassin", "Bassin"], ...(MIROIR ? [["miroir", "Miroir"]] : []), ["master", "Master"]];
+const MIROIR = true, ONGLETS = [["calc", "Calculatrice"], ["verif", "Vérifier"], ["bassin", "Bassin"], ...(MIROIR ? [["miroir", "Miroir"]] : []), ["master", "Master"]];
 function dessinerOnglets() {
   const o = $("onglets"), lit = file.some(f => f.etat !== "ratee") || !!pdfEtat, p = page(), ou = ONGLETS.findIndex(x => x[0] === p); o.hidden = !ORDI.matches && (!S.musee || (p === "calc" && !!S.cur));
   $("app").classList.toggle("barre", !o.hidden);
@@ -160,7 +161,7 @@ const entres = L => L.reduce((s, g) => s + (F(g).done?.n || 0), 0);
 function ecranListe() {
   S.x = S.x.filter(x => x.musee !== S.musee || !vide({ ...x, extra: true }));
   const L = J.tous(S).sort((p, q) => (p.m ?? 1e4) - (q.m ?? 1e4)), t = heure();
-  haut(lieu(), `${aujourdhui() ? "" : jourDit(S.jour) + ". "}<b>${pl(entres(L), "personne")}</b> à ta caisse`, b("f", `${SIGNES.bilan}Bilan`, "pil", "bilan", 'aria-label="Bilan du jour"'));
+  haut(lieu(), `${aujourdhui() ? "" : jourDit(S.jour) + ". "}<b>${pl(entres(L), "personne")}</b> à ta caisse`, miroir.bouton() + b("f", `${SIGNES.bilan}Bilan`, "pil", "bilan", 'aria-label="Bilan du jour"'));
   $("vue").innerHTML = avisHtml() + rubanJour()
     + `<div class="find"><div class="chq">${SIGNES.loupe}<input id="q" type="search" autocomplete="off" autocorrect="off" enterkeyhint="search" placeholder="Nom ou numéro du groupe" aria-label="Chercher un groupe par nom ou numéro" value="${esc(cherche)}"></div><div class="seg" role="group" aria-label="Filtrer" id="flt"></div><div class="tri" role="group" aria-label="Ranger la liste">Ranger par${[["h", "heure"], ["c", "catégorie"]].map(([v, l]) => b("tri", l, "", v, `aria-pressed="${v === S.tri}"`)).join("")}</div></div>
 <div role="status">${annulerHtml()}</div>${L.filter(g => etat(g) === "fact").map(g => { const c = calc(F(g)); return `<button class="encours" data-a="groupe" data-v="${esc(g.id)}"><span><b>${esc(nom(g))}</b>${c.base ? `Calculé : ${pl(c.gratuits, "gratuité")}, ${pl(c.payants, "payant")}` : "Calcul commencé"}</span><i>À terminer ›</i></button>`; }).join("")}${L.length && !L.some(g => J.trace(F(g))) ? '<p class="petit">Touche le groupe qui arrive à la caisse pour calculer ses gratuités.</p>' : ""}<div id="gl"></div>
@@ -182,7 +183,7 @@ function remplirListe(L, t) {
 const doubleHtml = d => `<p class="note"><b>Ce numéro est déjà dans la liste :</b> ${esc(nom(d))}. ${b("groupe", "Ouvrir ce groupe", "txt", d.id)}</p>`;
 function ecranGroupe() {
   const g = groupe(), r = cur(), t = J.total(r);
-  haut(esc(nom(g)), [g.extra ? "Imprévu" : hm(g.m), g.no ? "nº " + esc(g.no) : "Sans numéro"].join(" · "), "", b("liste", SIGNES.retour, "rond", "", 'aria-label="Liste"'));
+  haut(esc(nom(g)), [g.extra ? "Imprévu" : hm(g.m), g.no ? "nº " + esc(g.no) : "Sans numéro"].join(" · "), miroir.bouton(), b("liste", SIGNES.retour, "rond", "", 'aria-label="Liste"'));
   const idf = g.extra ? `<div class="idf"><label>Nom du groupe<input type="text" data-i="xnom" autocomplete="off" maxlength="80" value="${esc(g.nom)}" placeholder="École, agence…"></label><label>Nº de réservation<input type="text" data-i="xno" autocomplete="off" inputmode="numeric" maxlength="7" value="${esc(g.no)}" placeholder="7 chiffres"></label></div>` : "";
   const ruban = r.done ? `<div class="fait"><span><b>${r.done.n === null ? "Passé à une autre caisse" : "Passé à la caisse"}</b>${r.done.n === null ? "" : ` à ${hm(r.done.s)}, ${pl(r.done.n, "personne")}${r.done.n !== t ? ". Quantités changées depuis." : ""}`}</span>${b("remettre", r.done.n === null ? "Annuler" : "Rouvrir pour corriger")}</div>` : r.abs ? `<div class="fait"><b>${r.abs === "an" ? "Réservation annulée" : "Groupe non présenté"}</b>${b("remettre", "Remettre")}</div>` : "";
   const double = g.extra && g.no ? J.tous(S).find(x => x.id !== g.id && x.no === g.no) : null;
@@ -276,7 +277,10 @@ async function donnerPdf(x, durees) { const f = fichierPdf(x, durees);
 // La page « Vérifier » vit dans verif/ : elle emprunte à l'app ses morceaux d'écran
 const verif = creerVerif({ S: () => S, page, dessiner, haut, titre, icones: { CAM, PDFI }, retour: SIGNES.retour, lecteur, jour: J.isoJour, avis: avisHtml, dire: t => { avis = t; }, avantLecture: rangerBassin, dessinerFeuille: () => dessinerFeuille(), ouvrir: (n, v) => ouvrir(n, v), fermer: () => fermer() });
 
-const FEUILLES = { ...verif.feuilles,
+// Le « Miroir » vit dans miroir/ : ses traces restent à part de la journée, des bilans et des PDF
+const miroir = creerMiroir({ page, dessiner, haut, titre, avis: avisHtml, dire: t => { avis = t; }, dessinerFeuille: () => dessinerFeuille(), ouvrir: (n, v) => ouvrir(n, v), fermer: () => fermer(), heures: () => horaire(heures, S.musee) });
+
+const FEUILLES = { ...verif.feuilles, ...miroir.feuilles,
   musee: () => titre("Ton musée") + MUSEES.map(m => b("musee", `<b>${m}</b>`, "opt", m, m === S.musee ? 'aria-current="true"' : "")).join("") + '<p class="petit">Chaque musée garde sa propre liste de passages.</p>',
   horaire: () => { const { ouvre: o, ferme: f } = horaire(heures, S.musee), choix = (x, y, l, s) => b("horaire", `<b>${l}</b><span>${s}</span>`, "opt", `${x}|${y}`, x === o && y === f ? 'aria-current="true"' : ""), rang = (l, v, moins, plus) => `<div class="row"><div><h2>${l}</h2></div><div class="step">${b("horaire", "−", "", moins, `aria-label="${l} : une heure plus tôt"`)}<span class="n">${v}${NB}h</span>${b("horaire", "+", "", plus, `aria-label="${l} : une heure plus tard"`)}</div></div>`;
     return titre(`Heures d’ouverture, ${S.musee}`) + choix(9, 17, "Hiver", "9 h à 17 h") + choix(9, 18, "Été", "9 h à 18 h") + rang("Ouverture", o, `${o - 1}|${f}`, `${o + 1}|${f}`) + rang("Fermeture", f, `${o}|${f - 1}`, `${o}|${f + 1}`) + '<p class="petit">Pour la courbe du Bassin. Gardé sur ce téléphone, pour ce musée. À changer toi-même quand la saison change.</p>'; },
@@ -379,7 +383,7 @@ function poserMaster(avant = JSON.stringify({ ...S, imp: null, ph: "jour", cur: 
 const versListe = () => { S.onglet = "calc"; if (!S.imp) S.ph = "jour"; S.cur = null; pave = null; cherche = ""; filtre = "at"; };
 const corr = (cle, c) => { S.imp.corr[cle] = { ...S.imp.corr[cle], ...c }; };
 
-const A = { ...verif.actions,
+const A = { ...verif.actions, ...miroir.actions,
   f: v => { const [n, x] = v.split("|"); pave = null; if (n === "dictee") { dit = ""; choisis = {}; gardee = false; } if (n === "comparer") ecart = false; if (n === "bilan" || n === "ancien") durees = false; dessiner(); ouvrir(n, x); },
   fermer, avis: () => { avis = ""; dessiner(); },
   musee: m => { if (!S.musee) avis = ""; S.musee = m; S.cur = null; retour = null; fermer(); dessiner(); },
