@@ -64,9 +64,10 @@ const RUBAN_F = `#version 300 es
 precision highp float; precision highp sampler2D; in vec4 i; in vec4 k; in vec2 pos; uniform vec2 taille; uniform sampler2D P,M; uniform int geste; out vec4 o; ${BRUIT}
 void main(){ vec2 uv=pos/taille; float v=i.x,u=i.y,sec=i.z,force=i.w,g=texture(P,uv).r,larg=k.w; if(texture(M,uv).r<.1) discard;
   if(geste==0){ // gouache, pinceau à poils : lent = pleine pâte ; vite = les poils se séparent
-    float n=larg*.16, poil=vn(vec2(v*n+37.,u*.006+5.))*.55+vn(vec2(v*n*2.6+11.,u*.012))*.45, fil=vn(vec2(v*n*5.+3.,u*.02));
-    float bord=1.-smoothstep(.80+.14*poil,.98,abs(v)), manque=sec*1.02-.10; float c=smoothstep(manque-.05,manque+.13,poil*.68+fil*.14+(1.-g)*.26); c*=bord*smoothstep(0.,.12,force);
-    if(c<.01) discard; o=vec4(k.rgb*(.80+.34*poil+.10*(fil-.5)),c*(.90+.10*poil)*mix(1.,.86,sec)); }
+    float n=larg*.16, poil=vn(vec2(v*n+37.,u*.006+5.))*.55+vn(vec2(v*n*2.6+11.,u*.012))*.45, fil=vn(vec2(v*n*5.+3.,u*.02)), mur=vn(vec2(u*.035+(v>0.?40.:0.),9.))*.5+vn(vec2(u*.11+(v>0.?70.:0.),3.))*.5;
+    float av=abs(v), fin=.74+.2*mur+.1*(fil-.5), bord=1.-smoothstep(fin-.035,fin+.035,av), manque=sec*1.12-.06; float c=smoothstep(manque-.06,manque+.12,poil*.6+fil*.2+(1.-g)*.3-.12*av*av); c*=bord*smoothstep(0.,.12,force);
+    if(c<.01) discard; float charge=.42+.62*poil+.42*(fil-.5)+.34*smoothstep(fin-.2,fin-.04,av)-.16*sec; // creux des poils, bourrelet au bord
+    o=vec4(k.rgb*max(.2,charge),c*mix(.97,.8,sec)*(.84+.16*poil)); }
   else if(geste==1){ // mine de graphite : elle accroche les bosses du papier
     float bord=1.-smoothstep(.35,1.,abs(v)), c=smoothstep(.62-force*.62,.95-force*.42,g*.75+vn(pos*.8)*.25)*bord; o=vec4(k.rgb*(.55+.75*force),c*(.20+.52*force)); }
   else { float c=(1.-smoothstep(1.-2.4/max(larg,2.6),1.,abs(v)))*force; o=vec4(c,c,c,c); } }`;

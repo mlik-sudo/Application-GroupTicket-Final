@@ -52,3 +52,4 @@
 .mi-n-frustration{background-image:url(images/n-frustration.webp)}
 .mi-n-colere{background-image:url(images/n-colere.webp)}
 @media (prefers-color-scheme:dark){.mi-feuille,.mi-papier,.mi-mur img,.mi-outil img,#mi-voir>img{filter:brightness(.9)}} /* la nuit, le papier n'éblouit pas */
+.mi-jours{display:grid;grid-template-columns:repeat(7,1fr);margin:0 12px 4px;font-size:13px;font-weight:600;color:var(--soft)}.mi-jours span{padding-left:6px}.mi-bloc .mi-godets{gap:8px 4px;padding-top:10px}.mi-bloc .mi-godets button{min-height:84px;gap:4px}.mi-bloc .mi-gd .mi-g{width:54px;height:54px}
