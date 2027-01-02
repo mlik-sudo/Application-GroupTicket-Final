@@ -52,9 +52,10 @@ export const horaire = (H, musee) => { const x = H?.[musee]; return Number.isInt
 export const ESPECES = {
   saumon: { f: "salmo-salar", nom: "saumon" }, morue: { f: "gadus-morhua", nom: "morue" }, sebaste: { f: "sebastes-norvegicus", nom: "sébaste" }, omble: { f: "salvelinus-alpinus", nom: "omble" },
   raie: { f: "raja-clavata", nom: "raie", robe: [1.05, .97, .84] }, bar: { f: "dicentrarchus-labrax", nom: "bar" }, esturgeon: { f: "huso-huso", nom: "esturgeon", k: 1.45, robe: [1.0, .84, .60] },
-  harengs: { f: "clupea-harengus", nom: "banc de harengs", l: .17, vif: 1.35, robe: [1.8, 1.2, .74], argent: .5 }, maquereaux: { f: "scomber-scombrus", nom: "banc de maquereaux", l: .20, vif: 1.7 }, capelans: { f: "shishamo", nom: "banc de capelans", l: .135, vif: 1.5 }, sebastes: { f: "sebastes-banc", nom: "banc de sébastes", l: .125, vif: 1.0, robe: [.92, 1.05, .92] }
+  kohaku: { f: "koi-kohaku", nom: "koï blanche et rouge", k: 1.34 }, sanke: { f: "koi-sanke", nom: "koï tricolore", k: 1.34 }, asagi: { f: "koi-asagi", nom: "koï bleue", k: 1.34 },
+  harengs: { f: "clupea-harengus", nom: "banc de harengs", l: .17, vif: .75, robe: [.92, 1.04, 1.16] }, maquereaux: { f: "scomber-scombrus", nom: "banc de maquereaux", l: .20, vif: 1.7 }, capelans: { f: "shishamo", nom: "banc de capelans", l: .135, vif: 1.5 }, sebastes: { f: "sebastes-banc", nom: "banc de sébastes", l: .125, vif: 1.0, robe: [.92, 1.05, .92] }
 };
-const PAR_TYPE = { sc: ["harengs", "saumon"], to: ["sebastes", "esturgeon", "sebaste"], st: ["maquereaux", "morue"], cj: ["capelans", "omble"], cv: ["raie"], bp: ["bar"] };
+const PAR_TYPE = { sc: ["harengs", "kohaku", "saumon"], to: ["sebastes", "sanke", "esturgeon", "sebaste"], st: ["maquereaux", "asagi", "morue"], cj: ["capelans", "omble"], cv: ["raie"], bp: ["bar"] };
 const banc = e => !!ESPECES[e].l, BANC = [8, 64]; // en dehors, un seul grand poisson
 
 /* Donne une espèce à chaque groupe présent, et s'en souvient (S.poissons) : le même groupe garde le même poisson. Jamais deux bancs pareils à la fois. */
@@ -72,5 +73,5 @@ export function peupler(S, L) {
 }
 
 /* ---- Le langage discret : une étoile de mer = 50 personnes, une anémone rouge = 250 ---- */
-export const PAR_ETOILE = 50, PAR_ANEMONE = 250, AFFLUENCE = ["c’est fluide", "à surveiller", "beaucoup de monde"];
+export const PAR_ETOILE = 50, PAR_ANEMONE = 250, AFFLUENCE = ["Fluide", "Animé", "Beaucoup de monde"];
 export function code(n) { const u = n > 0 ? Math.max(1, Math.round(n / PAR_ETOILE)) : 0, a = Math.min(8, Math.floor(u * PAR_ETOILE / PAR_ANEMONE)); return { a, e: Math.min(4, u - a * PAR_ANEMONE / PAR_ETOILE) }; }

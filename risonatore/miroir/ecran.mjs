@@ -35,7 +35,7 @@ export function creerMiroir(app) {
   }
 
   /* ---- Noter : deux touches depuis la caisse, une seule depuis la toile ---- */
-  const bouton = () => `<button data-a="f" data-v="mi-noter" class="rond mi-noter" aria-label="Noter ce que je ressens, maintenant"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg></button>`;
+  const bouton = () => `<button data-a="f" data-v="mi-noter" class="rond" aria-label="Noter ce que je ressens, maintenant"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg></button>`;
   const godets = () => `<div class="mi-godets">${N.CLES.map(k => `<button data-a="mi-note" data-v="${k}"><span class="mi-gd">${g(k, 2)}</span>${N.EMOTIONS[k].nom}</button>`).join("")}</div>`;
   // appui long = intense : la couleur monte dans le godet pendant qu'on tient
   let tenu = 0; document.addEventListener("pointerdown", e => { const x = e.target.closest?.('[data-a="mi-note"]'); fort = false; clearTimeout(tenu); if (x) { x.classList.add("tenu"); tenu = setTimeout(() => { fort = true; x.classList.add("plein"); navigator.vibrate?.(8); }, 420); } });
@@ -45,13 +45,13 @@ export function creerMiroir(app) {
   const cacher = () => { const d = $("mi-dit"); if (d) d.className = ""; };
 
   /* ---- Toile du jour ---- */
-  const auj = () => N.duJour(M, isoJour()), LT = () => Math.min(480, innerWidth) - 32, HT = () => Math.round(LT() * .8);
+  const auj = () => N.duJour(M, isoJour()), LT = () => Math.min(480, innerWidth) - 24, HT = () => Math.round(LT() * .8);
   const surToile = (L, l, h, B, e = 1) => { const u = (l - 44 * e) / ((B[1] - B[0]) * 60); return t => ({ x: 22 * e + (t.m - B[0] * 60) * u, y: 26 * e + t.y * (h - 52 * e), e }); };
   function axe(B, l, L = []) { const u = (l - 44) / (B[1] - B[0]), pas = B[1] - B[0] > 10 ? 3 : 2, H = []; for (let h = B[0]; h <= B[1]; h += pas) H.push(`<span style="left:${22 + (h - B[0]) * u}px">${h}${NB}h</span>`); return `<div class="mi-axe">${L.map(t => `<i style="left:${22 + (t.m / 60 - B[0]) * u}px"></i>`).join("")}${H.join("")}</div>`; }
   function toile() { const L = auj(), B = N.bornes(L, app.heures()), l = LT(), h = HT();
     $("vue").innerHTML = tete() + `<div class="mi-feuille" id="mi-feuille" style="width:${l}px;height:${h}px">${L.length ? "" : '<p class="mi-vide">Le papier est encore blanc.</p>'}${L.length ? `<button class="mi-touche" data-a="mi-toucher" aria-label="Ouvrir la tache touchée"></button>` : ""}</div>${axe(B, l, L)}
-      <section class="mi-bloc"><h2>Maintenant</h2><p class="t2">Touche une couleur. Tiens-la si c’est intense.</p>${godets()}</section>
-      ${L.length ? `<section class="mi-bloc"><h2>${L.length > 1 ? "Les moments notés" : "Le moment noté"}</h2>${[...L].reverse().slice(0, tout ? 99 : 4).map(ligne).join("")}${L.length > 4 && !tout ? b("mi-tout", `Voir les ${L.length} moments`, "txt plein") : ""}</section>` : `<p class="petit">Chaque couleur se pose à son heure. Le reste du papier reste blanc : rien n’est inventé entre deux moments.</p>`}`;
+      <section class="carte mi-bloc"><h2>Maintenant</h2><p class="t2">Touche une couleur. Tiens-la si c’est intense.</p>${godets()}</section>
+      ${L.length ? `<section class="carte mi-bloc"><h2>${L.length > 1 ? "Les moments notés" : "Le moment noté"}</h2>${[...L].reverse().slice(0, tout ? 99 : 4).map(ligne).join("")}${L.length > 4 && !tout ? b("mi-tout", `Voir les ${L.length} moments`, "txt plein") : ""}</section>` : `<p class="petit">Chaque couleur se pose à son heure. Le reste du papier reste blanc : rien n’est inventé entre deux moments.</p>`}`;
     const pl0 = surToile(L, l, h, B), parId = [...L].sort((a, c) => a.id - c.id); peindre($("mi-feuille"), l, h, parId, pl0, `jour${isoJour()}${B}`); toile.place = pl0; }
   const ligne = t => b("f", `${g(t.e, t.i)}<span><b>${esc(N.nomme(t))}</b><small>${t.mot ? N.EMOTIONS[t.e].nom + ", " : ""}${N.FORCES[t.i]}</small></span><time>${hm(t.m)}</time>`, "mi-ligne", "mi-trace|" + t.id);
 
@@ -76,9 +76,9 @@ export function creerMiroir(app) {
     const nu = N.nuancier(L), absentes = N.CLES.filter(k => !nu.some(x => x.e === k)), champ = (k, q) => `<label class="mi-champ">${q}<textarea data-mi="${k}" data-p="${Q.cle}" rows="2" maxlength="500">${esc(R[k] || "")}</textarea></label>`;
     $("vue").innerHTML = h + `<div class="mi-per">${b("mi-recul", "‹", "", recul + 1, 'aria-label="Période précédente"')}<h2>${nomP}</h2>${b("mi-recul", "›", "", recul - 1, `aria-label="Période suivante" ${recul ? "" : "disabled"}`)}</div>
       <div class="mi-feuille" id="mi-feuille" style="width:${l}px;height:${H}px"><div class="mi-cases ${sem ? "sem" : ""}" style="--h:${hr}px">${Array.from({ length: rangs * (sem ? 1 : 7) }, (_, i) => { const j = Q.jours[sem ? i : i - col]; return `<span>${j ? sem ? midi(j).toLocaleDateString("fr-CA", { weekday: "short" }).replace(".", "") : midi(j).getDate() : ""}</span>`; }).join("")}</div></div>
-      ${L.length ? `<section class="mi-bloc"><h2>D’abord, regarde sans lire</h2><p class="t2">Seulement le rythme des couleurs et les blancs. Puis, si tu veux :</p><ul class="mi-questions"><li>Quelles couleurs reviennent ? Lesquelles manquent ?</li><li>Un même moment de la journée appelle-t-il la même couleur ?</li><li>Y a-t-il un jour où tout change ? Que s’est-il passé autour ?</li></ul></section>
-      <section class="mi-bloc"><h2>Le nuancier</h2><div class="mi-nuancier">${nu.map(x => `<i class="mi-n-${x.e}" style="flex:${x.part}"></i>`).join("")}</div><p class="mi-legende">${nu.map(x => `<span>${g(x.e)}<b>${N.EMOTIONS[x.e].nom}</b></span>`).join("")}</p>${absentes.length ? `<p class="t2">Jamais posées : ${absentes.map(k => N.EMOTIONS[k].nom.toLowerCase()).join(", ")}.</p>` : ""}</section>
-      <section class="mi-bloc">${champ("note", "Ce que je remarque")}${sem ? "" : champ("pas", "Un seul ajustement pour la suite")}</section>` : `<p class="petit">${recul ? "Aucune trace dans cette période." : "Les couleurs notées apparaîtront ici, à leur jour et à leur heure."}</p>`}`;
+      ${L.length ? `<section class="carte mi-bloc"><h2>D’abord, regarde sans lire</h2><p class="t2">Seulement le rythme des couleurs et les blancs. Puis, si tu veux :</p><ul class="mi-questions"><li>Quelles couleurs reviennent ? Lesquelles manquent ?</li><li>Un même moment de la journée appelle-t-il la même couleur ?</li><li>Y a-t-il un jour où tout change ? Que s’est-il passé autour ?</li></ul></section>
+      <section class="carte mi-bloc"><h2>Le nuancier</h2><div class="mi-nuancier">${nu.map(x => `<i class="mi-n-${x.e}" style="flex:${x.part}"></i>`).join("")}</div><p class="mi-legende">${nu.map(x => `<span>${g(x.e)}<b>${N.EMOTIONS[x.e].nom}</b></span>`).join("")}</p>${absentes.length ? `<p class="t2">Jamais posées : ${absentes.map(k => N.EMOTIONS[k].nom.toLowerCase()).join(", ")}.</p>` : ""}</section>
+      <section class="carte mi-bloc">${champ("note", "Ce que je remarque")}${sem ? "" : champ("pas", "Un seul ajustement pour la suite")}</section>` : `<p class="petit">${recul ? "Aucune trace dans cette période." : "Les couleurs notées apparaîtront ici, à leur jour et à leur heure."}</p>`}`;
     peindre($("mi-feuille"), l, H, L, place, Q.cle + B); }
   const borne = x => Math.max(0, Math.min(1, x));
   function montrerOeuvre() { const o = oeuvres?.find(o => o.id === voit); let d = $("mi-voir"); if (!o) { d?.remove(); return; } if (!d) { d = document.createElement("section"); d.id = "mi-voir"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); document.body.append(d); $("app").inert = true; }
