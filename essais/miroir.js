@@ -3,9 +3,10 @@
 const [, , moteur = "chromium", sortie = "/tmp/captures-miroir"] = process.argv, playwright = require("playwright"), { devices } = playwright, http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert/strict");
 const R = path.join(__dirname, "../risonatore"), TYPES = { html: "text/html", mjs: "text/javascript", js: "text/javascript", css: "text/css", json: "application/json", webmanifest: "application/manifest+json", png: "image/png", webp: "image/webp", wasm: "application/wasm", woff2: "font/woff2" };
 const serveur = http.createServer((q, r) => { const f = decodeURIComponent(new URL(q.url, "http://x").pathname).slice(1) || "index.html", p = path.join(R, f); if (!p.startsWith(R) || !fs.existsSync(p)) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-type": TYPES[p.split(".").pop()] || "application/octet-stream" }); fs.createReadStream(p).pipe(r); });
+let page;
 (async () => {
   fs.mkdirSync(sortie, { recursive: true }); await new Promise(ok => serveur.listen(0, ok)); const base = `http://localhost:${serveur.address().port}/`;
-  const n = await playwright[moteur].launch(moteur === "chromium" ? { args: ["--enable-unsafe-swiftshader"] } : {}), ctx = await n.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, locale: "fr-CA", timezoneId: "America/Toronto" }), p = await ctx.newPage(), erreurs = [];
+  const n = await playwright[moteur].launch(moteur === "chromium" ? { args: ["--enable-unsafe-swiftshader"] } : {}), ctx = await n.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1, locale: "fr-CA", timezoneId: "America/Toronto" }), p = page = await ctx.newPage(), erreurs = [];
   await ctx.addInitScript(() => { globalThis.MIROIR_ECH = .5; }); // petite feuille : l'essai n'a pas de carte graphique
   p.setDefaultTimeout(20000); p.on("pageerror", e => erreurs.push(String(e))); p.on("console", m => m.type() === "error" && !/404|ERR_|Failed to load|Could not connect/.test(m.text()) && erreurs.push(m.text()));
   const a = (x, v) => p.locator(`[data-a="${x}"]${v !== undefined ? `[data-v="${v}"]` : ""}`).first(), tape = (x, v) => a(x, v).tap(), m = (x, v) => p.locator(`.mi-atelier [data-m="${x}"]${v !== undefined ? `[data-w="${v}"]` : ""}`).first(), etape = t => console.log("✓", t), cap = x => p.screenshot({ path: `${sortie}/${x}.png` });
@@ -38,4 +39,4 @@ const serveur = http.createServer((q, r) => { const f = decodeURIComponent(new U
   if (moteur === "chromium") { await p.waitForFunction(() => !!navigator.serviceWorker.controller); await new Promise(ok => { serveur.close(ok); serveur.closeAllConnections(); }); }
   await p.reload(); await tape("onglet", "miroir"); await peinte(".mi-toile", .01); await tape("mi-vue", "galerie"); await p.locator(".mi-mur img").first().waitFor(); assert.equal(await p.locator(".mi-mur button").count(), 4); await tape("mi-rangee", "semaine"); assert.equal(await p.inputValue('[data-mi="note"]'), "Le matin est bleu."); etape(moteur === "chromium" ? "app fermée, serveur coupé : tout est encore là" : "app fermée : tout est encore là");
   assert.deepEqual(erreurs, []); etape("aucune erreur"); await n.close(); serveur.close();
-})().catch(e => { console.error("✗", e); process.exit(1); });
+})().catch(async e => { console.error("✗", e); await page?.screenshot({ path: sortie + "/echec.png" }).catch(() => {}); console.error(await page?.locator("#vue").innerText().catch(() => "")); process.exit(1); });
