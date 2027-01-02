@@ -1,7 +1,7 @@
 /* LE BASSIN À L'ÉCRAN. Reçoit les groupes présents et les fait nager ; ne sait rien de la caisse ni du Master. */
 import * as T from "./lib/three.module.min.js";
 import { GLTFLoader } from "./lib/GLTFLoader.js";
-import { commun, creerCaustiques, creerRayons, matiereDecor, matierePoisson, matiereAlgue, matiereVivant, creerNeige, NB_OMBRES } from "./eau.mjs";
+import { commun, creerCaustiques, creerRayons, matiereDecor, matierePoisson, matiereAlgue, matiereVivant, creerNeige, matiereNuit, matiereLueur, matiereVerre, NB_OMBRES } from "./eau.mjs";
 import { touffe, anemone as fabriquerAnemone } from "./plantes.mjs";
 import { fabriquerPoisson, ALLURES } from "./poissons.mjs";
 import { ESPECES } from "../noyau/bassin.mjs";
@@ -12,7 +12,7 @@ export const PANNEAU = .56, MAX = 30; // part de l'écran prise par les détails
 /* boite : l'élément qui contient la toile ; etiquette : le nom flottant ; toucher(id ou null) ; avance(0 à 1).
    marges() : { droite, dessous } en pixels quand les détails entourent l'eau (grand écran), sinon null.
    Rend { montrer, marche, plein, choisir, fermer }. */
-export async function creerBassin({ boite, toile, etiquette, toucher, avance: note, perdu, marges = () => null }) {
+export async function creerBassin({ boite, toile, etiquette, toucher, avance: note, perdu, marges = () => null, nuit = false, calme = false }) {
   // ---------- Scène ----------
   const RATIO = 1.6, FOV = 46, tan = Math.tan(FOV / 2 * Math.PI / 180);
   const rendu = new T.WebGLRenderer({ canvas: toile, antialias: true, powerPreference: "high-performance" });
@@ -87,7 +87,7 @@ export async function creerBassin({ boite, toile, etiquette, toucher, avance: no
       if (!this.part && (dist < Math.max(.35, this.L * .8) || this.pas > 26)) this.viser();
       // chaque groupe doit pouvoir se compter à l'œil : on fait demi-tour avant de quitter le cadre
       const ec = this.p.x - centreX(4.2 - this.p.z), bord = demiL(4.2 - this.p.z); if (!this.part && this.pas > 2 && Math.abs(ec) > Math.max(bord * .45, bord - this.L * .5 - .1) && (this.but.x - centreX(4.2 - this.but.z)) * ec > 0) this.viser();
-      for (const q of poissons) if (q !== this) { const e = this.p.clone().sub(q.p), r = (this.L * this.creux + q.L * q.creux) * 1.24 + .12; e.z *= .45 + .55 * foule; e.y *= 1.25; const l = e.length(); if (l < r) { e.z *= 1.2; e.y *= 1.9; d.addScaledVector(e, (r - l) / r * 3.2 * dist / (l + .05)); } }
+      for (const q of dore ? [...poissons, dore] : poissons) if (q !== this) { const e = this.p.clone().sub(q.p), r = (this.L * this.creux + q.L * q.creux) * 1.24 + .12; e.z *= .45 + .55 * foule; e.y *= 1.25; const l = e.length(); if (l < r) { e.z *= 1.2; e.y *= 1.9; d.addScaledVector(e, (r - l) / r * 3.2 * dist / (l + .05)); } }
       d.z *= .36; d.normalize(); const mur = this.part ? 0 : Math.max(0, Math.min(1.6, (Math.abs(ec) - Math.max(.12, bord - this.L * .45) * .20) / (bord * .4))); if (mur) { d.x -= Math.sign(ec) * mur * 1.7; d.normalize(); }   // paroi douce : plus on approche du bord, plus on tourne
       const creux = this.part ? 0 : Math.max(0, Math.min(1, (this.zl + .3 - this.p.z) / .6)), vitre = this.part ? 0 : Math.max(0, Math.min(1, (this.p.z - this.zm) / .4)); if (creux || vitre) { d.z += creux * 1.6 - vitre * 1.2; d.normalize(); } // ni derrière les roches, ni contre la vitre : un groupe compté se voit
       let dy = Math.atan2(-d.z, d.x) - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (!creux && Math.abs(dy) > 1.7 && Math.sin(this.yaw + dy / 2) < 0) dy -= Math.sign(dy) * 6.2832;   // on fait demi-tour vers le fond, jamais le nez contre la vitre
@@ -136,7 +136,7 @@ export async function creerBassin({ boite, toile, etiquette, toucher, avance: no
       const F = this.fil, l = this.l; if (!F.length) { const c = Math.cos(this.yaw) * this.v, s = Math.sin(this.yaw) * this.v; this.axe = this.yaw; F.push([t, this.p.x, this.p.y, this.p.z], [t - 2, this.p.x - 2 * c, this.p.y, this.p.z + 2 * s]); }
       else F.unshift([t, this.p.x, this.p.y, this.p.z]); while (F.length > 3 && F[F.length - 2][0] < t - 1.5) F.pop();
       let da = this.yaw - this.axe; da = Math.atan(Math.tan(da)); this.axe += Math.max(-.3, Math.min(.3, da * .5)) * dt;   // l'ovale est le même dans les deux sens : inutile de le retourner
-      const ca = Math.cos(this.axe), sa = Math.sin(this.axe), gros = poissons.filter(q => !q.petits && q.p.distanceTo(this.p) < this.L + q.L + .5), ouv = this.k * (1 + .10 * Math.sin(t * .21 + this.dec)); let k = 0; this.c.set(0, 0, 0);
+      const ca = Math.cos(this.axe), sa = Math.sin(this.axe), gros = (dore ? [...poissons, dore] : poissons).filter(q => !q.petits && q.p.distanceTo(this.p) < this.L + q.L + .5), ouv = this.k * (1 + .10 * Math.sin(t * .21 + this.dec)); let k = 0; this.c.set(0, 0, 0);
       this.petits.forEach((o, i) => {
         const quand = t - o.r; while (k < F.length - 2 && F[k + 1][0] > quand) k++; const A = F[k], B = F[k + 1], h = Math.max(0, Math.min(1, (A[0] - quand) / Math.max(1e-6, A[0] - B[0])));
         const w = l * .30, qx = o.q[0] * ouv + w * 1.3 * Math.sin(t * .31 * o.f + o.a), qy = o.q[1] * ouv + w * Math.sin(t * .43 * o.f + o.b), qz = o.q[2] * ouv + w * Math.sin(t * .37 * o.f + o.a * 2);
@@ -153,6 +153,24 @@ export async function creerBassin({ boite, toile, etiquette, toucher, avance: no
       this.c.divideScalar(this.petits.length); this.aPos.needsUpdate = this.aRot.needsUpdate = this.aMot.needsUpdate = true;
     }
   }
+  /* Le poisson doré : toujours là, avant le premier groupe et après le dernier, au centre. Il ne compte personne.
+     « Tout change, tout fluctue, mais le centre demeure. » Il n'est pas dans « poissons » : aucun chiffre ne le voit. */
+  let dore = null;
+  class Dore {
+    constructor(e) { this.mat = matierePoisson(e.peau, e.v, false, false, 1.2, [1.34, .71, .28], e.allure); this.o = new T.Mesh(e.geo, this.mat); this.o.rotation.order = "YZX"; this.o.frustumCulled = false; this.o.renderOrder = 20; scene.add(this.o);
+      this.lueur = new T.Mesh(new T.PlaneGeometry(1, 1), matiereLueur()); this.lueur.renderOrder = 19; this.lueur.frustumCulled = false; scene.add(this.lueur);
+      this.p = new T.Vector3(); this.c = this.p; this.creux = .30; this.yaw = .35; this.taux = 0; this.phase = 0; this.nageoire = 0; this.cote = 1; this.demi = 20; this.place = false; }
+    avance(dt, t) {
+      const d = 3.75, h = hautVu(d), b = Math.max(basVu(d), .1); this.L = Math.min(.92, demiL(d) * .66, (h - b) * .46); this.o.scale.setScalar(this.L);
+      const x = centreX(d) + demiL(d) * .07 * Math.sin(t * .13), y = b + (h - b) * .50 + (h - b) * .030 * Math.sin(t * .41) + (h - b) * .025 * Math.sin(t * .17 + 1), z = 4.2 - d + .10 * Math.sin(t * .09);
+      if (!this.place) { this.p.set(x, y, z); this.place = true; } const k = Math.min(1, dt * 2.2); this.p.x += (x - this.p.x) * k; this.p.y += (y - this.p.y) * k; this.p.z += (z - this.p.z) * k;
+      if ((this.demi -= dt) < 0) { this.cote *= -1; this.demi = 26 + 14 * alea(); } // de temps en temps, il se retourne sur place, vers le fond
+      const vise = (this.cote > 0 ? .30 : Math.PI - .30) + .16 * Math.sin(t * .19), e = vise - this.yaw, taux = Math.max(-.55, Math.min(.55, e * .8)); this.taux += (taux - this.taux) * Math.min(1, dt * 1.4); this.yaw += this.taux * dt;
+      this.phase += dt * 6.283 * (.34 + .5 * Math.abs(this.taux)); this.nageoire += dt * 1.9;
+      this.o.position.copy(this.p); this.o.rotation.set(-this.taux * .25, this.yaw, .05 * Math.sin(t * .33)); this.mat.uniforms.moteur.value.set(this.phase, .62 + .3 * Math.abs(this.taux), Math.max(-.44, Math.min(.44, -this.taux * .8)), this.nageoire);
+      this.lueur.position.copy(this.p); this.lueur.position.z -= .12; this.lueur.scale.setScalar(this.L * 2.5); }
+    pres(x, y) { const [a, b] = ecran(this.p); return Math.hypot(a - x, (b - y) * 1.5) < this.L * fh / (2 * tan * 3.75) * .5; }
+  }
   const naitre = (g, deja) => new (ESPECES[g.esp].l ? Banc : Poisson)(g, deja);
 
 
@@ -162,14 +180,20 @@ export async function creerBassin({ boite, toile, etiquette, toucher, avance: no
     const f0 = Math.max(0, Math.min(1, (poissons.length - 10) / 18)); foule += (f0 - foule) * Math.min(1, dt * .5); taille = (W < H * .8 ? .82 : 1) * (1 - foule * (large() ? .22 : .28));
     temps += dt; commun.temps.value = temps;
     for (let i = poissons.length; i--;) if (!poissons[i].avance(dt, temps)) { poissons[i].retirer(); poissons.splice(i, 1); }
-    commun.nbOmbres.value = Math.min(NB_OMBRES, poissons.length);
-    for (let i = 0; i < NB_OMBRES; i++) { const f = poissons[i], o = commun.ombres.value[i]; if (f) { o.set(f.c.x, f.c.y, f.c.z, f.L * f.presence); const a = f.petits ? f.axe : f.yaw; commun.ombresDir.value[i].set(Math.cos(a), -Math.sin(a), f.petits ? .5 : f.raie ? .95 : .72, f.raie ? .40 : .13); } else o.set(0, -9, 0, 0); }
+    dore?.avance(dt, temps); commun.nuit.value += (nuitVise - commun.nuit.value) * Math.min(1, dt * 1.6); if (Math.abs(nuitVise - commun.nuit.value) < .003) commun.nuit.value = nuitVise;
+    commun.nbOmbres.value = Math.min(NB_OMBRES, poissons.length + 1);
+    for (let i = 0; i < NB_OMBRES; i++) { const f = i < poissons.length ? poissons[i] : i === poissons.length ? dore : null, o = commun.ombres.value[i]; if (f) { o.set(f.c.x, f.c.y, f.c.z, f.L * (f.presence ?? 1)); const a = f.petits ? f.axe : f.yaw; commun.ombresDir.value[i].set(Math.cos(a), -Math.sin(a), f.petits ? .5 : f.raie ? .95 : .72, f.raie ? .40 : .13); } else o.set(0, -9, 0, 0); }
     semis.forEach((f, i) => f(i ? compte.e : compte.a, dt));
     pan += (panVise - pan) * Math.min(1, dt * 6); ouvert += (ouvertVise - ouvert) * Math.min(1, dt * 5); if (Math.abs(ouvert - ouvertVise) < .001) ouvert = ouvertVise; cadrer();
     const f = ouvertVise && choisi && poissons.find(q => q.g.id === choisi && !q.part); etiquette.hidden = !f;
     if (f) { const [x, y] = ecran(f.c.clone().add(new T.Vector3(0, f.sommet, 0))), l = etiquette.offsetWidth / 2 + 8, dessous = y < 56; etiquette.textContent = f.g.nom || "Groupe sans nom"; etiquette.style.transform = `translate(${Math.max(l, Math.min(Wv() - l, x))}px,${dessous ? ecran(f.c.clone().sub(new T.Vector3(0, f.sommet, 0)))[1] + 12 : y - 12}px) translate(-50%,${dessous ? 0 : -100}%)`; }
   }
-  let faisceaux; const rendre = () => { caustiques(); faisceaux(); rendu.clear(); rendu.render(scene, cam); };
+  let faisceaux, glisse = 0, nuitVise = nuit ? 1 : 0; commun.nuit.value = nuitVise;
+  const verre = new T.Scene(), vitre = new T.Mesh(new T.PlaneGeometry(2, 2), matiereVerre()), oeilVerre = new T.Camera(); vitre.frustumCulled = false; verre.add(vitre); vitre.material.uniforms.calme.value = calme ? 1 : 0;
+  // Le haut de l'écran : l'aquarium. Le bas : l'eau de verre, dans la même toile. Chaque moitié ne dessine que ses points : ce n'est pas plus lourd qu'avant.
+  const rendre = () => { caustiques(); faisceaux(); const bord = M ? H : H * (1 - PANNEAU * ouvert), u = vitre.material.uniforms; rendu.setScissorTest(false); rendu.clear();
+    if (bord < H - 1) { const la = Math.min(H, bord + 146); rendu.setScissor(0, H - la, W, la); rendu.setScissorTest(true); rendu.render(scene, cam); u.haut.value = bord + 8; u.dim.value.set(W, H, echelle); u.glisse.value = glisse; rendu.setScissor(0, 0, W, H - bord + 12); rendu.render(verre, oeilVerre); rendu.setScissorTest(false); }
+    else rendu.render(scene, cam); };
   function boucle(t) {
     if (!tourne) return; requestAnimationFrame(boucle);
     const reel = avant ? t - avant : 16; avant = t; const dt = Math.min(.05, reel / 1000); lisse += (dt - lisse) * (Math.abs(dt - lisse) > .03 ? 1 : .15); avance(lisse); rendre(); // un petit retard d'image ne doit pas se voir dans la nage
@@ -202,35 +226,36 @@ export async function creerBassin({ boite, toile, etiquette, toucher, avance: no
   ecoute("pointerdown", e => { doigt = { x: e.clientX, p: panVise, b: false }; toile.setPointerCapture(e.pointerId); });
   ecoute("pointermove", e => { if (!doigt) return; const d = e.clientX - doigt.x; if (Math.abs(d) > 9) doigt.b = true; if (doigt.b) { const m = Math.min(.5, Wv() / fw / 2); panVise = Math.max(m, Math.min(1 - m, doigt.p - d / fw)); } });
   ecoute("pointercancel", () => { doigt = null; });
-  ecoute("pointerup", e => { const d = doigt; doigt = null; if (!d || d.b) return; const r = toile.getBoundingClientRect(); let m = null, md = 1e9; if (ouvertVise) for (const f of poissons) { const k = f.part ? 1e9 : f.pres(e.clientX - r.left, e.clientY - r.top); if (k < md) { md = k; m = f; } } toucher(m ? m.g.id : null); });
+  ecoute("pointerup", e => { const d = doigt; doigt = null; if (!d || d.b) return; const r = toile.getBoundingClientRect(); let m = null, md = 1e9; if (ouvertVise) for (const f of poissons) { const k = f.part ? 1e9 : f.pres(e.clientX - r.left, e.clientY - r.top); if (k < md) { md = k; m = f; } } toucher(m ? m.g.id : null, !m && !!dore?.pres(e.clientX - r.left, e.clientY - r.top)); });
   ecoute("webglcontextlost", e => { e.preventDefault(); perdu(); }); // iOS peut reprendre la mémoire graphique
 
   function fermer() { tourne = false; fin.abort(); taille_.disconnect(); etiquette.hidden = true; rendu.dispose(); rendu.forceContextLoss(); }
   const taille_ = new ResizeObserver(() => { tailler(); if (decor && tourne) rendre(); });
 
   try {
-    const tl = new T.TextureLoader(), gl = new GLTFLoader(), noms = Object.entries(ESPECES), total = 4 + noms.length; let fait = 0; const compter = x => { note(++fait / total); return x; };
+    const tl = new T.TextureLoader(), gl = new GLTFLoader(), noms = Object.entries(ESPECES), total = 5 + noms.length; let fait = 0; const compter = x => { note(++fait / total); return x; };
     const image = async f => { const u = URL.createObjectURL(new Blob([await lire(f)], { type: f.endsWith("png") ? "image/png" : "image/webp" })); try { const t = await tl.loadAsync(u); t.colorSpace = T.NoColorSpace; return t; } finally { URL.revokeObjectURL(u); } };
     const maille = async f => gl.parseAsync(await lire(f), ""), fixe = f => image(f).then(t => { t.generateMipmaps = false; t.minFilter = T.LinearFilter; return compter(t); });
     const [amb, sun, prof, etoile] = await Promise.all([fixe("decor/amb.webp"), fixe("decor/sun.webp"), fixe("decor/z.png").then(t => { t.minFilter = t.magFilter = T.NearestFilter; return t; }), maille("modeles/etoile.glb").then(compter),
       ...noms.map(async ([k, c]) => { const f = c.f.replace("sebastes-banc", "sebastes-norvegicus"), peau = await image(`modeles/${f}-peau.webp`);
         if (k === "raie") { peau.flipY = false; (await maille(`modeles/${f}.glb`)).scene.traverse(o => { if (o.isMesh) especes[k] = { geo: o.geometry, peau, v: o.material.userData.aqua.values }; }); }
-        else especes[k] = { ...fabriquerPoisson(f, !c.l, f === "sebastes-norvegicus" ? .86 : 1), peau, allure: { ...ALLURES[f], ...(c.argent && { argent: c.argent }) } };
+        else especes[k] = { ...fabriquerPoisson(f, !c.l, f === "sebastes-norvegicus" ? .86 : f.startsWith("koi") ? 1.14 : 1), peau, allure: { ...ALLURES[f], ...(c.argent && { argent: c.argent }) } };
         compter(); })]);
+    { const f = "poisson-dore"; especes.dore = { ...fabriquerPoisson(f, true, 1.2), peau: await image(`modeles/${f}-peau.webp`), allure: ALLURES[f] }; compter(); }
     decor = matiereDecor({ amb, sun, prof }); faisceaux = creerRayons(rendu, decor); decor.uniforms.oeil.value.copy(cam.position); decor.uniforms.base.value.copy(cam.matrixWorld); decor.uniforms.demi.value.set(tan * RATIO, tan);
     const fond = new T.Mesh(new T.PlaneGeometry(2, 2), decor); fond.frustumCulled = false; fond.renderOrder = -9; scene.add(fond);
     // laminaires dorées, zostère verte, algue rouge pourpre : chaque touffe est différente
     const V3 = (...a) => new T.Vector3(...a), algues = [matiereAlgue(V3(.055, .028, .006), V3(.300, .138, .014), 0), matiereAlgue(V3(.026, .046, .016), V3(.130, .205, .058), 1), matiereAlgue(V3(.050, .006, .022), V3(.235, .034, .080), 2)];
     PLANTES.forEach(([x, y, z, h, c], i) => { const m = new T.Mesh(touffe(c, i + 3), algues[c]); m.position.set(x, y - .055 * h, z); m.scale.set(h, h, h); m.frustumCulled = false; scene.add(m); });
     semer(fabriquerAnemone().scale(1.35, 1.35, 1.35), matiereVivant(true), ANEMONES, [[.95, .030, .055], [.90, .028, .075], [.96, .045, .045]], 'a'); etoile.scene.traverse(o => o.isMesh && semer(o.geometry, matiereVivant(false), ETOILES, [[.72, .17, .045], [.66, .13, .05]], 'e'));
-    neige = creerNeige(); scene.add(neige); tailler();
-    for (const [k, e] of Object.entries(especes)) { const m = matierePoisson(e.peau, e.v, k === 'raie', !!ESPECES[k].l); rendu.initTexture(e.peau); const o = new T.Mesh(e.geo, m); scene.add(o); rendu.compile(scene, cam); scene.remove(o); } // tout est prêt avant la première image : aucun à-coup quand une espèce arrive
+    neige = creerNeige(); scene.add(neige); tailler(); { const n = new T.Mesh(new T.PlaneGeometry(2, 2), matiereNuit()); n.frustumCulled = false; n.renderOrder = 15; scene.add(n); } dore = new Dore(especes.dore);
+    for (const [k, e] of Object.entries(especes)) { const m = matierePoisson(e.peau, e.v, k === 'raie', !!ESPECES[k]?.l); rendu.initTexture(e.peau); const o = new T.Mesh(e.geo, m); scene.add(o); rendu.compile(scene, cam); scene.remove(o); } // tout est prêt avant la première image : aucun à-coup quand une espèce arrive
     taille_.observe(boite);
   } catch (e) { fermer(); throw e; }
 
   return {
     laisser(s) { for (let i = s * 24; i-- > 0;) avance(1 / 24); }, // le bassin vit s secondes sans être dessiné : sert aux essais
-    rythme(k) { rythme = k; },
+    rythme(k) { rythme = k; }, nuit(v) { nuitVise = v ? 1 : 0; }, glisser(y) { glisse = y; }, // jour ou nuit ; défilement du panneau : l'eau suit un peu, de plus loin
     montrer, fermer, choisir(id) { choisi = id; },
     marche(v) { if (v === tourne) return; tourne = v; avant = 0; somme = nb = 0; if (v) requestAnimationFrame(boucle); },
     plein(v) { const x = v ? 0 : 1; if (x === ouvertVise) return; ouvertVise = x; for (const f of poissons) if (!f.part) f.pas = 25.2; } // le cadre change : une seconde plus tard, chacun choisit une nouvelle destination, bien en vue
