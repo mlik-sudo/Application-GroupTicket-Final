@@ -46,7 +46,7 @@ export function creerMiroir(app) {
   const cacher = () => { const d = $("mi-dit"); if (d) d.className = ""; };
 
   /* ---- Toile du jour ---- */
-  const auj = () => N.duJour(M, isoJour()), LT = () => Math.min(480, innerWidth) - 24, HT = () => Math.round(Math.max(LT() * .5, Math.min(LT() * .8, innerHeight - 484)));
+  const auj = () => N.duJour(M, isoJour()), LT = () => Math.min(480, innerWidth) - 24, HT = () => Math.round(Math.max(LT() * .5, Math.min(LT() * .8, innerHeight - 560)));
   const surToile = (L, l, h, B, e = 1) => { const u = (l - 44 * e) / ((B[1] - B[0]) * 60); return t => ({ x: 22 * e + (t.m - B[0] * 60) * u, y: 26 * e + t.y * (h - 52 * e), e }); };
   function axe(B, l, L = []) { const u = (l - 44) / (B[1] - B[0]), pas = B[1] - B[0] > 10 ? 3 : 2, H = []; for (let h = B[0]; h <= B[1]; h += pas) H.push(`<span style="left:${22 + (h - B[0]) * u}px">${h}${NB}h</span>`); return `<div class="mi-axe">${L.map(t => `<i style="left:${22 + (t.m / 60 - B[0]) * u}px"></i>`).join("")}${H.join("")}</div>`; }
   function toile() { const L = auj(), B = N.bornes(L, app.heures()), l = LT(), h = HT();
