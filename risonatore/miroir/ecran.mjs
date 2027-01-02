@@ -6,6 +6,7 @@ import { isoJour } from "../noyau/journee.mjs";
 import { Peinture, densite } from "./peinture.mjs";
 import { OUTILS, ouvrirAtelier, legendeHtml } from "./atelier.mjs";
 import * as reserve from "./reserve.mjs";
+import { OBJETS } from "../icones.mjs";
 
 const PIG = Object.fromEntries(N.CLES.map(k => [k, densite(N.EMOTIONS[k].teinte)])), ECH = () => globalThis.MIROIR_ECH || 2;
 const midi = iso => new Date(iso + "T12:00"), jourDit = iso => midi(iso).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" }), court = iso => midi(iso).toLocaleDateString("fr-CA", { day: "numeric", month: "short" });
@@ -35,7 +36,7 @@ export function creerMiroir(app) {
   }
 
   /* ---- Noter : deux touches depuis la caisse, une seule depuis la toile ---- */
-  const bouton = () => `<button data-a="f" data-v="mi-noter" class="rond" aria-label="Noter ce que je ressens, maintenant">${ICONES.miroir}</button>`;
+  const bouton = () => `<button data-a="f" data-v="mi-noter" class="rond" aria-label="Noter ce que je ressens, maintenant">${OBJETS.miroir}</button>`;
   const godets = () => `<div class="mi-godets">${N.CLES.map(k => `<button data-a="mi-note" data-v="${k}"><span class="mi-gd">${g(k, 2)}</span>${N.EMOTIONS[k].nom}</button>`).join("")}</div>`;
   // appui long = intense : la couleur monte dans le godet pendant qu'on tient
   let tenu = 0; document.addEventListener("pointerdown", e => { const x = e.target.closest?.('[data-a="mi-note"]'); fort = false; clearTimeout(tenu); if (x) { x.classList.add("tenu"); tenu = setTimeout(() => { fort = true; x.classList.add("plein"); navigator.vibrate?.(8); }, 420); } });

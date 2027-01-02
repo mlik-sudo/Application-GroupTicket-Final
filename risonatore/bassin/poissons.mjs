@@ -51,7 +51,7 @@ export function fabriquerPoisson(nom, detail = true, haut = 1) {
 export const ALLURES = {
   'salmo-salar': { argent: .85, h: [.085, .105, .115], b: [.30, .32, .31], iris: [.60, .50, .28] }, 'gadus-morhua': { argent: .16, h: [.17, .13, .065], b: [.24, .20, .13], iris: [.55, .47, .30] },
   'sebastes-norvegicus': { argent: .12, h: [.72, .10, .035], b: [.80, .13, .05], iris: [.75, .30, .10] }, 'salvelinus-alpinus': { argent: .22, h: [.10, .11, .095], b: [.70, .13, .035], iris: [.62, .52, .28] },
-  'koi-kohaku': { argent: .16, h: [.80, .74, .68], b: [.84, .80, .76], iris: [.50, .46, .36] }, 'koi-sanke': { argent: .16, h: [.78, .74, .72], b: [.84, .80, .76], iris: [.50, .46, .36] }, 'koi-asagi': { argent: .22, h: [.30, .42, .52], b: [.80, .24, .08], iris: [.50, .46, .36] }, 'poisson-dore': { argent: .34, h: [1.0, .40, .035], b: [1.0, .46, .06], iris: [.80, .52, .14] },
+  'koi-kohaku': { argent: .16, h: [.80, .74, .68], b: [.84, .80, .76], iris: [.50, .46, .36] }, 'koi-sanke': { argent: .16, h: [.78, .74, .72], b: [.84, .80, .76], iris: [.50, .46, .36] }, 'koi-asagi': { argent: .22, h: [.30, .42, .52], b: [.80, .24, .08], iris: [.50, .46, .36] }, 'poisson-dore': { argent: .34, h: [1.0, .30, .045], b: [1.0, .35, .06], iris: [.80, .52, .14] },
   'dicentrarchus-labrax': { argent: .90, h: [.16, .18, .18], b: [.34, .35, .32], iris: [.62, .58, .42] }, 'huso-huso': { argent: .10, h: [.13, .105, .075], b: [.20, .165, .12], iris: [.50, .42, .25] },
   'clupea-harengus': { argent: .95, h: [.20, .22, .16], b: [.42, .44, .38], iris: [.72, .68, .50] }, 'scomber-scombrus': { argent: .85, h: [.10, .16, .16], b: [.32, .36, .34], iris: [.65, .62, .45] }, 'shishamo': { argent: .85, h: [.26, .26, .16], b: [.42, .42, .32], iris: [.7, .66, .5] },
 };
