@@ -12,6 +12,7 @@ import * as reserveBassin from "./bassin/reserve.mjs";
 import { assembler } from "./lecture/lire-master.mjs";
 import * as lecteur from "./lecture/lecteur.mjs";
 import { creerVerif } from "./verif/ecran.mjs";
+import { creerMiroir } from "./miroir/ecran.mjs";
 
 const $ = i => document.getElementById(i);
 const retardDit = n => (n < 60 ? `${n} min` : hm(n)) + " de retard";
@@ -56,7 +57,7 @@ const assemblage = () => { const r = assembler(S.imp.pages.map(p => p.page)); re
 /* ---- Morceaux d'écran ---- */
 const PDFI = '<svg viewBox="0 0 52 60" aria-hidden="true"><path d="M6 4h28l12 12v40H6z" fill="#fff" stroke="#0d4550" stroke-width="2.5" stroke-linejoin="round"/><path d="M34 4v12h12" fill="#a9d0d1" stroke="#0d4550" stroke-width="2.5" stroke-linejoin="round"/><path d="M13 25h26M13 32h26M13 39h17" stroke="#0d4550" stroke-width="2.5"/><path d="M13 45h15v5H13z" fill="#ff7a45"/></svg>';
 const CAM = '<svg viewBox="0 0 52 60" aria-hidden="true"><path d="M4 18h12l4-7h12l4 7h12v32H4z" fill="#0d4550" stroke="#a9d0d1" stroke-width="2" stroke-linejoin="round"/><circle cx="26" cy="33" r="11" fill="#fff"/><circle cx="26" cy="33" r="7" fill="#ff7a45"/></svg>';
-const ICONES = { verif: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 21.500H6v-19h8l5 5V11"/><path d="M9 8h4M9 12h3M14 17.500l2.500 2.500 5-5.500"/></svg>', calc: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="2.500" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 17h.01M12 17h.01M16 17h.01"/></svg>', bassin: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 12C6 6.500 13 6 17 12c-4 6-11 5.500-14.500 0zM17 12l4.500-4v8z"/><path d="M7 11h.01"/></svg>', master: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.500h8l5 5v14H6z"/><path d="M9 12h7M9 16h7"/></svg>' };
+const ICONES = { miroir: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/></svg>', verif: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 21.500H6v-19h8l5 5V11"/><path d="M9 8h4M9 12h3M14 17.500l2.500 2.500 5-5.500"/></svg>', calc: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="2.500" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 17h.01M12 17h.01M16 17h.01"/></svg>', bassin: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 12C6 6.500 13 6 17 12c-4 6-11 5.500-14.500 0zM17 12l4.500-4v8z"/><path d="M7 11h.01"/></svg>', master: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.500h8l5 5v14H6z"/><path d="M9 12h7M9 16h7"/></svg>' };
 const MICRO = '<svg viewBox="0 0 16 22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="1" width="6" height="12" rx="3" fill="currentColor"/><path d="M1.500 10a6.500 6.500 0 0 0 13 0M8 17v4"/></svg>';
 const pas = (k, v, titre, touche) => `<div class="step">${b("moins", "−", "", k, `aria-label="Un de moins, ${titre}"`)}<button class="n ${pave === k ? "on" : ""} ${v ? "" : "zero"}" ${touche ? `data-a="pave" data-v="${k}"` : 'tabindex="-1"'} aria-label="${titre} : ${v}${touche ? ", taper le nombre" : ""}">${v}</button>${b("plus", "+", "", k, `aria-label="Un de plus, ${titre}"`)}</div>`;
 const typesHtml = r => { const pistes = r.pistes || [], cles = [...pistes, ...Object.keys(TYPES).filter(k => !pistes.includes(k))];
@@ -69,8 +70,8 @@ function dessiner() { $("vue").classList.remove("cherche");
   const v = $("vue"), y = v.scrollTop, cle = `${page()}|${S.ph}|${S.cur}|${S.musee}|${verif.cle()}`;
   if (S.cur && !groupe()) S.cur = null;
   $("bas").innerHTML = "";
-  const dedans = !!S.musee && page() === "bassin"; $("app").classList.toggle("eau", dedans); $("bassin").hidden = !dedans; if (!dedans) quitterBassin();
-  if (!S.musee) ecranMusee(); else if (dedans) ecranBassin(); else if (page() === "verif") verif.ecran(); else if (page() === "calc") S.cur ? ecranGroupe() : ecranListe(); else if (S.ph === "pages") ecranPages(); else if (S.ph === "relire") ecranRelire(); else ecranMaster();
+  const dedans = !!S.musee && page() === "bassin"; $("app").classList.toggle("eau", dedans); $("bassin").hidden = !dedans; if (!dedans) quitterBassin(); if (page() !== "miroir") miroir.quitter();
+  if (!S.musee) ecranMusee(); else if (dedans) ecranBassin(); else if (page() === "verif") verif.ecran(); else if (page() === "miroir") miroir.ecran(); else if (page() === "calc") S.cur ? ecranGroupe() : ecranListe(); else if (S.ph === "pages") ecranPages(); else if (S.ph === "relire") ecranRelire(); else ecranMaster();
   dessinerOnglets();
   v.scrollTop = dessiner.cle === cle ? y : 0; dessiner.cle = cle;
   if (feuille) dessinerFeuille();
@@ -84,7 +85,7 @@ const etapes = n => `<ol class="etapes">${["Lire", "Vérifier", "Caisse"].map((t
 const ORDI = matchMedia("(hover:hover) and (pointer:fine)"); ORDI.addEventListener("change", () => dessinerOnglets());
 function dessinerOnglets() {
   const o = $("onglets"), lit = file.some(f => f.etat !== "ratee") || !!pdfEtat; o.hidden = !ORDI.matches && (!S.musee || (page() === "calc" && !!S.cur));
-  const h = [["calc", "Calculatrice", ""], ["verif", "Vérifier", ""], ["bassin", "Bassin", ""], ["master", "Master", lit ? "lecture…" : echec ? "échec" : lecture() ? "à vérifier" : ""]].map(([v, l, p]) => `<button data-a="onglet" data-v="${v}" ${page() === v ? 'aria-current="page"' : ""}>${ICONES[v]}<span>${l}${p ? ` <i>${p}</i>` : ""}</span></button>`).join("");
+  const h = [["calc", "Calculatrice", ""], ["verif", "Vérifier", ""], ["bassin", "Bassin", ""], ["miroir", "Miroir", ""], ["master", "Master", lit ? "lecture…" : echec ? "échec" : lecture() ? "à vérifier" : ""]].map(([v, l, p]) => `<button data-a="onglet" data-v="${v}" ${page() === v ? 'aria-current="page"' : ""}>${ICONES[v]}<span>${l}${p ? ` <i>${p}</i>` : ""}</span></button>`).join("");
   if (o.dataset.h !== h) { o.innerHTML = h; o.dataset.h = h; } // ne pas recréer un bouton qu'on est en train de toucher
 }
 const suivreLecture = () => { if (page() === "master") dessiner(); else { garder(); dessinerOnglets(); } }; // la lecture continue sans déranger la caisse
@@ -143,7 +144,7 @@ const entres = L => L.reduce((s, g) => s + (F(g).done?.n || 0), 0);
 function ecranListe() {
   S.x = S.x.filter(x => x.musee !== S.musee || !vide({ ...x, extra: true }));
   const L = J.tous(S).sort((p, q) => (p.m ?? 1e4) - (q.m ?? 1e4)), t = heure();
-  haut(S.musee, `${aujourdhui() ? "" : jourDit(S.jour) + ". "}<b>${pl(entres(L), "personne")}</b> à ta caisse`, b("f", "Musée", "pil", "musee"));
+  haut(S.musee, `${aujourdhui() ? "" : jourDit(S.jour) + ". "}<b>${pl(entres(L), "personne")}</b> à ta caisse`, miroir.bouton() + b("f", "Musée", "pil", "musee"));
   $("vue").innerHTML = avisHtml() + rubanJour()
     + `<div class="find"><input id="q" type="search" autocomplete="off" autocorrect="off" enterkeyhint="search" placeholder="Groupe : nom ou numéro, écrit ou dicté" aria-label="Chercher un groupe par nom ou numéro" value="${esc(cherche)}"><div class="seg" role="group" aria-label="Filtrer" id="flt"></div><div class="tri" role="group" aria-label="Ranger la liste">Ranger par${[["h", "heure"], ["c", "catégorie"]].map(([v, l]) => b("tri", l, "", v, `aria-pressed="${v === S.tri}"`)).join("")}</div></div>
 <div role="status">${annulerHtml()}</div>${L.filter(g => etat(g) === "fact").map(g => { const c = calc(F(g)); return `<button class="encours" data-a="groupe" data-v="${esc(g.id)}"><span><b>${esc(nom(g))}</b>${c.base ? `Calculé : ${pl(c.gratuits, "gratuité")}, ${pl(c.payants, "payant")}` : "Calcul commencé"}</span><i>À terminer ›</i></button>`; }).join("")}${L.length && !L.some(g => J.trace(F(g))) ? '<p class="petit">Touche le groupe qui arrive à la caisse pour calculer ses gratuités.</p>' : ""}<div id="gl"></div>
@@ -165,7 +166,7 @@ function remplirListe(L, t) {
 const doubleHtml = d => `<p class="note"><b>Ce numéro est déjà dans la liste :</b> ${esc(nom(d))}. ${b("groupe", "Ouvrir ce groupe", "txt", d.id)}</p>`;
 function ecranGroupe() {
   const g = groupe(), r = cur(), t = J.total(r);
-  haut(esc(nom(g)), [g.extra ? "Imprévu" : hm(g.m), g.no ? "nº " + esc(g.no) : "Sans numéro"].join(" · "), b("liste", "‹ Liste", "pil"));
+  haut(esc(nom(g)), [g.extra ? "Imprévu" : hm(g.m), g.no ? "nº " + esc(g.no) : "Sans numéro"].join(" · "), miroir.bouton() + b("liste", "‹ Liste", "pil"));
   const idf = g.extra ? `<div class="idf"><label>Nom du groupe<input type="text" data-i="xnom" autocomplete="off" maxlength="80" value="${esc(g.nom)}" placeholder="École, agence…"></label><label>Nº de réservation<input type="text" data-i="xno" autocomplete="off" inputmode="numeric" maxlength="7" value="${esc(g.no)}" placeholder="7 chiffres"></label></div>` : "";
   const ruban = r.done ? `<div class="fait"><span><b>${r.done.n === null ? "Passé à une autre caisse" : "Passé à la caisse"}</b>${r.done.n === null ? "" : ` à ${hm(r.done.s)}, ${pl(r.done.n, "personne")}${r.done.n !== t ? ". Quantités changées depuis." : ""}`}</span>${b("remettre", r.done.n === null ? "Annuler" : "Rouvrir pour corriger")}</div>` : r.abs ? `<div class="fait"><b>${r.abs === "an" ? "Réservation annulée" : "Groupe non présenté"}</b>${b("remettre", "Remettre")}</div>` : "";
   const double = g.extra && g.no ? J.tous(S).find(x => x.id !== g.id && x.no === g.no) : null;
@@ -253,7 +254,10 @@ async function donnerPdf(x, durees) { const f = fichierPdf(x, durees);
 // La page « Vérifier » vit dans verif/ : elle emprunte à l'app ses morceaux d'écran
 const verif = creerVerif({ S: () => S, page, dessiner, haut, titre, icones: { CAM, PDFI }, lecteur, jour: J.isoJour, avis: avisHtml, dire: t => { avis = t; }, avantLecture: rangerBassin, dessinerFeuille: () => dessinerFeuille(), ouvrir: (n, v) => ouvrir(n, v), fermer: () => fermer() });
 
-const FEUILLES = { ...verif.feuilles,
+// Le « Miroir » vit dans miroir/ : ses traces restent à part de la journée, des bilans et des PDF
+const miroir = creerMiroir({ page, dessiner, haut, titre, avis: avisHtml, dire: t => { avis = t; }, dessinerFeuille: () => dessinerFeuille(), ouvrir: (n, v) => ouvrir(n, v), fermer: () => fermer(), heures: () => horaire(heures, S.musee) });
+
+const FEUILLES = { ...verif.feuilles, ...miroir.feuilles,
   musee: () => titre("Ton musée") + MUSEES.map(m => b("musee", `<b>${m}</b>`, "opt", m, m === S.musee ? 'aria-current="true"' : "")).join("") + '<p class="petit">Chaque musée garde sa propre liste de passages.</p>',
   horaire: () => { const { ouvre: o, ferme: f } = horaire(heures, S.musee), choix = (x, y, l, s) => b("horaire", `<b>${l}</b><span>${s}</span>`, "opt", `${x}|${y}`, x === o && y === f ? 'aria-current="true"' : ""), rang = (l, v, moins, plus) => `<div class="row"><div><h2>${l}</h2></div><div class="step">${b("horaire", "−", "", moins, `aria-label="${l} : une heure plus tôt"`)}<span class="n">${v}${NB}h</span>${b("horaire", "+", "", plus, `aria-label="${l} : une heure plus tard"`)}</div></div>`;
     return titre(`Heures d’ouverture, ${S.musee}`) + choix(9, 17, "Hiver", "9 h à 17 h") + choix(9, 18, "Été", "9 h à 18 h") + rang("Ouverture", o, `${o - 1}|${f}`, `${o + 1}|${f}`) + rang("Fermeture", f, `${o}|${f - 1}`, `${o}|${f + 1}`) + '<p class="petit">Pour la courbe du Bassin. Gardé sur ce téléphone, pour ce musée. À changer toi-même quand la saison change.</p>'; },
@@ -355,7 +359,7 @@ function poserMaster(avant = JSON.stringify({ ...S, imp: null, ph: "jour", cur: 
 const versListe = () => { S.onglet = "calc"; if (!S.imp) S.ph = "jour"; S.cur = null; pave = null; cherche = ""; filtre = "at"; };
 const corr = (cle, c) => { S.imp.corr[cle] = { ...S.imp.corr[cle], ...c }; };
 
-const A = { ...verif.actions,
+const A = { ...verif.actions, ...miroir.actions,
   f: v => { const [n, x] = v.split("|"); pave = null; if (n === "dictee") { dit = ""; choisis = {}; gardee = false; } if (n === "comparer") ecart = false; dessiner(); ouvrir(n, x); },
   f: v => { const [n, x] = v.split("|"); pave = null; if (n === "dictee") { dit = ""; choisis = {}; } if (n === "comparer") ecart = false; if (n === "bilan" || n === "ancien") durees = false; dessiner(); ouvrir(n, x); },
   fermer, avis: () => { avis = ""; dessiner(); },
