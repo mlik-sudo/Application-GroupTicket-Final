@@ -18,6 +18,7 @@ jobs:
       - run: node essais/safari.js
       - run: node essais/bassin.js webkit captures/bassin
       - run: node essais/verifier.js webkit captures/verifier
+      - run: node essais/miroir.js webkit captures/miroir
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: captures, path: captures }

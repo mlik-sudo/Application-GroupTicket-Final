@@ -48,12 +48,13 @@ const GOUTTE_V = `#version 300 es
 in vec2 q; in vec4 a; in vec4 b; in vec4 c; uniform vec2 taille; out vec2 l; out vec2 pos; flat out vec2 centre; flat out vec4 pig; flat out vec4 inf;
 void main(){ float R=a.z*1.25, t=b.w; l=q*1.25; vec2 p=vec2(q.x*R*c.x,q.y*R); p=vec2(p.x*cos(t)-p.y*sin(t),p.x*sin(t)+p.y*cos(t)); pos=a.xy+p; centre=a.xy; pig=vec4(b.rgb,a.w); inf=vec4(c.yzw,a.z); gl_Position=vec4(pos/taille*2.-1.,0,1); }`;
 const GOUTTE_F = `#version 300 es
-precision highp float; precision highp sampler2D; in vec2 l; in vec2 pos; flat in vec2 centre; flat in vec4 pig; flat in vec4 inf; uniform vec2 taille; uniform sampler2D P,M,E; uniform int geste; uniform float murs; out vec4 o; ${BRUIT}
+precision highp float; precision highp sampler2D; in vec2 l; in vec2 pos; flat in vec2 centre; flat in vec4 pig; flat in vec4 inf; uniform vec2 taille; uniform sampler2D P,M,E,C; uniform int geste; uniform float murs,cas; out vec4 o; ${BRUIT}
 void main(){ vec2 u=pos/taille; float graine=inf.x, dur=inf.y, net=inf.z, r=length(l); float ang=atan(l.y,l.x);
   r+=(vn(vec2(cos(ang),sin(ang))*1.7+graine)-.5)*.34*net+(vn(pos*.09+graine)-.5)*.16*net+(texture(P,u).r-.5)*.12*net;
   float f=dur>1.5?1.-smoothstep(1.-6./max(inf.w*4.,8.),1.,r):mix(pow(max(0.,1.-r*r),1.3),1.-smoothstep(.72,1.,r),dur); if(f<=0.) discard;
   float rc=texture(M,centre/taille).r; if(rc<.1||texture(M,u).r<.1||abs(texture(M,u).r-rc)>.1) discard;
-  if(murs>.5) for(int i=1;i<14;i++){ vec2 x=mix(centre,pos,float(i)/14.)/taille; if(texture(E,x).r>.45||abs(texture(M,x).r-rc)>.1) discard; }
+  if(cas>.5) f*=smoothstep(.2,.8,texture(C,u).r);
+  else if(murs>.5){ int n=int(min(distance(centre,pos)/1.3,60.)); for(int i=1;i<n;i++){ vec2 x=mix(centre,pos,float(i)/float(n))/taille; if(texture(E,x).r>.45||abs(texture(M,x).r-rc)>.1) discard; } }
   o=geste==0?vec4(pig.rgb*f,pig.a*f):vec4(pig.rgb*(.94+.12*vn(pos*.3+graine)),pig.a*f); }`;
 
 // Un ruban : le trait d'un pinceau à poils, d'un crayon ou d'une plume. v : d'un bord à l'autre ; u : le long du trait
@@ -86,6 +87,7 @@ void main(){ vec2 u=vec2(uv.x,1.-uv.y); vec4 w=adouci(W,u), d=adouci(D,u); float
   float z=texture(M,u).r; if(hors>0.&&z<.1) r=mix(papier,r,0.);
   o=vec4(r+(h21(gl_FragCoord.xy)-.5)/255.,1); }`;
 
+const borner = (v, n) => Math.max(0, Math.min(n - 1, v));
 const GESTES = { gouache: 0, mine: 1, plume: 2 };
 export const densite = hex => [1, 3, 5].map(i => -Math.log(Math.max(.02, parseInt(hex.slice(i, i + 2), 16) / 255)));
 
@@ -120,7 +122,7 @@ export class Peinture {
     this.toile.width = Math.round(larg * pixels); this.toile.height = Math.round(haut * pixels); this.toile.style.aspectRatio = `${larg}/${haut}`; this.voir();
   }
   liberer() { const gl = this.gl; cancelAnimationFrame(this.im); this.im = 0; for (const t of Object.values(this.T).flat()) gl.deleteTexture(t); for (const f of Object.values(this.F || {}).flat()) gl.deleteFramebuffer(f); this.oublier(); this.T = {}; this.F = null; }
-  #textures(u, W, D) { const gl = this.gl; [["W", W], ["D", D], ["P", this.T.P], ["M", this.T.M], ["E", this.T.E]].forEach(([n, t], i) => { if (!u[n]) return; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[n], i); }); gl.activeTexture(gl.TEXTURE0); }
+  #textures(u, W, D) { const gl = this.gl; [["W", W], ["D", D], ["P", this.T.P], ["M", this.T.M], ["E", this.T.E], ["C", this.T.C || this.T.M]].forEach(([n, t], i) => { if (!u[n]) return; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u[n], i); }); gl.activeTexture(gl.TEXTURE0); }
   #plein(nom, f, w, h, regler) { const gl = this.gl, { p, u } = this.prog[nom]; gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); regler(u); gl.bindVertexArray(this.rien); gl.drawArrays(gl.TRIANGLES, 0, 3); }
 
   /* ---- Poser ---- */
@@ -128,13 +130,19 @@ export class Peinture {
     const m = 26 * this.ech, z = [Math.max(0, Math.floor(x0 - m)), Math.max(0, Math.floor(y0 - m)), Math.min(this.w, Math.ceil(x1 + m)), Math.min(this.h, Math.ceil(y1 + m))];
     this.zone = this.zone ? [Math.min(z[0], this.zone[0]), Math.min(z[1], this.zone[1]), Math.max(z[2], this.zone[2]), Math.max(z[3], this.zone[3])] : z; this.calme = 0; }
   /* L : gouttes { x, y, r, pig, eau, angle, long, graine, net, dur }. couvrant : gouache posée sèche, `eau` devient l'opacité */
-  gouttes(L, { couvrant = false } = {}) { if (!L.length || this.perdue) return; const gl = this.gl, e = this.ech, t = new Float32Array(L.length * 12), z = [1e9, 1e9, -1e9, -1e9];
+  gouttes(L, { couvrant = false, enclos = false } = {}) { if (!L.length || this.perdue) return; const gl = this.gl, e = this.ech, t = new Float32Array(L.length * 12), z = [1e9, 1e9, -1e9, -1e9];
     L.forEach((g, i) => { const R = g.r * 1.3 * (g.long || 1); z[0] = Math.min(z[0], g.x - R); z[1] = Math.min(z[1], g.y - R); z[2] = Math.max(z[2], g.x + R); z[3] = Math.max(z[3], g.y + R);
       t.set([g.x * e, g.y * e, g.r * e, g.eau ?? .5, g.pig[0], g.pig[1], g.pig[2], g.angle || 0, g.long || 1, (g.graine ?? 1) % 97, couvrant ? 2 : g.dur ?? 0, g.net ?? 1], i * 12); });
-    const { p, u } = this.prog.goutte; gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, couvrant ? this.F.D[this.n] : this.F.W[this.n]); gl.viewport(0, 0, this.w, this.h); this.#textures(u); gl.uniform2f(u.taille, this.w, this.h); gl.uniform1i(u.geste, couvrant ? 1 : 0); gl.uniform1f(u.murs, this.murs ? 1 : 0);
+    const { p, u } = this.prog.goutte; gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, couvrant ? this.F.D[this.n] : this.F.W[this.n]); gl.viewport(0, 0, this.w, this.h); this.#textures(u); gl.uniform2f(u.taille, this.w, this.h); gl.uniform1i(u.geste, couvrant ? 1 : 0); gl.uniform1f(u.murs, this.murs ? 1 : 0); gl.uniform1f(u.cas, enclos && this.T.C ? 1 : 0);
     gl.enable(gl.BLEND); couvrant ? gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA) : gl.blendFunc(gl.ONE, gl.ONE);
     gl.bindVertexArray(this.vaoG); gl.bindBuffer(gl.ARRAY_BUFFER, this.tG); gl.bufferData(gl.ARRAY_BUFFER, t, gl.DYNAMIC_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, L.length); gl.disable(gl.BLEND); gl.bindVertexArray(null);
     this.#toucher(...z.map(v => v * e)); }
+  /* La case fermée par des traits de plume autour d'un point : la couleur versée y restera (gouttes, enclos) */
+  enclore(x, y) { if (this.perdue) return; const gl = this.gl, { w, h } = this, t = new Uint8Array(w * h * 4), vu = new Uint8Array(w * h), px = borner(Math.round(x * this.ech), w), py = borner(Math.round(y * this.ech), h); gl.bindFramebuffer(gl.FRAMEBUFFER, this.F.E); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, t);
+    if (this.T.C) { gl.deleteTexture(this.T.C); delete this.T.C; } if (t[(py * w + px) * 4] > 70) return; // le doigt est sur un trait : la goutte reste petite
+    const pile = [py * w + px]; vu[pile[0]] = 1; const voir = i => { if (!vu[i]) { vu[i] = 1; if (t[i * 4] <= 70) pile.push(i); } }; // le bord passe juste sous le trait
+    while (pile.length) { const i = pile.pop(), c = i % w; if (c) voir(i - 1); if (c < w - 1) voir(i + 1); if (i >= w) voir(i - w); if (i < w * (h - 1)) voir(i + w); }
+    for (let i = 0; i < vu.length; i++) t[i * 4] = vu[i] * 255; this.T.C = this.#tex(w, h, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, t); return true; }
   /* S : suite de { x, y, nx, ny, r, u, sec, force } (nx, ny : vers le bord). geste : gouache, mine, plume */
   ruban(S, pig, geste) { if (S.length < 2 || this.perdue) return; const gl = this.gl, e = this.ech, t = new Float32Array(S.length * 20), z = [1e9, 1e9, -1e9, -1e9];
     S.forEach((s, i) => { for (const [k, c] of [[0, -1], [1, 1]]) { const x = s.x + s.nx * s.r * c, y = s.y + s.ny * s.r * c; z[0] = Math.min(z[0], x); z[1] = Math.min(z[1], y); z[2] = Math.max(z[2], x); z[3] = Math.max(z[3], y); t.set([x * e, y * e, c, s.u * e, s.sec || 0, s.force ?? 1, ...pig, s.r * e], (i * 2 + k) * 10); } });
